@@ -1,0 +1,48 @@
+import { Router } from "express";
+import healthRoutes from "./health.routes.js";
+import authRoutes from "./auth.routes.js";
+import categoryRoutes from "./category.routes.js";
+import productRoutes from "./product.routes.js";
+import barcodeRoutes from "./barcode.routes.js";
+import inventoryRoutes from "./inventory.routes.js";
+import supplierRoutes from "./supplier.routes.js";
+import purchaseRoutes from "./purchase.routes.js";
+import grnRoutes from "./grn.routes.js";
+import salesRoutes from "./sales.routes.js";
+import couponRoutes from "./coupon.routes.js";
+import heldBillRoutes from "./heldBill.routes.js";
+import employeeRoutes from "./employee.routes.js";
+import salesReturnRoutes from "./salesReturn.routes.js";
+import customerRoutes from "./customer.routes.js";
+import loyaltyRoutes from "./loyalty.routes.js";
+import supplierPaymentRoutes from "./supplierPayment.routes.js";
+import auditLogRoutes from "./auditLog.routes.js";
+import notificationRoutes from "./notification.routes.js";
+import expenseRoutes from "./expense.routes.js";
+import profitLossRoutes from "./profitLoss.routes.js";
+
+const router = Router();
+
+router.use("/health", healthRoutes);
+router.use("/auth", authRoutes);
+router.use("/categories", categoryRoutes);
+router.use("/products", productRoutes);
+router.use("/barcodes", barcodeRoutes);
+router.use("/inventory", inventoryRoutes);
+router.use("/suppliers", supplierRoutes);
+router.use("/purchase-orders", purchaseRoutes);
+router.use("/grns", grnRoutes);
+router.use("/sales", salesRoutes);
+router.use("/customers", customerRoutes);
+router.use("/loyalty", loyaltyRoutes);
+router.use("/supplier-payments", supplierPaymentRoutes);
+router.use("/audit-logs", auditLogRoutes);
+router.use("/notifications", notificationRoutes);
+router.use("/sales-returns", salesReturnRoutes);
+router.use("/coupons", couponRoutes);
+router.use("/held-bills", heldBillRoutes);
+router.use("/employees", employeeRoutes);
+router.use("/expenses", expenseRoutes);
+router.use("/profit-loss", profitLossRoutes);
+
+export default router;

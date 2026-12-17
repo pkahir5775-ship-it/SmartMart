@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="360" viewBox="0 0 360 360" role="img" aria-labelledby="title">
+  <title id="title">Fresho Coriander Leaves 100 g</title>
+  <defs>
+    <linearGradient id="background" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f0f7e9"/>
+      <stop offset="1" stop-color="#ffffff"/>
+    </linearGradient>
+  </defs>
+  <rect width="360" height="360" rx="28" fill="url(#background)"/>
+  <circle cx="302" cy="83" r="35" fill="#d8e9c5" opacity=".45"/>
+  <circle cx="53" cy="261" r="24" fill="#d8e9c5" opacity=".35"/>
+  <text x="24" y="35" fill="#334155" font-family="Arial,sans-serif" font-size="13" font-weight="700">Fresho</text>
+  <text x="336" y="35" text-anchor="end" fill="#64748b" font-family="Arial,sans-serif" font-size="9" letter-spacing="1.2">SMARTMART</text>
+  <g><path d="M143 227q-27-70 28-102 59 36 27 102-23 23-55 0z" fill="#e7903d"/><path d="M169 130q-19-40-45-39m52 36q16-42 46-48m-44 51q1-36-5-53" fill="none" stroke="#6d9d4d" stroke-width="10" stroke-linecap="round"/><rect x="201" y="146" width="32" height="91" rx="16" transform="rotate(18 217 191)" fill="#6ba45d"/></g>
+  <text x="180" y="283" text-anchor="middle" fill="#172033" font-family="Arial,sans-serif" font-size="14" font-weight="700"><tspan x="180" dy="0">Fresho Coriander Leaves 100</tspan><tspan x="180" dy="20">g</tspan></text>
+  <text x="180" y="333" text-anchor="middle" fill="#64748b" font-family="Arial,sans-serif" font-size="9" letter-spacing="1.4">FRESH VEGETABLE</text>
+</svg>

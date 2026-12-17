@@ -1,0 +1,76 @@
+import { useId, useRef } from "react";
+import { AnimatePresence, motion } from "motion/react";
+import { X } from "lucide-react";
+import { useDialogFocus } from "./useDialogFocus";
+
+export const Modal = ({
+  isOpen,
+  onClose,
+  title,
+  children,
+  maxWidth = "max-w-lg",
+  centered = false,
+  dialogClassName = "",
+}) => {
+  const dialogRef = useRef(null);
+  const titleId = useId();
+  useDialogFocus(isOpen, dialogRef, onClose);
+
+  return (
+    <AnimatePresence>
+      {isOpen && (
+        <div
+          className={`fixed inset-0 z-50 flex justify-center ${
+            centered
+              ? "items-center p-3 sm:p-4"
+              : "items-end p-0 sm:items-center sm:p-4"
+          }`}
+        >
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.18 }}
+            onClick={onClose}
+            className="fixed inset-0 bg-neutral-900/40 backdrop-blur-xs"
+            aria-hidden="true"
+          />
+          <motion.div
+            ref={dialogRef}
+            initial={{ opacity: 0, scale: 0.96, y: centered ? 6 : 16 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.96, y: centered ? 6 : 16 }}
+            transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby={titleId}
+            tabIndex={-1}
+            className={`relative z-10 max-h-[90dvh] w-full overscroll-contain ${maxWidth} border border-outline bg-surface p-4 shadow-overlay sm:p-6 ${
+              centered
+                ? "min-w-0 overflow-hidden rounded-2xl sm:rounded-card"
+                : "overflow-y-auto rounded-t-2xl sm:rounded-card"
+            } ${dialogClassName}`}
+          >
+            <div className="mb-4 flex shrink-0 items-center justify-between gap-4 border-b border-neutral-100 pb-3">
+              <h2
+                id={titleId}
+                className="text-base font-semibold text-content sm:text-lg"
+              >
+                {title}
+              </h2>
+              <button
+                type="button"
+                onClick={onClose}
+                className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-control text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+                aria-label="Close modal"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            {children}
+          </motion.div>
+        </div>
+      )}
+    </AnimatePresence>
+  );
+};

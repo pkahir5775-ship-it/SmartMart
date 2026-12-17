@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="360" viewBox="0 0 360 360" role="img" aria-labelledby="title">
+  <title id="title">Fresho Shimla Apples 1 kg</title>
+  <defs>
+    <linearGradient id="background" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#fff3e9"/>
+      <stop offset="1" stop-color="#ffffff"/>
+    </linearGradient>
+  </defs>
+  <rect width="360" height="360" rx="28" fill="url(#background)"/>
+  <circle cx="302" cy="83" r="35" fill="#ffd6b9" opacity=".45"/>
+  <circle cx="53" cy="261" r="24" fill="#ffd6b9" opacity=".35"/>
+  <text x="24" y="35" fill="#334155" font-family="Arial,sans-serif" font-size="13" font-weight="700">Fresho</text>
+  <text x="336" y="35" text-anchor="end" fill="#64748b" font-family="Arial,sans-serif" font-size="9" letter-spacing="1.2">SMARTMART</text>
+  <g><circle cx="145" cy="177" r="38" fill="#df6651"/><circle cx="203" cy="185" r="36" fill="#efb43e"/><circle cx="176" cy="143" r="32" fill="#80ae53"/><path d="M177 111q-2-22 15-27m-48 54q-14-17-30-10m88 23q18-17 33-10" fill="none" stroke="#52804c" stroke-width="8" stroke-linecap="round"/></g>
+  <text x="180" y="283" text-anchor="middle" fill="#172033" font-family="Arial,sans-serif" font-size="14" font-weight="700"><tspan x="180" dy="0">Fresho Shimla Apples 1 kg</tspan></text>
+  <text x="180" y="333" text-anchor="middle" fill="#64748b" font-family="Arial,sans-serif" font-size="9" letter-spacing="1.4">FRESH FRUIT</text>
+</svg>

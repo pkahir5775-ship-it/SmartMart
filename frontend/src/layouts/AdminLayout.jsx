@@ -1,0 +1,91 @@
+import { Outlet, useLocation, useNavigate } from "react-router-dom";
+import { LogOut } from "lucide-react";
+import { useUiStore } from "../store/useUiStore";
+import { useAuthStore } from "../store/useAuthStore";
+import { Drawer } from "../components/common/Drawer";
+import { Button } from "../components/common/Button";
+import { AdminSidebar, SidebarNavList } from "../components/admin/AdminSidebar";
+import { AdminNavbar } from "../components/admin/AdminNavbar";
+
+export const AdminLayout = () => {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const { mobileNavOpen, setMobileNavOpen, sidebarCollapsed, toggleSidebarCollapsed } =
+    useUiStore();
+  const user = useAuthStore((state) => state.user);
+  const logout = useAuthStore((state) => state.logout);
+  const isPosWorkspace = location.pathname === "/pos";
+
+  const handleLogout = async () => {
+    await logout();
+    setMobileNavOpen(false);
+    navigate("/login", { replace: true });
+  };
+
+  return (
+    <div className="relative isolate flex min-h-dvh overflow-x-clip bg-canvas text-content">
+      {/* Mobile Navigation Drawer */}
+      <Drawer
+        isOpen={mobileNavOpen}
+        onClose={() => setMobileNavOpen(false)}
+        title="SmartMart Admin"
+      >
+        <div className="flex h-full flex-col justify-between gap-4">
+          <SidebarNavList onNavigate={() => setMobileNavOpen(false)} />
+          <div className="border-t border-outline pt-3">
+            <div className="mb-3 flex items-center gap-3 rounded-control border border-outline bg-surface-muted p-2.5">
+              <div
+                aria-hidden="true"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-control bg-primary-600 text-sm font-semibold text-white"
+              >
+                {user?.name?.charAt(0)?.toUpperCase() || "A"}
+              </div>
+              <div className="min-w-0">
+                <p className="truncate text-sm font-semibold text-content">
+                  {user?.name || "Admin"}
+                </p>
+                <p className="truncate text-xs text-content-muted">{user?.email}</p>
+              </div>
+            </div>
+            <Button
+              variant="outline"
+              size="sm"
+              className="w-full justify-start"
+              onClick={handleLogout}
+            >
+              <LogOut className="h-4 w-4" aria-hidden="true" />
+              Sign Out
+            </Button>
+          </div>
+        </div>
+      </Drawer>
+
+      {/* Tablet & Desktop Collapsible Sidebar */}
+      <AdminSidebar
+        collapsed={sidebarCollapsed}
+        onToggleCollapse={toggleSidebarCollapsed}
+      />
+
+      {/* Right Content Shell */}
+      <div
+        className={`flex min-w-0 flex-1 flex-col ${
+          isPosWorkspace ? "min-h-dvh" : ""
+        }`}
+      >
+        {!isPosWorkspace && (
+          <AdminNavbar onOpenMobileNav={() => setMobileNavOpen(true)} />
+        )}
+
+        <main
+          className={
+            isPosWorkspace
+              ? "min-h-dvh w-full flex-1 p-0"
+              : "mx-auto w-full max-w-[1600px] flex-1 p-3.5 sm:p-5 lg:p-6"
+          }
+        >
+          <Outlet />
+        </main>
+      </div>
+    </div>
+  );
+};

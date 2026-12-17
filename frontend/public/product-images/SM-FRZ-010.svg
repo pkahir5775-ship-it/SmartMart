@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="360" viewBox="0 0 360 360" role="img" aria-labelledby="title">
+  <title id="title">Freshtohome Prawns Medium 250 g</title>
+  <defs>
+    <linearGradient id="background" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#fff0ed"/>
+      <stop offset="1" stop-color="#ffffff"/>
+    </linearGradient>
+  </defs>
+  <rect width="360" height="360" rx="28" fill="url(#background)"/>
+  <circle cx="302" cy="83" r="35" fill="#f3d0c8" opacity=".45"/>
+  <circle cx="53" cy="261" r="24" fill="#f3d0c8" opacity=".35"/>
+  <text x="24" y="35" fill="#334155" font-family="Arial,sans-serif" font-size="13" font-weight="700">Freshtohome</text>
+  <text x="336" y="35" text-anchor="end" fill="#64748b" font-family="Arial,sans-serif" font-size="9" letter-spacing="1.2">SMARTMART</text>
+  <g><rect x="106" y="151" width="148" height="82" rx="20" fill="#ba6c60"/><rect x="116" y="136" width="128" height="72" rx="17" fill="#f3d0c8"/><ellipse cx="157" cy="169" rx="25" ry="19" fill="#e69a72"/><ellipse cx="203" cy="174" rx="21" ry="16" fill="#cf775c"/></g>
+  <text x="180" y="283" text-anchor="middle" fill="#172033" font-family="Arial,sans-serif" font-size="14" font-weight="700"><tspan x="180" dy="0">Freshtohome Prawns Medium</tspan><tspan x="180" dy="20">250 g</tspan></text>
+  <text x="180" y="333" text-anchor="middle" fill="#64748b" font-family="Arial,sans-serif" font-size="9" letter-spacing="1.4">FROZEN PROTEIN</text>
+</svg>

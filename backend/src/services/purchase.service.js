@@ -1,0 +1,340 @@
+import mongoose from "mongoose";
+import { Product } from "../models/Product.js";
+import { Supplier } from "../models/Supplier.js";
+import { PurchaseOrder } from "../models/PurchaseOrder.js";
+import { GoodsReceipt } from "../models/GoodsReceipt.js";
+import { PO_STATUS } from "../constants/orderStatus.js";
+import { ApiError } from "../utils/ApiError.js";
+import { generateSequenceNumber } from "../utils/sequenceGenerator.js";
+import { createAndEmitNotificationEvent } from "./notification.service.js";
+import { DASHBOARD_EVENTS } from "../constants/dashboardEvents.js";
+import { emitDashboardEvent } from "./dashboardEvent.service.js";
+
+const assertDbConnected = () => {
+  if (mongoose.connection.readyState !== 1) {
+    throw new ApiError(503, "Database is not connected.");
+  }
+};
+
+const round2 = (num) => Math.round((num + Number.EPSILON) * 100) / 100;
+const escapeRegex = (str) => str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+const buildPoLinesAndTotals = async (rawItems) => {
+  const seenIds = new Set();
+  for (const item of rawItems) {
+    if (seenIds.has(item.productId)) {
+      throw new ApiError(400, "Duplicate product lines in a single purchase order are not allowed.");
+    }
+    seenIds.add(item.productId);
+  }
+
+  const productIds = rawItems.map((i) => i.productId);
+  const products = await Product.find({ _id: { $in: productIds } }).lean();
+  const productMap = new Map(products.map((p) => [p._id.toString(), p]));
+
+  let subtotal = 0;
+  let taxAmount = 0;
+
+  const items = rawItems.map((item) => {
+    const product = productMap.get(item.productId);
+    if (!product) {
+      throw new ApiError(400, `Product '${item.productId}' does not exist.`);
+    }
+
+    const lineSubtotal = round2(item.quantityOrdered * item.unitCost);
+    const lineTax = round2((lineSubtotal * item.taxRate) / 100);
+    const lineTotal = round2(lineSubtotal + lineTax);
+
+    subtotal = round2(subtotal + lineSubtotal);
+    taxAmount = round2(taxAmount + lineTax);
+
+    return {
+      productId: product._id,
+      productName: product.name,
+      sku: product.sku,
+      quantityOrdered: item.quantityOrdered,
+      quantityReceived: 0,
+      unitCost: item.unitCost,
+      taxRate: item.taxRate,
+      lineSubtotal,
+      lineTax,
+      lineTotal
+    };
+  });
+
+  return {
+    items,
+    subtotal,
+    taxAmount,
+    totalAmount: round2(subtotal + taxAmount)
+  };
+};
+
+export const createPurchaseOrder = async ({
+  supplierId,
+  items: rawItems,
+  status = PO_STATUS.DRAFT,
+  expectedDeliveryDate = "",
+  notes = "",
+  userId
+}) => {
+  assertDbConnected();
+
+  const supplier = await Supplier.findById(supplierId).lean();
+  if (!supplier) {
+    throw new ApiError(400, "Selected supplier does not exist.");
+  }
+  if (!supplier.isActive) {
+    throw new ApiError(400, "Cannot create a purchase order for an inactive supplier.");
+  }
+
+  const { items, subtotal, taxAmount, totalAmount } =
+    await buildPoLinesAndTotals(rawItems);
+
+  const poNumber = await generateSequenceNumber("PO");
+
+  const po = await PurchaseOrder.create({
+    poNumber,
+    supplierId,
+    items,
+    subtotal,
+    taxAmount,
+    totalAmount,
+    status,
+    expectedDeliveryDate: expectedDeliveryDate ? new Date(expectedDeliveryDate) : null,
+    notes,
+    createdBy: userId,
+    ...(status === PO_STATUS.APPROVED
+      ? { approvedBy: userId, approvedAt: new Date() }
+      : {})
+  });
+  emitDashboardEvent(DASHBOARD_EVENTS.PURCHASE_ORDERS_CHANGED, po._id);
+  await createAndEmitNotificationEvent({
+    eventKey: `purchase-order:created:${po._id}`,
+    type: "purchase_order",
+    title: "Purchase order created",
+    message: `Purchase order ${po.poNumber} was created with status ${po.status}.`,
+    recordType: "PurchaseOrder",
+    recordId: po._id,
+    recordReference: po.poNumber
+  });
+
+  return PurchaseOrder.findById(po._id)
+    .populate("supplierId", "name companyName phone email gstin")
+    .populate("createdBy", "name role")
+    .populate("approvedBy", "name role");
+};
+
+export const getPurchaseOrders = async ({
+  search = "",
+  supplierId = "",
+  status = "all",
+  page = 1,
+  limit = 15
+}) => {
+  assertDbConnected();
+
+  const filter = {};
+
+  if (supplierId) filter.supplierId = supplierId;
+  if (status && status !== "all") filter.status = status;
+
+  if (search) {
+    const regex = new RegExp(escapeRegex(search), "i");
+    const matchingSuppliers = await Supplier.find({
+      $or: [{ name: regex }, { companyName: regex }]
+    })
+      .select("_id")
+      .lean();
+
+    filter.$or = [
+      { poNumber: regex },
+      { supplierId: { $in: matchingSuppliers.map((s) => s._id) } }
+    ];
+  }
+
+  const skip = (page - 1) * limit;
+
+  const [purchaseOrders, total] = await Promise.all([
+    PurchaseOrder.find(filter)
+      .populate("supplierId", "name companyName phone email")
+      .populate("createdBy", "name role")
+      .populate("approvedBy", "name role")
+      .sort({ createdAt: -1 })
+      .skip(skip)
+      .limit(limit)
+      .lean(),
+    PurchaseOrder.countDocuments(filter)
+  ]);
+
+  return {
+    purchaseOrders,
+    pagination: {
+      page,
+      limit,
+      total,
+      totalPages: Math.max(1, Math.ceil(total / limit))
+    }
+  };
+};
+
+export const getPurchaseOrderById = async (id) => {
+  assertDbConnected();
+
+  if (!mongoose.isValidObjectId(id)) {
+    throw new ApiError(400, "Invalid purchase order ID.");
+  }
+
+  const purchaseOrder = await PurchaseOrder.findById(id)
+    .populate("supplierId", "name companyName contactPerson phone email gstin address city")
+    .populate("createdBy", "name email role")
+    .populate("approvedBy", "name email role")
+    .lean();
+
+  if (!purchaseOrder) {
+    throw new ApiError(404, "Purchase order not found.");
+  }
+
+  const goodsReceipts = await GoodsReceipt.find({ purchaseOrderId: id })
+    .populate("receivedBy", "name role")
+    .sort({ createdAt: -1 })
+    .lean();
+
+  return { purchaseOrder, goodsReceipts };
+};
+
+export const updateDraftPurchaseOrder = async (id, payload) => {
+  assertDbConnected();
+
+  const po = await PurchaseOrder.findById(id);
+  if (!po) {
+    throw new ApiError(404, "Purchase order not found.");
+  }
+
+  if (po.status !== PO_STATUS.DRAFT) {
+    throw new ApiError(
+      400,
+      `Only draft purchase orders can be edited (current status: ${po.status}).`
+    );
+  }
+
+  if (payload.supplierId) {
+    const supplier = await Supplier.findById(payload.supplierId).lean();
+    if (!supplier || !supplier.isActive) {
+      throw new ApiError(400, "Selected supplier does not exist or is inactive.");
+    }
+    po.supplierId = payload.supplierId;
+  }
+
+  if (payload.items) {
+    const computed = await buildPoLinesAndTotals(payload.items);
+    po.items = computed.items;
+    po.subtotal = computed.subtotal;
+    po.taxAmount = computed.taxAmount;
+    po.totalAmount = computed.totalAmount;
+  }
+
+  if ("expectedDeliveryDate" in payload) {
+    po.expectedDeliveryDate = payload.expectedDeliveryDate
+      ? new Date(payload.expectedDeliveryDate)
+      : null;
+  }
+
+  if ("notes" in payload) {
+    po.notes = payload.notes;
+  }
+
+  if (payload.status) {
+    po.status = payload.status;
+  }
+
+  await po.save();
+  emitDashboardEvent(DASHBOARD_EVENTS.PURCHASE_ORDERS_CHANGED, po._id);
+  await createAndEmitNotificationEvent({
+    eventKey: `purchase-order:updated:${po._id}:${po.updatedAt.getTime()}`,
+    type: "purchase_order",
+    title: "Purchase order updated",
+    message: `Purchase order ${po.poNumber} was updated.`,
+    recordType: "PurchaseOrder",
+    recordId: po._id,
+    recordReference: po.poNumber
+  });
+
+  return PurchaseOrder.findById(po._id)
+    .populate("supplierId", "name companyName phone email")
+    .populate("createdBy", "name role");
+};
+
+export const approvePurchaseOrder = async (id, userId) => {
+  assertDbConnected();
+
+  const po = await PurchaseOrder.findById(id);
+  if (!po) {
+    throw new ApiError(404, "Purchase order not found.");
+  }
+
+  if (![PO_STATUS.DRAFT, PO_STATUS.PENDING].includes(po.status)) {
+    throw new ApiError(
+      400,
+      `Cannot approve purchase order from '${po.status}' status.`
+    );
+  }
+
+  po.status = PO_STATUS.APPROVED;
+  po.approvedBy = userId;
+  po.approvedAt = new Date();
+  await po.save();
+  emitDashboardEvent(DASHBOARD_EVENTS.PURCHASE_ORDERS_CHANGED, po._id);
+  await createAndEmitNotificationEvent({
+    eventKey: `purchase-order:approved:${po._id}`,
+    type: "purchase_order",
+    title: "Purchase order approved",
+    message: `Purchase order ${po.poNumber} was approved.`,
+    recordType: "PurchaseOrder",
+    recordId: po._id,
+    recordReference: po.poNumber
+  });
+
+  return PurchaseOrder.findById(po._id)
+    .populate("supplierId", "name companyName phone email")
+    .populate("createdBy", "name role")
+    .populate("approvedBy", "name role");
+};
+
+export const cancelPurchaseOrder = async (id) => {
+  assertDbConnected();
+
+  const po = await PurchaseOrder.findById(id);
+  if (!po) {
+    throw new ApiError(404, "Purchase order not found.");
+  }
+
+  const anyReceived = po.items.some((item) => item.quantityReceived > 0);
+  if (
+    anyReceived ||
+    ![PO_STATUS.DRAFT, PO_STATUS.PENDING, PO_STATUS.APPROVED].includes(po.status)
+  ) {
+    throw new ApiError(
+      400,
+      "Cannot cancel a purchase order that has already received goods or is already closed."
+    );
+  }
+
+  po.status = PO_STATUS.CANCELLED;
+  po.cancelledAt = new Date();
+  await po.save();
+  emitDashboardEvent(DASHBOARD_EVENTS.PURCHASE_ORDERS_CHANGED, po._id);
+  await createAndEmitNotificationEvent({
+    eventKey: `purchase-order:cancelled:${po._id}`,
+    type: "purchase_order",
+    title: "Purchase order cancelled",
+    message: `Purchase order ${po.poNumber} was cancelled.`,
+    recordType: "PurchaseOrder",
+    recordId: po._id,
+    recordReference: po.poNumber
+  });
+
+  return PurchaseOrder.findById(po._id)
+    .populate("supplierId", "name companyName phone email")
+    .populate("createdBy", "name role");
+};

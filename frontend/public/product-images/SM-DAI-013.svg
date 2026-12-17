@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="360" viewBox="0 0 360 360" role="img" aria-labelledby="title">
+  <title id="title">Nandini Pure Cow Ghee 500 ml</title>
+  <defs>
+    <linearGradient id="background" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#fff5d8"/>
+      <stop offset="1" stop-color="#ffffff"/>
+    </linearGradient>
+  </defs>
+  <rect width="360" height="360" rx="28" fill="url(#background)"/>
+  <circle cx="302" cy="83" r="35" fill="#ffe5a0" opacity=".45"/>
+  <circle cx="53" cy="261" r="24" fill="#ffe5a0" opacity=".35"/>
+  <text x="24" y="35" fill="#334155" font-family="Arial,sans-serif" font-size="13" font-weight="700">Nandini</text>
+  <text x="336" y="35" text-anchor="end" fill="#64748b" font-family="Arial,sans-serif" font-size="9" letter-spacing="1.2">SMARTMART</text>
+  <g><path d="M158 87h44v30l18 19v103c0 10-8 18-18 18h-44c-10 0-18-8-18-18V136l18-19z" fill="#d5a12b"/><path d="M163 72h34v20h-34z" rx="4" fill="#ffe5a0"/><path d="M148 153h64v55h-64z" rx="8" fill="#fff" opacity=".9"/></g>
+  <text x="180" y="283" text-anchor="middle" fill="#172033" font-family="Arial,sans-serif" font-size="14" font-weight="700"><tspan x="180" dy="0">Nandini Pure Cow Ghee 500 ml</tspan></text>
+  <text x="180" y="333" text-anchor="middle" fill="#64748b" font-family="Arial,sans-serif" font-size="9" letter-spacing="1.4">PURE GHEE</text>
+</svg>

@@ -1,0 +1,240 @@
+import { Link } from "react-router-dom";
+import { CheckCircle2, Eye, Plus, Printer } from "lucide-react";
+import { Button } from "../common/Button";
+import { SaleReceipt } from "../sales/SaleReceipt";
+import { formatCurrency } from "../../utils/formatCurrency";
+import { formatDateTime } from "../../utils/formatDateTime";
+
+const SaleTaxBreakdown = ({ entries }) => {
+  if (!Array.isArray(entries) || entries.length === 0) {
+    return <p className="text-sm text-content-muted">Tax breakdown unavailable.</p>;
+  }
+
+  return (
+    <div className="space-y-3">
+      {entries.map((entry) => {
+        const breakdown = entry.taxBreakdown || {};
+        return (
+          <div
+            key={entry.taxRate}
+            className="rounded-control border border-outline bg-neutral-50 p-3 text-sm"
+          >
+            <div className="flex justify-between gap-3 font-medium text-content">
+              <span>
+                GST {entry.taxRate}% · taxable {formatCurrency(entry.taxableAmount)}
+              </span>
+              <span>{formatCurrency(breakdown.totalTax)}</span>
+            </div>
+            {breakdown.cgstAmount !== null &&
+              breakdown.cgstAmount !== undefined &&
+              breakdown.sgstAmount !== null &&
+              breakdown.sgstAmount !== undefined && (
+                <div className="mt-2 grid grid-cols-2 gap-2 text-xs text-neutral-600">
+                  <span>CGST {formatCurrency(breakdown.cgstAmount)}</span>
+                  <span>SGST {formatCurrency(breakdown.sgstAmount)}</span>
+                </div>
+              )}
+            {breakdown.igstAmount !== null &&
+              breakdown.igstAmount !== undefined && (
+                <p className="mt-2 text-xs text-neutral-600">
+                  IGST {formatCurrency(breakdown.igstAmount)}
+                </p>
+              )}
+            {breakdown.taxType === "unconfigured" && (
+              <p className="mt-2 text-xs text-warning-700">
+                Store tax jurisdiction is not configured; GST is shown as a total.
+              </p>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+};
+
+// TODO: Implement payment methods and payment processing in a future phase.
+export const SaleConfirmation = ({ sale, cashier, onStartNewSale }) => {
+  const saleDate = sale.saleDate || sale.createdAt;
+  const discountLabel =
+    sale.discount?.type === "percentage"
+      ? ` (${sale.discount.value}%)`
+      : sale.discount?.type === "fixed"
+        ? " (fixed)"
+        : "";
+
+  return (
+    <>
+    <section
+      role="status"
+      aria-label="Sale confirmation"
+      className="mb-5 overflow-hidden rounded-panel border border-success-200 bg-surface shadow-card"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-success-100 bg-success-50/70 px-4 py-4 sm:px-6">
+        <div>
+          <h2 className="flex items-center gap-2 text-lg font-semibold text-success-800">
+            <CheckCircle2 className="h-5 w-5" />
+            Sale {sale.saleNumber} confirmed
+          </h2>
+          <p className="mt-1 text-sm text-success-800">
+            {formatDateTime(saleDate)} · {sale.customerName}
+            {sale.customerMobile ? ` · ${sale.customerMobile}` : ""}
+          </p>
+          {sale.notes && (
+            <p className="mt-1 text-xs text-success-800">
+              Notes: {sale.notes}
+            </p>
+          )}
+          <p className="mt-1 text-xs text-success-800">
+            No payment method was selected or payment processed.
+          </p>
+        </div>
+        <div className="no-print flex flex-wrap gap-2">
+          {sale._id && (
+            <Link
+              to={`/sales/${sale._id}`}
+              className="inline-flex min-h-10 items-center justify-center gap-2 rounded-control border border-outline bg-surface px-4 py-2 text-sm font-medium text-neutral-700 transition-colors hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+            >
+              <Eye className="h-4 w-4" />
+              View receipt
+            </Link>
+          )}
+          <Button variant="outline" onClick={() => window.print()}>
+            <Printer className="h-4 w-4" />
+            Print receipt
+          </Button>
+          <Button onClick={onStartNewSale}>
+            <Plus className="h-4 w-4" />
+            Start new sale
+          </Button>
+        </div>
+      </div>
+
+      <div className="grid gap-5 p-4 sm:p-6 lg:grid-cols-[minmax(0,1.3fr)_minmax(280px,0.7fr)]">
+        <div>
+          <h3 className="mb-3 text-sm font-semibold text-content">
+            Sold items
+          </h3>
+          {Array.isArray(sale.items) && sale.items.length > 0 ? (
+            <ul className="divide-y divide-neutral-100">
+              {sale.items.map((item) => (
+                <li key={item.productId} className="py-3 first:pt-0 last:pb-0">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="font-medium text-content">{item.productName}</p>
+                      <p className="mt-1 text-xs text-content-muted">
+                        SKU {item.sku}
+                        {item.barcode ? ` · Barcode ${item.barcode}` : ""}
+                      </p>
+                      <p className="mt-1 text-xs text-neutral-600">
+                        {item.quantity} {item.unit} × {formatCurrency(item.unitSellingPrice)}
+                      </p>
+                    </div>
+                    <p className="font-semibold text-content">
+                      {formatCurrency(item.lineTotal)}
+                    </p>
+                  </div>
+                  <div className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-xs text-neutral-600 sm:grid-cols-4">
+                    <span>Subtotal {formatCurrency(item.lineSubtotal)}</span>
+                    <span>Discount {formatCurrency(item.lineDiscount)}</span>
+                    <span>Taxable {formatCurrency(item.taxableAmount)}</span>
+                    <span>GST {item.taxRate}% · {formatCurrency(item.taxBreakdown?.totalTax)}</span>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-sm text-content-muted">Item details were not returned.</p>
+          )}
+        </div>
+
+        <aside className="rounded-card border border-outline bg-neutral-50/50 p-4">
+          <h3 className="mb-3 text-sm font-semibold text-content">
+            Confirmed bill
+          </h3>
+          <dl className="space-y-2 text-sm">
+            <div className="flex justify-between gap-3 text-neutral-600">
+              <dt>Quantity</dt>
+              <dd>{sale.items?.reduce((total, item) => total + item.quantity, 0) ?? "—"}</dd>
+            </div>
+            <div className="flex justify-between gap-3 text-neutral-600">
+              <dt>Subtotal</dt>
+              <dd>{formatCurrency(sale.subtotal)}</dd>
+            </div>
+            <div className="flex justify-between gap-3 text-neutral-600">
+              <dt>Total discount{discountLabel}</dt>
+              <dd>-{formatCurrency(sale.totalDiscount)}</dd>
+            </div>
+            {sale.discount?.amount > 0 && sale.coupon && (
+              <div className="space-y-1 text-xs text-content-muted">
+                <div className="flex justify-between gap-3">
+                  <dt>Manual discount</dt>
+                  <dd>-{formatCurrency(sale.discount.amount)}</dd>
+                </div>
+                <div className="flex justify-between gap-3">
+                  <dt>
+                    Coupon {sale.coupon.code}
+                    {sale.coupon.discountType === "percentage"
+                      ? ` (${sale.coupon.discountValue}%)`
+                      : " (fixed)"}
+                  </dt>
+                  <dd>-{formatCurrency(sale.coupon.discountAmount)}</dd>
+                </div>
+              </div>
+            )}
+            {sale.coupon && !sale.discount?.amount && (
+              <div className="flex justify-between gap-3 text-xs text-content-muted">
+                <dt>
+                  Coupon {sale.coupon.code}
+                  {sale.coupon.discountType === "percentage"
+                    ? ` (${sale.coupon.discountValue}%)`
+                    : " (fixed)"}
+                </dt>
+                <dd>-{formatCurrency(sale.coupon.discountAmount)}</dd>
+              </div>
+            )}
+            {sale.coupon?.description && (
+              <p className="text-right text-xs text-content-muted">
+                {sale.coupon.description}
+              </p>
+            )}
+            <div className="flex justify-between gap-3 text-neutral-600">
+              <dt>Taxable amount</dt>
+              <dd>{formatCurrency(sale.taxableAmount)}</dd>
+            </div>
+          </dl>
+
+          <div className="my-3 border-t border-neutral-200 pt-3">
+            <SaleTaxBreakdown entries={sale.taxBreakdown} />
+          </div>
+
+          <dl className="space-y-2 border-t border-neutral-200 pt-3 text-sm">
+            <div className="flex justify-between gap-3 text-neutral-600">
+              <dt>Total tax</dt>
+              <dd>{formatCurrency(sale.taxTotal)}</dd>
+            </div>
+            {sale.loyaltyRedeemedAmount > 0 && (
+              <div className="flex justify-between gap-3 text-warning-700">
+                <dt>Redeemed loyalty points ({sale.loyaltyRedeemedPoints})</dt>
+                <dd>-{formatCurrency(sale.loyaltyRedeemedAmount)}</dd>
+              </div>
+            )}
+            {sale.loyaltyEarnedPoints > 0 && (
+              <div className="flex justify-between gap-3 text-success-700">
+                <dt>Points earned</dt>
+                <dd>+{sale.loyaltyEarnedPoints}</dd>
+              </div>
+            )}
+            <div className="flex justify-between gap-3 border-t border-neutral-200 pt-3 text-base font-bold text-content">
+              <dt>Final payable amount</dt>
+              <dd>{formatCurrency(sale.totalAmount)}</dd>
+            </div>
+          </dl>
+        </aside>
+      </div>
+    </section>
+    <div className="receipt-print-source" aria-hidden="true">
+      <SaleReceipt sale={sale} cashier={cashier} />
+    </div>
+    </>
+  );
+};

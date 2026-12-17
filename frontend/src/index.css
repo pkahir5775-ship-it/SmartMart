@@ -1,0 +1,279 @@
+@import "tailwindcss";
+
+@theme {
+  --color-primary-50: #eef2ff;
+  --color-primary-100: #e0e7ff;
+  --color-primary-200: #c7d2fe;
+  --color-primary-300: #a5b4fc;
+  --color-primary-500: #6366f1;
+  --color-primary-600: #4f46e5;
+  --color-primary-700: #4338ca;
+  --color-primary-800: #3730a3;
+  --color-secondary-50: #f8fafc;
+  --color-secondary-100: #f1f5f9;
+  --color-secondary-200: #e2e8f0;
+  --color-secondary-600: #475569;
+  --color-secondary-700: #334155;
+  --color-neutral-50: #f8fafc;
+  --color-neutral-100: #f1f5f9;
+  --color-neutral-200: #e2e8f0;
+  --color-neutral-300: #cbd5e1;
+  --color-neutral-400: #94a3b8;
+  --color-neutral-500: #64748b;
+  --color-neutral-600: #475569;
+  --color-neutral-700: #334155;
+  --color-neutral-800: #1e293b;
+  --color-neutral-900: #0f172a;
+  --color-canvas: #f8fafc;
+  --color-surface: #ffffff;
+  --color-surface-muted: #f8fafc;
+  --color-content: #0f172a;
+  --color-content-muted: #64748b;
+  --color-outline: #e2e8f0;
+  --color-success-50: #ecfdf5;
+  --color-success-100: #d1fae5;
+  --color-success-200: #a7f3d0;
+  --color-success-600: #059669;
+  --color-success-700: #047857;
+  --color-success-800: #065f46;
+  --color-warning-50: #fffbeb;
+  --color-warning-100: #fef3c7;
+  --color-warning-200: #fde68a;
+  --color-warning-700: #b45309;
+  --color-warning-800: #92400e;
+  --color-danger-50: #fff1f2;
+  --color-danger-100: #ffe4e6;
+  --color-danger-200: #fecdd3;
+  --color-danger-600: #e11d48;
+  --color-danger-700: #be123c;
+  --color-danger-800: #9f1239;
+  --font-sans: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --radius-control: 0.75rem;
+  --radius-card: 1rem;
+  --radius-panel: 1.25rem;
+  --shadow-card: 0 1px 3px rgb(15 23 42 / 0.06), 0 1px 2px rgb(15 23 42 / 0.04);
+  --shadow-overlay: 0 20px 50px rgb(15 23 42 / 0.16);
+  --spacing-control: 2.75rem;
+}
+
+:root {
+  color-scheme: light;
+  --smartmart-space-1: 0.25rem;
+  --smartmart-space-2: 0.5rem;
+  --smartmart-space-3: 0.75rem;
+  --smartmart-space-4: 1rem;
+  --smartmart-space-5: 1.25rem;
+  --smartmart-space-6: 1.5rem;
+  --smartmart-space-8: 2rem;
+  --smartmart-font-size-xs: 0.75rem;
+  --smartmart-font-size-sm: 0.875rem;
+  --smartmart-font-size-base: 1rem;
+  --smartmart-font-size-lg: 1.125rem;
+  --smartmart-font-size-xl: 1.25rem;
+  --smartmart-font-size-2xl: 1.5rem;
+  --smartmart-font-size-3xl: 1.875rem;
+  --smartmart-line-height-tight: 1.25;
+  --smartmart-line-height-normal: 1.5;
+  --smartmart-line-height-relaxed: 1.625;
+  --smartmart-focus-ring: 0 0 0 4px rgb(79 70 229 / 0.14);
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+    overflow-x: clip;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    overflow-x: clip;
+    background-color: var(--color-canvas);
+    color: var(--color-content);
+  }
+
+  button,
+  input,
+  select,
+  textarea {
+    font: inherit;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+
+    *,
+    *::before,
+    *::after {
+      scroll-behavior: auto !important;
+      transition-duration: 0.01ms !important;
+    }
+
+    .animate-spin {
+      animation: none !important;
+    }
+  }
+
+  html,
+  body,
+  * {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+
+  html::-webkit-scrollbar,
+  body::-webkit-scrollbar,
+  *::-webkit-scrollbar {
+    display: none;
+    width: 0;
+    height: 0;
+  }
+
+  :where(a, button, input, select, textarea, [tabindex]):focus-visible {
+    outline: 2px solid var(--color-primary-500);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  .sm-table {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: left;
+    font-size: 0.875rem;
+  }
+
+  .sm-table thead {
+    background-color: var(--color-surface-muted);
+    color: var(--color-content-muted);
+  }
+
+  .sm-table th {
+    padding: 0.75rem 1rem;
+    border-bottom: 1px solid var(--color-outline);
+    font-size: 0.6875rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  .sm-table td {
+    padding: 0.875rem 1rem;
+    border-bottom: 1px solid var(--color-neutral-100);
+    vertical-align: middle;
+  }
+
+  .sm-table tbody tr {
+    transition: background-color 150ms ease;
+  }
+
+  .sm-table tbody tr:hover {
+    background-color: var(--color-neutral-50);
+  }
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+.receipt-print-source {
+  display: none;
+}
+
+.receipt-thermal-items {
+  display: none;
+}
+
+@media print {
+  @page {
+    size: auto;
+    margin: 4mm;
+  }
+
+  html,
+  body {
+    background: #fff !important;
+  }
+
+  body * {
+    visibility: hidden !important;
+    transform: none !important;
+  }
+
+  .invoice-print,
+  .invoice-print * {
+    visibility: visible !important;
+  }
+
+  .invoice-print {
+    position: absolute !important;
+    top: 0 !important;
+    left: 0 !important;
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    color: #000 !important;
+  }
+
+  .receipt-print-source {
+    display: block !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .thermal-receipt {
+    width: 80mm;
+    margin: 0;
+    padding: 4mm;
+    font-family: monospace;
+    font-size: 12px;
+  }
+
+  .receipt-table-wrap {
+    overflow: visible !important;
+  }
+
+  .receipt-table {
+    width: 100% !important;
+    min-width: 0 !important;
+    table-layout: fixed;
+    font-size: 9pt !important;
+  }
+
+  .receipt-table th,
+  .receipt-table td {
+    padding: 4px 2px !important;
+    overflow-wrap: anywhere;
+  }
+
+  .receipt-table th:first-child,
+  .receipt-table td:first-child {
+    width: 32%;
+  }
+}
+
+@media print and (max-width: 100mm) {
+  .receipt-table-wrap {
+    display: none !important;
+  }
+
+  .receipt-thermal-items {
+    display: block !important;
+  }
+}

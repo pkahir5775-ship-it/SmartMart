@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="360" viewBox="0 0 360 360" role="img" aria-labelledby="title">
+  <title id="title">Amul Milk Chocolate Bar 150 g</title>
+  <defs>
+    <linearGradient id="background" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f7efea"/>
+      <stop offset="1" stop-color="#ffffff"/>
+    </linearGradient>
+  </defs>
+  <rect width="360" height="360" rx="28" fill="url(#background)"/>
+  <circle cx="302" cy="83" r="35" fill="#dfc4b4" opacity=".45"/>
+  <circle cx="53" cy="261" r="24" fill="#dfc4b4" opacity=".35"/>
+  <text x="24" y="35" fill="#334155" font-family="Arial,sans-serif" font-size="13" font-weight="700">Amul</text>
+  <text x="336" y="35" text-anchor="end" fill="#64748b" font-family="Arial,sans-serif" font-size="9" letter-spacing="1.2">SMARTMART</text>
+  <g><path d="m115 121 130 0-12 122H127z" fill="#79503e"/><path d="M129 151h101v61H129z" fill="#dfc4b4"/><path d="M145 151v61m34-61v61m34-61v61M129 181h101" stroke="#79503e" stroke-width="4"/></g>
+  <text x="180" y="283" text-anchor="middle" fill="#172033" font-family="Arial,sans-serif" font-size="14" font-weight="700"><tspan x="180" dy="0">Amul Milk Chocolate Bar 150</tspan><tspan x="180" dy="20">g</tspan></text>
+  <text x="180" y="333" text-anchor="middle" fill="#64748b" font-family="Arial,sans-serif" font-size="9" letter-spacing="1.4">CHOCOLATE</text>
+</svg>

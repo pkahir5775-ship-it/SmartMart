@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="360" viewBox="0 0 360 360" role="img" aria-labelledby="title">
+  <title id="title">Nestle Sweetened Condensed Milk 380 g</title>
+  <defs>
+    <linearGradient id="background" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f7f1e8"/>
+      <stop offset="1" stop-color="#ffffff"/>
+    </linearGradient>
+  </defs>
+  <rect width="360" height="360" rx="28" fill="url(#background)"/>
+  <circle cx="302" cy="83" r="35" fill="#e8d5bc" opacity=".45"/>
+  <circle cx="53" cy="261" r="24" fill="#e8d5bc" opacity=".35"/>
+  <text x="24" y="35" fill="#334155" font-family="Arial,sans-serif" font-size="13" font-weight="700">Nestle</text>
+  <text x="336" y="35" text-anchor="end" fill="#64748b" font-family="Arial,sans-serif" font-size="9" letter-spacing="1.2">SMARTMART</text>
+  <g><rect x="125" y="108" width="110" height="140" rx="12" fill="#a17851"/><ellipse cx="180" cy="111" rx="55" ry="12" fill="#e8d5bc"/><path d="M136 157h88v56h-88z" rx="7" fill="#fff" opacity=".9"/></g>
+  <text x="180" y="283" text-anchor="middle" fill="#172033" font-family="Arial,sans-serif" font-size="14" font-weight="700"><tspan x="180" dy="0">Nestle Sweetened Condensed</tspan><tspan x="180" dy="20">Milk 380 g</tspan></text>
+  <text x="180" y="333" text-anchor="middle" fill="#64748b" font-family="Arial,sans-serif" font-size="9" letter-spacing="1.4">DAIRY POWDER</text>
+</svg>

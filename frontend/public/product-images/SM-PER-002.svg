@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="360" viewBox="0 0 360 360" role="img" aria-labelledby="title">
+  <title id="title">Dove Moisturising Soap 4 x 100 g</title>
+  <defs>
+    <linearGradient id="background" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f1f8f6"/>
+      <stop offset="1" stop-color="#ffffff"/>
+    </linearGradient>
+  </defs>
+  <rect width="360" height="360" rx="28" fill="url(#background)"/>
+  <circle cx="302" cy="83" r="35" fill="#cce8df" opacity=".45"/>
+  <circle cx="53" cy="261" r="24" fill="#cce8df" opacity=".35"/>
+  <text x="24" y="35" fill="#334155" font-family="Arial,sans-serif" font-size="13" font-weight="700">Dove</text>
+  <text x="336" y="35" text-anchor="end" fill="#64748b" font-family="Arial,sans-serif" font-size="9" letter-spacing="1.2">SMARTMART</text>
+  <g><rect x="115" y="132" width="130" height="88" rx="38" fill="#55a18b"/><path d="M135 148c18-14 40-15 58-9" fill="none" stroke="#cce8df" stroke-width="9" stroke-linecap="round"/><circle cx="174" cy="179" r="21" fill="#fff" opacity=".72"/></g>
+  <text x="180" y="283" text-anchor="middle" fill="#172033" font-family="Arial,sans-serif" font-size="14" font-weight="700"><tspan x="180" dy="0">Dove Moisturising Soap 4 x</tspan><tspan x="180" dy="20">100 g</tspan></text>
+  <text x="180" y="333" text-anchor="middle" fill="#64748b" font-family="Arial,sans-serif" font-size="9" letter-spacing="1.4">BATH SOAP</text>
+</svg>

@@ -1,0 +1,7 @@
+.profit-loss-scroll {
+  scrollbar-width: none;
+}
+
+.profit-loss-scroll::-webkit-scrollbar {
+  display: none;
+}

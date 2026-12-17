@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="360" viewBox="0 0 360 360" role="img" aria-labelledby="title">
+  <title id="title">Harvest Gold Whole Wheat Bread 400 g</title>
+  <defs>
+    <linearGradient id="background" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#fff5e8"/>
+      <stop offset="1" stop-color="#ffffff"/>
+    </linearGradient>
+  </defs>
+  <rect width="360" height="360" rx="28" fill="url(#background)"/>
+  <circle cx="302" cy="83" r="35" fill="#f2d2a4" opacity=".45"/>
+  <circle cx="53" cy="261" r="24" fill="#f2d2a4" opacity=".35"/>
+  <text x="24" y="35" fill="#334155" font-family="Arial,sans-serif" font-size="13" font-weight="700">Harvest Gold</text>
+  <text x="336" y="35" text-anchor="end" fill="#64748b" font-family="Arial,sans-serif" font-size="9" letter-spacing="1.2">SMARTMART</text>
+  <g><path d="M112 226v-48c0-42 30-73 68-73s68 31 68 73v48z" fill="#c7833d"/><path d="M151 124c-14 18-17 34-17 48m47-66c-13 22-15 43-14 64m48-48c-12 19-14 34-13 49" stroke="#f2d2a4" stroke-width="9" stroke-linecap="round"/></g>
+  <text x="180" y="283" text-anchor="middle" fill="#172033" font-family="Arial,sans-serif" font-size="14" font-weight="700"><tspan x="180" dy="0">Harvest Gold Whole Wheat</tspan><tspan x="180" dy="20">Bread 400 g</tspan></text>
+  <text x="180" y="333" text-anchor="middle" fill="#64748b" font-family="Arial,sans-serif" font-size="9" letter-spacing="1.4">BAKERY BREAD</text>
+</svg>
