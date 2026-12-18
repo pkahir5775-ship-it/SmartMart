@@ -1,12 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
-import { AnimatePresence, MotionConfig, motion } from "motion/react";
+import { AnimatePresence, MotionConfig, motion, useReducedMotion } from "motion/react";
 import {
   AlertTriangle,
   Barcode,
   Boxes,
   CalendarClock,
-  CheckCircle2,
   Eye,
   History,
   Layers,
@@ -32,9 +31,10 @@ import { PageBanner } from "../../components/common/PageHeader";
 import { Button } from "../../components/common/Button";
 import { Badge } from "../../components/common/Badge";
 import { Select } from "../../components/common/Select";
-import { LoadingState } from "../../components/common/LoadingState";
+import { LoadingState, TableSkeleton } from "../../components/common/LoadingState";
 import { EmptyState } from "../../components/common/EmptyState";
 import { ErrorState } from "../../components/common/ErrorState";
+import { NoticeBanner } from "../../components/common/NoticeBanner";
 import { Pagination } from "../../components/common/Pagination";
 import { DashboardStatCard } from "../../components/dashboard/DashboardStatCard";
 import { StockStatusBadge } from "../../components/inventory/StockStatusBadge";
@@ -69,13 +69,8 @@ const TABS = [
 // UI-only animation settings
 const EASE = [0.22, 1, 0.36, 1];
 
-// Sticky table header cell: solid background, sits above scrolling rows.
-// The inset shadow replaces the bottom border, which doesn't follow
-// sticky cells under border-collapse.
-const stickyTh =
-  "sticky top-0 z-10 bg-slate-50 shadow-[inset_0_-1px_0_var(--color-slate-200)]";
-
 export const InventoryPage = () => {
+  const reducedMotion = useReducedMotion();
   const location = useLocation();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -434,48 +429,23 @@ export const InventoryPage = () => {
             />
           </section>
 
-          <AnimatePresence initial={false}>
-            {notice && (
-              <motion.div
-                key="notice"
-                initial={{ opacity: 0, y: -8 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -8 }}
-                transition={{ duration: 0.2, ease: "easeOut" }}
-                className="flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800"
-              >
-                <div className="flex min-w-0 items-center gap-3">
-                  <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600" />
-                  <span className="font-medium break-words">{notice}</span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setNotice("")}
-                  className="inline-flex min-h-9 shrink-0 items-center rounded-lg px-3 text-xs font-semibold text-emerald-700 transition-colors hover:bg-emerald-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 active:scale-95"
-                >
-                  Dismiss
-                </button>
-              </motion.div>
-            )}
-          </AnimatePresence>
+          <NoticeBanner
+            message={notice}
+            tone="success"
+            onDismiss={() => setNotice("")}
+          />
           {navigationFallback && !notificationTarget && (
-            <div
-              role="status"
-              className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800"
-            >
-              {navigationFallback}
-            </div>
+            <NoticeBanner message={navigationFallback} tone="warning" />
           )}
 
           <AnimatedCard>
             {/* Tab Bar */}
-            <div className="mb-5 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-              <div className="inline-flex gap-1 rounded-xl border border-slate-200 bg-slate-100 p-1">
+            <div className="mb-5 overflow-x-auto pb-1">
+              <div className="inline-flex gap-1 rounded-control border border-outline bg-surface-muted p-1">
                 {TABS.map(({ key, label, icon: Icon }) => (
-                  <motion.button
+                  <button
                     key={key}
                     type="button"
-                    whileTap={{ scale: 0.96 }}
                     onClick={() => {
                       if (key === "expiring") {
                         setExpiringLoading(true);
@@ -488,16 +458,16 @@ export const InventoryPage = () => {
                       setNavigationFallback("");
                       setActiveTab(key);
                     }}
-                    className={`relative inline-flex min-h-10 items-center gap-2 rounded-lg px-3.5 text-sm font-medium whitespace-nowrap transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-inset sm:px-4 ${
+                    className={`relative inline-flex min-h-10 items-center gap-2 rounded-lg px-3.5 text-sm font-medium whitespace-nowrap transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-inset sm:px-4 ${
                       visibleTab === key
                         ? "text-white"
-                        : "text-slate-600 hover:bg-white hover:text-slate-900"
+                        : "text-neutral-600 hover:bg-surface hover:text-content"
                     }`}
                   >
                     {visibleTab === key && (
                       <motion.span
-                        layoutId="inventory-tab-indicator"
-                        className="absolute inset-0 rounded-lg bg-indigo-600 shadow-sm"
+                        layoutId={reducedMotion ? undefined : "inventory-tab-indicator"}
+                        className="absolute inset-0 rounded-lg bg-primary-600 shadow-xs"
                         transition={{
                           type: "spring",
                           stiffness: 420,
@@ -514,24 +484,24 @@ export const InventoryPage = () => {
                         </Badge>
                       )}
                     </span>
-                  </motion.button>
+                  </button>
                 ))}
               </div>
             </div>
 
             <motion.div
               key={visibleTab}
-              initial={{ opacity: 0, y: 8 }}
+              initial={reducedMotion ? false : { opacity: 0, y: 6 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.22, ease: "easeOut" }}
+              transition={{ duration: reducedMotion ? 0 : 0.18, ease: "easeOut" }}
             >
               {visibleTab === "movements" ? (
                 <StockMovementHistory refreshKey={refreshTick} />
               ) : visibleTab === "expiring" ? (
                 <>
                   {isNearExpiryFilter && (
-                    <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50/70 px-3.5 py-3">
-                      <div className="flex min-w-0 items-center gap-2 text-sm text-amber-900">
+                    <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-control border border-warning-200 bg-warning-50/70 px-3.5 py-3">
+                      <div className="flex min-w-0 items-center gap-2 text-sm text-warning-800">
                         <CalendarClock className="h-4 w-4 shrink-0" />
                         <span className="font-medium">
                           Near Expiry filter applied
@@ -540,7 +510,7 @@ export const InventoryPage = () => {
                       <button
                         type="button"
                         onClick={clearNearExpiryFilter}
-                        className="inline-flex min-h-9 items-center rounded-lg px-3 text-xs font-semibold text-amber-800 transition-colors hover:bg-amber-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
+                        className="inline-flex min-h-9 items-center rounded-control px-3 text-xs font-semibold text-warning-800 transition-colors hover:bg-warning-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-warning-700"
                       >
                         Clear filter
                       </button>
@@ -578,106 +548,81 @@ export const InventoryPage = () => {
                   ) : (
                     <>
                       {/* Tablet & Desktop Table (scroll container for the sticky header) */}
-                      <div className="no-scrollbar hidden max-h-[70vh] overflow-auto rounded-2xl border border-slate-200/80 bg-white shadow-xs md:block">
-                        <table className="w-full text-left text-sm">
+                      <div className="sm-table-wrap hidden max-h-[70vh] overflow-auto md:block">
+                        <table className="sm-table sm-table-sticky">
                           <thead>
-                            <tr className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                              <th className={`${stickyTh} py-3 pr-4 pl-5`}>
-                                Product
-                              </th>
-                              <th className={`${stickyTh} px-3 py-3`}>
-                                Batch No
-                              </th>
-                              <th
-                                className={`${stickyTh} px-3 py-3 text-right`}
-                              >
-                                Qty
-                              </th>
-                              <th className={`${stickyTh} px-3 py-3`}>
-                                Expiry Date
-                              </th>
+                            <tr>
+                              <th className="pl-5">Product</th>
+                              <th>Batch No</th>
+                              <th className="text-right">Qty</th>
+                              <th>Expiry Date</th>
                               {isNearExpiryFilter && (
-                                <th
-                                  className={`${stickyTh} px-3 py-3 text-right`}
-                                >
-                                  Remaining
-                                </th>
+                                <th className="text-right">Remaining</th>
                               )}
-                              <th
-                                className={`${stickyTh} py-3 pr-5 pl-3 text-right`}
-                              >
-                                Status
-                              </th>
+                              <th className="pr-5 text-right">Status</th>
                             </tr>
                           </thead>
-                          <tbody className="divide-y divide-slate-100">
-                            {expiringBatches.map((b, idx) => (
-                              <motion.tr
+                          <tbody>
+                            {expiringBatches.map((b) => (
+                              <tr
                                 key={b._id}
-                                initial={{ opacity: 0, y: 6 }}
-                                animate={{ opacity: 1, y: 0 }}
-                                transition={{
-                                  duration: 0.22,
-                                  delay: 0.03 * Math.min(idx, 8),
-                                  ease: "easeOut",
-                                }}
-                                className={`group transition-colors duration-150 ${
+                                className={
                                   b.isExpired
-                                    ? "bg-rose-50/40 hover:bg-rose-50"
-                                    : "hover:bg-slate-50"
-                                }`}
+                                    ? "bg-danger-50/40 hover:bg-danger-50/70"
+                                    : undefined
+                                }
                               >
-                                <td className="py-3.5 pr-4 pl-5">
+                                <td className="pl-5">
                                   <div className="flex items-center gap-3">
                                     <SafeProductImage
                                       src={b.productId?.imageUrl}
                                       alt={
                                         b.productId?.name || "Unknown product"
                                       }
-                                      className="h-11 w-11 shrink-0 rounded-lg object-cover ring-1 ring-slate-200"
-                                      fallbackClassName="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-500 ring-1 ring-slate-200 ring-inset"
+                                      className="h-10 w-10 shrink-0 rounded-control object-cover ring-1 ring-outline"
+                                      fallbackClassName="flex h-10 w-10 shrink-0 items-center justify-center rounded-control bg-surface-muted text-neutral-500 ring-1 ring-outline ring-inset"
                                       iconClassName="h-[18px] w-[18px]"
                                     />
                                     <div className="min-w-0">
-                                      <p className="font-semibold text-slate-900">
+                                      <p className="font-semibold text-content">
                                         {b.productId?.name || "Unknown"}
                                       </p>
-                                      <p className="mt-0.5 font-mono text-[11px] text-slate-500">
+                                      <p className="mt-0.5 font-mono text-[11px] text-content-muted">
                                         {b.productId?.sku}
                                       </p>
                                       {b.productId?.barcode && (
-                                        <p className="mt-0.5 font-mono text-[10px] text-slate-400">
+                                        <p className="mt-0.5 font-mono text-[10px] text-neutral-400">
                                           {b.productId.barcode}
                                         </p>
                                       )}
                                     </div>
                                   </div>
                                 </td>
-                                <td className="px-3 py-3.5">
-                                  <span className="rounded-md bg-slate-100 px-2 py-1 font-mono text-xs whitespace-nowrap text-slate-700">
+                                <td>
+                                  <span className="rounded-md bg-neutral-100 px-2 py-1 font-mono text-xs whitespace-nowrap text-neutral-700">
                                     {b.batchNo}
                                   </span>
                                 </td>
-                                <td className="px-3 py-3.5 text-right font-semibold text-slate-900 tabular-nums">
+                                <td className="text-right font-semibold text-content tabular-nums">
                                   {b.quantity} {b.productId?.unit}
                                 </td>
-                                <td className="px-3 py-3.5 text-sm text-slate-600">
+                                <td className="text-sm text-neutral-600">
                                   {formatDate(b.expiryDate)}
                                 </td>
                                 {isNearExpiryFilter && (
-                                  <td className="px-3 py-3.5 text-right font-medium text-amber-800 tabular-nums">
+                                  <td className="text-right font-medium text-warning-800 tabular-nums">
                                     {b.remainingDays}{" "}
                                     {b.remainingDays === 1 ? "day" : "days"}
                                   </td>
                                 )}
-                                <td className="py-3.5 pr-5 pl-3 text-right">
+                                <td className="pr-5 text-right">
                                   <Badge
                                     tone={b.isExpired ? "danger" : "warning"}
                                   >
                                     {b.isExpired ? "Expired" : "Expiring Soon"}
                                   </Badge>
                                 </td>
-                              </motion.tr>
+                              </tr>
                             ))}
                           </tbody>
                         </table>
@@ -685,20 +630,11 @@ export const InventoryPage = () => {
 
                       {/* Mobile Cards */}
                       <div className="grid grid-cols-1 gap-3 md:hidden">
-                        {expiringBatches.map((b, idx) => (
-                          <motion.div
+                        {expiringBatches.map((b) => (
+                          <div
                             key={b._id}
-                            initial={{ opacity: 0, y: 8 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            transition={{
-                              duration: 0.22,
-                              delay: 0.03 * Math.min(idx, 8),
-                              ease: "easeOut",
-                            }}
-                            className={`min-w-0 rounded-xl border bg-white p-4 ${
-                              b.isExpired
-                                ? "border-rose-200"
-                                : "border-slate-200"
+                            className={`sm-mobile-card min-w-0 ${
+                              b.isExpired ? "border-danger-200" : ""
                             }`}
                           >
                             <div className="flex items-start justify-between gap-2">
@@ -706,19 +642,19 @@ export const InventoryPage = () => {
                                 <SafeProductImage
                                   src={b.productId?.imageUrl}
                                   alt={b.productId?.name || "Unknown product"}
-                                  className="h-12 w-12 shrink-0 rounded-lg object-cover ring-1 ring-slate-200"
-                                  fallbackClassName="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-500 ring-1 ring-slate-200 ring-inset"
+                                  className="h-11 w-11 shrink-0 rounded-control object-cover ring-1 ring-outline"
+                                  fallbackClassName="flex h-11 w-11 shrink-0 items-center justify-center rounded-control bg-surface-muted text-neutral-500 ring-1 ring-outline ring-inset"
                                   iconClassName="h-[18px] w-[18px]"
                                 />
                                 <div className="min-w-0">
-                                  <p className="truncate font-semibold text-slate-900">
+                                  <p className="truncate font-semibold text-content">
                                     {b.productId?.name || "Unknown"}
                                   </p>
-                                  <p className="truncate font-mono text-[11px] text-slate-500">
+                                  <p className="truncate font-mono text-[11px] text-content-muted">
                                     {b.productId?.sku}
                                   </p>
                                   {b.productId?.barcode && (
-                                    <p className="truncate font-mono text-[10px] text-slate-400">
+                                    <p className="truncate font-mono text-[10px] text-neutral-400">
                                       {b.productId.barcode}
                                     </p>
                                   )}
@@ -729,37 +665,37 @@ export const InventoryPage = () => {
                               </Badge>
                             </div>
                             <dl
-                              className={`mt-3 grid gap-2 rounded-lg bg-slate-50 px-3 py-2.5 text-xs ${isNearExpiryFilter ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-3"}`}
+                              className={`mt-3 grid gap-2 rounded-control bg-surface-muted px-3 py-2.5 text-xs ${isNearExpiryFilter ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-3"}`}
                             >
                               <div className="min-w-0">
-                                <dt className="text-slate-500">Batch No</dt>
-                                <dd className="mt-0.5 truncate font-mono font-medium text-slate-800">
+                                <dt className="text-content-muted">Batch No</dt>
+                                <dd className="mt-0.5 truncate font-mono font-medium text-neutral-800">
                                   {b.batchNo}
                                 </dd>
                               </div>
                               <div>
-                                <dt className="text-slate-500">Qty</dt>
-                                <dd className="mt-0.5 font-semibold text-slate-900 tabular-nums">
+                                <dt className="text-content-muted">Qty</dt>
+                                <dd className="mt-0.5 font-semibold text-content tabular-nums">
                                   {b.quantity} {b.productId?.unit}
                                 </dd>
                               </div>
                               <div>
-                                <dt className="text-slate-500">Expiry Date</dt>
-                                <dd className="mt-0.5 font-medium text-slate-800">
+                                <dt className="text-content-muted">Expiry Date</dt>
+                                <dd className="mt-0.5 font-medium text-neutral-800">
                                   {formatDate(b.expiryDate)}
                                 </dd>
                               </div>
                               {isNearExpiryFilter && (
                                 <div>
-                                  <dt className="text-slate-500">Remaining</dt>
-                                  <dd className="mt-0.5 font-semibold text-amber-800 tabular-nums">
+                                  <dt className="text-content-muted">Remaining</dt>
+                                  <dd className="mt-0.5 font-semibold text-warning-800 tabular-nums">
                                     {b.remainingDays}{" "}
                                     {b.remainingDays === 1 ? "day" : "days"}
                                   </dd>
                                 </div>
                               )}
                             </dl>
-                          </motion.div>
+                          </div>
                         ))}
                       </div>
                     </>
@@ -770,7 +706,7 @@ export const InventoryPage = () => {
                   {/* Mobile: search + Filters button (opens bottom sheet) */}
                   <div className="mb-4 flex gap-2 sm:hidden">
                     <div className="group relative min-w-0 flex-1">
-                      <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400 transition-colors group-focus-within:text-indigo-600" />
+                      <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-neutral-400 transition-colors group-focus-within:text-primary-600" />
                       <input
                         type="search"
                         value={search}
@@ -779,30 +715,29 @@ export const InventoryPage = () => {
                           setPage(1);
                         }}
                         placeholder="Search name, SKU, barcode"
-                        className="h-11 w-full rounded-xl border border-slate-200 bg-white pr-3 pl-9 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 focus:outline-none"
+                        className="sm-input pl-9"
                       />
                     </div>
-                    <motion.button
+                    <button
                       type="button"
-                      whileTap={{ scale: 0.96 }}
                       onClick={() => setFiltersOpen(true)}
                       aria-haspopup="dialog"
-                      className="relative inline-flex h-11 shrink-0 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                      className="relative inline-flex h-11 shrink-0 items-center gap-2 rounded-control border border-outline bg-surface px-3.5 text-sm font-medium text-neutral-700 transition-colors hover:bg-neutral-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
                     >
                       <SlidersHorizontal className="h-4 w-4" />
                       Filters
                       {activeFilterCount > 0 && (
-                        <span className="absolute -top-1.5 -right-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-indigo-600 px-1 text-[10px] font-semibold text-white">
+                        <span className="absolute -top-1.5 -right-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-primary-600 px-1 text-[10px] font-semibold text-white">
                           {activeFilterCount}
                         </span>
                       )}
-                    </motion.button>
+                    </button>
                   </div>
 
                   {/* Tablet & desktop: always-visible filter bar */}
-                  <div className="mb-4 hidden grid-cols-3 gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3 sm:grid lg:grid-cols-12">
+                  <div className="sm-filter-bar mb-4 hidden grid-cols-3 gap-3 sm:grid lg:grid-cols-12">
                     <div className="group relative min-w-0 sm:col-span-3 lg:col-span-5">
-                      <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400 transition-colors group-focus-within:text-indigo-600" />
+                      <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-neutral-400 transition-colors group-focus-within:text-primary-600" />
                       <input
                         type="search"
                         value={search}
@@ -811,7 +746,7 @@ export const InventoryPage = () => {
                           setPage(1);
                         }}
                         placeholder="Search product name, SKU, or barcode..."
-                        className="h-11 w-full rounded-xl border border-slate-200 bg-white pr-3.5 pl-10 text-sm text-slate-900 transition-colors placeholder:text-slate-400 hover:border-slate-300 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 focus:outline-none"
+                        className="sm-input pl-10"
                       />
                     </div>
                     <div className="min-w-0 lg:col-span-3">
@@ -826,24 +761,24 @@ export const InventoryPage = () => {
                     {activeChips.length > 0 && (
                       <motion.div
                         key="chips"
-                        initial={{ opacity: 0, height: 0 }}
+                        initial={reducedMotion ? false : { opacity: 0, height: 0 }}
                         animate={{ opacity: 1, height: "auto" }}
-                        exit={{ opacity: 0, height: 0 }}
-                        transition={{ duration: 0.2, ease: "easeOut" }}
+                        exit={reducedMotion ? undefined : { opacity: 0, height: 0 }}
+                        transition={{ duration: reducedMotion ? 0 : 0.18, ease: "easeOut" }}
                         className="mb-4 overflow-hidden"
                       >
                         <div className="flex flex-wrap items-center gap-2 pt-0.5">
                           {activeChips.map((chip) => (
                             <span
                               key={chip.key}
-                              className="inline-flex max-w-full items-center gap-1 rounded-full bg-indigo-50 py-1 pr-1 pl-3 text-xs font-medium text-indigo-700 ring-1 ring-indigo-100 ring-inset"
+                              className="inline-flex max-w-full items-center gap-1 rounded-full bg-primary-50 py-1 pr-1 pl-3 text-xs font-medium text-primary-700 ring-1 ring-primary-100 ring-inset"
                             >
                               <span className="truncate">{chip.label}</span>
                               <button
                                 type="button"
                                 onClick={chip.onRemove}
                                 aria-label={`Remove filter ${chip.label}`}
-                                className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-indigo-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                                className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-primary-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
                               >
                                 <X className="h-3 w-3" />
                               </button>
@@ -852,7 +787,7 @@ export const InventoryPage = () => {
                           <button
                             type="button"
                             onClick={clearFilters}
-                            className="inline-flex min-h-8 items-center gap-1 rounded-full px-2.5 text-xs font-semibold text-slate-600 transition-colors hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                            className="inline-flex min-h-8 items-center gap-1 rounded-full px-2.5 text-xs font-semibold text-neutral-600 transition-colors hover:bg-neutral-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
                           >
                             <RotateCcw className="h-3 w-3" />
                             Clear filters
@@ -863,7 +798,14 @@ export const InventoryPage = () => {
                   </AnimatePresence>
 
                   {loading ? (
-                    <LoadingState label="Loading inventory..." />
+                    <>
+                      <div className="hidden lg:block">
+                        <TableSkeleton rows={6} columns={8} />
+                      </div>
+                      <div className="lg:hidden">
+                        <LoadingState label="Loading inventory..." />
+                      </div>
+                    </>
                   ) : error ? (
                     <ErrorState
                       message={error}
@@ -878,128 +820,86 @@ export const InventoryPage = () => {
                     <>
                       {/* Desktop Table (scroll container for the sticky header) */}
                       <div
-                        className="hidden max-h-[70vh] overflow-auto rounded-xl border border-slate-200 bg-white lg:block"
+                        className="sm-table-wrap hidden max-h-[70vh] overflow-auto lg:block"
                         data-pagination-content="inventory"
                       >
-                        <table className="w-full text-left text-sm">
+                        <table className="sm-table sm-table-sticky">
                           <thead>
-                            <tr className="text-xs font-semibold text-slate-500">
-                              <th className={`${stickyTh} py-3 pr-4 pl-5`}>
-                                Product
-                              </th>
-                              <th className={`${stickyTh} px-3 py-3`}>SKU</th>
-                              <th className={`${stickyTh} px-3 py-3`}>
-                                Barcode
-                              </th>
-                              <th className={`${stickyTh} px-3 py-3`}>
-                                Category
-                              </th>
-                              <th
-                                className={`${stickyTh} px-3 py-3 text-right`}
-                              >
-                                Available
-                              </th>
-                              <th
-                                className={`${stickyTh} px-3 py-3 text-right`}
-                              >
-                                Min Level
-                              </th>
-                              <th
-                                className={`${stickyTh} px-3 py-3 text-center`}
-                              >
-                                Status
-                              </th>
-                              <th
-                                className={`${stickyTh} py-3 pr-5 pl-3 text-right`}
-                              >
-                                Actions
-                              </th>
+                            <tr>
+                              <th className="pl-5">Product</th>
+                              <th>SKU</th>
+                              <th>Barcode</th>
+                              <th>Category</th>
+                              <th className="text-right">Available</th>
+                              <th className="text-right">Min Level</th>
+                              <th className="text-center">Status</th>
+                              <th className="pr-5 text-right">Actions</th>
                             </tr>
                           </thead>
-                          <tbody className="divide-y divide-slate-100">
-                            {items.map((item, idx) => (
-                              <motion.tr
-                                key={item._id}
-                                initial={{ opacity: 0, y: 6 }}
-                                animate={{ opacity: 1, y: 0 }}
-                                transition={{
-                                  duration: 0.22,
-                                  delay: 0.03 * Math.min(idx, 8),
-                                  ease: "easeOut",
-                                }}
-                                className="group transition-colors duration-150 hover:bg-slate-50"
-                              >
-                                <td className="py-3.5 pr-4 pl-5">
+                          <tbody>
+                            {items.map((item) => (
+                              <tr key={item._id}>
+                                <td className="pl-5">
                                   <div className="flex items-center gap-3">
                                     <SafeProductImage
                                       src={item.imageUrl}
                                       alt={item.name}
-                                      className="h-11 w-11 shrink-0 rounded-lg object-cover ring-1 ring-slate-200"
-                                      fallbackClassName="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-500 ring-1 ring-slate-200 ring-inset"
+                                      className="h-10 w-10 shrink-0 rounded-control object-cover ring-1 ring-outline"
+                                      fallbackClassName="flex h-10 w-10 shrink-0 items-center justify-center rounded-control bg-surface-muted text-neutral-500 ring-1 ring-outline ring-inset"
                                       iconClassName="h-[18px] w-[18px]"
                                     />
                                     <div className="min-w-0">
-                                      <p className="truncate font-semibold text-slate-900">
+                                      <p className="truncate font-semibold text-content">
                                         {item.name}
                                       </p>
-                                      <p className="mt-0.5 text-xs text-slate-500">
+                                      <p className="mt-0.5 text-xs text-content-muted">
                                         {item.activeBatches} active batch(es)
                                       </p>
                                     </div>
                                   </div>
                                 </td>
-                                <td className="px-3 py-3.5">
-                                  <span className="rounded-md bg-slate-100 px-2 py-1 font-mono text-xs whitespace-nowrap text-slate-700">
+                                <td>
+                                  <span className="rounded-md bg-neutral-100 px-2 py-1 font-mono text-xs whitespace-nowrap text-neutral-700">
                                     {item.sku}
                                   </span>
                                 </td>
-                                <td className="px-3 py-3.5 font-mono text-xs text-slate-500">
+                                <td className="font-mono text-xs text-content-muted">
                                   {item.barcode || "—"}
                                 </td>
-                                <td className="px-3 py-3.5 text-slate-600">
+                                <td className="text-neutral-600">
                                   {item.categoryId?.name || "—"}
                                 </td>
-                                <td className="px-3 py-3.5 text-right font-semibold whitespace-nowrap text-slate-900 tabular-nums">
+                                <td className="text-right font-semibold whitespace-nowrap text-content tabular-nums">
                                   {item.totalStock} {item.unit}
                                 </td>
-                                <td className="px-3 py-3.5 text-right whitespace-nowrap text-slate-500 tabular-nums">
+                                <td className="text-right whitespace-nowrap text-content-muted tabular-nums">
                                   {item.minStockLevel} {item.unit}
                                 </td>
-                                <td className="px-3 py-3.5 text-center">
+                                <td className="text-center">
                                   <StockStatusBadge status={item.stockStatus} />
                                 </td>
-                                <td className="py-3.5 pr-5 pl-3 text-right">
+                                <td className="pr-5 text-right">
                                   <div className="inline-flex items-center gap-1.5">
-                                    <motion.div
-                                      whileTap={{ scale: 0.95 }}
-                                      className="inline-flex"
+                                    <Button
+                                      variant="outline"
+                                      size="sm"
+                                      onClick={() =>
+                                        setDetailProductId(item._id)
+                                      }
                                     >
-                                      <Button
-                                        variant="outline"
-                                        size="sm"
-                                        onClick={() =>
-                                          setDetailProductId(item._id)
-                                        }
-                                      >
-                                        <Eye className="h-3.5 w-3.5" />
-                                        Details
-                                      </Button>
-                                    </motion.div>
-                                    <motion.div
-                                      whileTap={{ scale: 0.95 }}
-                                      className="inline-flex"
+                                      <Eye className="h-3.5 w-3.5" />
+                                      Details
+                                    </Button>
+                                    <Button
+                                      size="sm"
+                                      onClick={() => setAdjustTarget(item)}
                                     >
-                                      <Button
-                                        size="sm"
-                                        onClick={() => setAdjustTarget(item)}
-                                      >
-                                        <SlidersHorizontal className="h-3.5 w-3.5" />
-                                        Adjust
-                                      </Button>
-                                    </motion.div>
+                                      <SlidersHorizontal className="h-3.5 w-3.5" />
+                                      Adjust
+                                    </Button>
                                   </div>
                                 </td>
-                              </motion.tr>
+                              </tr>
                             ))}
                           </tbody>
                         </table>
@@ -1010,32 +910,25 @@ export const InventoryPage = () => {
                         className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:hidden"
                         data-pagination-content="inventory"
                       >
-                        {items.map((item, idx) => (
-                          <motion.div
+                        {items.map((item) => (
+                          <div
                             key={item._id}
-                            initial={{ opacity: 0, y: 8 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            transition={{
-                              duration: 0.22,
-                              delay: 0.03 * Math.min(idx, 8),
-                              ease: "easeOut",
-                            }}
-                            className="flex min-w-0 flex-col rounded-xl border border-slate-200 bg-white p-4"
+                            className="sm-mobile-card flex min-w-0 flex-col"
                           >
                             <div className="flex items-start justify-between gap-2">
                               <div className="flex min-w-0 items-center gap-3">
                                 <SafeProductImage
                                   src={item.imageUrl}
                                   alt={item.name}
-                                  className="h-12 w-12 shrink-0 rounded-lg object-cover ring-1 ring-slate-200"
-                                  fallbackClassName="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-500 ring-1 ring-slate-200 ring-inset"
+                                  className="h-11 w-11 shrink-0 rounded-control object-cover ring-1 ring-outline"
+                                  fallbackClassName="flex h-11 w-11 shrink-0 items-center justify-center rounded-control bg-surface-muted text-neutral-500 ring-1 ring-outline ring-inset"
                                   iconClassName="h-[18px] w-[18px]"
                                 />
                                 <div className="min-w-0">
-                                  <p className="truncate font-semibold text-slate-900">
+                                  <p className="truncate font-semibold text-content">
                                     {item.name}
                                   </p>
-                                  <p className="truncate text-xs text-slate-500">
+                                  <p className="truncate text-xs text-content-muted">
                                     {item.categoryId?.name || "Uncategorized"}
                                   </p>
                                 </div>
@@ -1043,27 +936,27 @@ export const InventoryPage = () => {
                               <StockStatusBadge status={item.stockStatus} />
                             </div>
 
-                            <div className="mt-3 flex flex-wrap gap-2 text-xs text-slate-600">
-                              <span className="rounded-md bg-slate-100 px-2 py-1 font-mono break-all">
+                            <div className="mt-3 flex flex-wrap gap-2 text-xs text-neutral-600">
+                              <span className="rounded-md bg-neutral-100 px-2 py-1 font-mono break-all">
                                 {item.sku}
                               </span>
-                              <span className="inline-flex items-center gap-1 rounded-md bg-slate-100 px-2 py-1 font-mono break-all">
+                              <span className="inline-flex items-center gap-1 rounded-md bg-neutral-100 px-2 py-1 font-mono break-all">
                                 <Barcode className="h-3 w-3 shrink-0" />
                                 {item.barcode || "No barcode"}
                               </span>
                             </div>
 
-                            <div className="mt-3 flex items-center justify-between gap-2 rounded-lg bg-slate-50 px-3 py-2.5 text-xs">
-                              <span className="text-slate-500">
+                            <div className="mt-3 flex items-center justify-between gap-2 rounded-control bg-surface-muted px-3 py-2.5 text-xs">
+                              <span className="text-content-muted">
                                 Min: {item.minStockLevel} {item.unit}
                               </span>
-                              <span className="text-lg font-semibold text-slate-900 tabular-nums">
+                              <span className="text-base font-semibold text-content tabular-nums">
                                 {item.totalStock} {item.unit}
                               </span>
                             </div>
 
                             <div className="mt-auto pt-4">
-                              <div className="flex gap-2 border-t border-slate-100 pt-3">
+                              <div className="flex gap-2 border-t border-neutral-100 pt-3">
                                 <Button
                                   variant="outline"
                                   size="sm"
@@ -1081,26 +974,24 @@ export const InventoryPage = () => {
                                 </Button>
                               </div>
                             </div>
-                          </motion.div>
+                          </div>
                         ))}
                       </div>
 
-                      <div className="mt-6 border-t border-slate-100 pt-4">
-                        <Pagination
-                          page={pagination.page}
-                          totalPages={pagination.totalPages}
-                          total={pagination.total}
-                          onPageChange={setPage}
-                          scopeId="inventory"
-                          scrollKey={JSON.stringify([
-                            searchParams.get("filter"),
-                            debouncedSearch,
-                            categoryFilter,
-                            stockStatus,
-                            sortOption,
-                          ])}
-                        />
-                      </div>
+                      <Pagination
+                        page={pagination.page}
+                        totalPages={pagination.totalPages}
+                        total={pagination.total}
+                        onPageChange={setPage}
+                        scopeId="inventory"
+                        scrollKey={JSON.stringify([
+                          searchParams.get("filter"),
+                          debouncedSearch,
+                          categoryFilter,
+                          stockStatus,
+                          sortOption,
+                        ])}
+                      />
                     </>
                   )}
 
@@ -1110,11 +1001,11 @@ export const InventoryPage = () => {
                       <>
                         <motion.div
                           key="filters-backdrop"
-                          className="fixed inset-0 z-40 bg-slate-900/40 sm:hidden"
-                          initial={{ opacity: 0 }}
+                          className="fixed inset-0 z-40 bg-neutral-900/40 backdrop-blur-[2px] sm:hidden"
+                          initial={reducedMotion ? false : { opacity: 0 }}
                           animate={{ opacity: 1 }}
-                          exit={{ opacity: 0 }}
-                          transition={{ duration: 0.2 }}
+                          exit={reducedMotion ? undefined : { opacity: 0 }}
+                          transition={{ duration: reducedMotion ? 0 : 0.18 }}
                           onClick={() => setFiltersOpen(false)}
                         />
                         <motion.div
@@ -1122,42 +1013,42 @@ export const InventoryPage = () => {
                           role="dialog"
                           aria-modal="true"
                           aria-label="Filters"
-                          className="fixed inset-x-0 bottom-0 z-50 max-h-[85vh] overflow-y-auto rounded-t-2xl bg-white px-5 pt-3 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-2xl sm:hidden"
-                          initial={{ y: "100%" }}
+                          className="fixed inset-x-0 bottom-0 z-50 max-h-[85vh] overflow-y-auto rounded-t-2xl border-t border-outline bg-surface px-5 pt-3 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-overlay sm:hidden"
+                          initial={reducedMotion ? false : { y: "100%" }}
                           animate={{ y: 0 }}
-                          exit={{ y: "100%" }}
-                          transition={{ duration: 0.28, ease: EASE }}
+                          exit={reducedMotion ? undefined : { y: "100%" }}
+                          transition={{ duration: reducedMotion ? 0 : 0.24, ease: EASE }}
                         >
-                          <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-slate-200" />
+                          <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-neutral-200" />
                           <div className="mb-4 flex items-center justify-between">
-                            <h2 className="text-base font-semibold text-slate-900">
+                            <h2 className="text-base font-semibold text-content">
                               Filters
                             </h2>
                             <button
                               type="button"
                               onClick={() => setFiltersOpen(false)}
                               aria-label="Close filters"
-                              className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                              className="sm-icon-btn"
                             >
-                              <X className="h-5 w-5" />
+                              <X className="h-4.5 w-4.5" />
                             </button>
                           </div>
 
                           <div className="space-y-4">
                             <div>
-                              <p className="mb-1.5 text-sm font-medium text-slate-700">
+                              <p className="mb-1.5 text-xs font-medium text-neutral-700">
                                 Category
                               </p>
                               {categorySelect}
                             </div>
                             <div>
-                              <p className="mb-1.5 text-sm font-medium text-slate-700">
+                              <p className="mb-1.5 text-xs font-medium text-neutral-700">
                                 Stock status
                               </p>
                               {stockSelect}
                             </div>
                             <div>
-                              <p className="mb-1.5 text-sm font-medium text-slate-700">
+                              <p className="mb-1.5 text-xs font-medium text-neutral-700">
                                 Sort by
                               </p>
                               {sortSelect}

@@ -1,8 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { AnimatePresence, motion } from "motion/react";
 import {
   Check,
-  CheckCircle2,
   Clock3,
   Power,
   Search,
@@ -26,10 +24,11 @@ import { Button } from "../../components/common/Button";
 import { Badge } from "../../components/common/Badge";
 import { Input } from "../../components/common/Input";
 import { Select } from "../../components/common/Select";
-import { LoadingState } from "../../components/common/LoadingState";
+import { LoadingState, TableSkeleton } from "../../components/common/LoadingState";
 import { EmptyState } from "../../components/common/EmptyState";
 import { ErrorState } from "../../components/common/ErrorState";
 import { ConfirmDialog } from "../../components/common/ConfirmDialog";
+import { NoticeBanner } from "../../components/common/NoticeBanner";
 import { Pagination } from "../../components/common/Pagination";
 
 const STATUS_OPTIONS = [
@@ -82,10 +81,10 @@ const statusTone = {
 
 // UI-only styles
 const avatarTone = {
-  Pending: "from-amber-400 to-orange-500 shadow-amber-500/30",
-  Active: "from-indigo-600 to-violet-600 shadow-indigo-500/30",
-  Disabled: "from-rose-500 to-pink-600 shadow-rose-500/30",
-  Rejected: "from-slate-400 to-slate-500 shadow-slate-500/25",
+  Pending: "bg-warning-50 text-warning-700 ring-warning-200",
+  Active: "bg-primary-50 text-primary-700 ring-primary-100",
+  Disabled: "bg-danger-50 text-danger-700 ring-danger-200",
+  Rejected: "bg-neutral-100 text-neutral-600 ring-outline",
 };
 
 const formatDate = (value) => {
@@ -150,7 +149,7 @@ const EmployeeActions = ({ employee, onSelect, disabled }) => {
       </Button>
     );
   }
-  return <span className="text-xs text-slate-400">No actions available</span>;
+  return <span className="text-xs text-content-muted">No actions available</span>;
 };
 
 export const EmployeesPage = () => {
@@ -254,57 +253,25 @@ export const EmployeesPage = () => {
           subtitle="Review staff registrations and control employee access."
         />
 
-        <AnimatePresence initial={false}>
-          {notice && (
-            <motion.div
-              key="notice"
-              initial={{ opacity: 0, y: -10, scale: 0.98 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: -10, scale: 0.98 }}
-              transition={{ duration: 0.22, ease: "easeOut" }}
-              className="flex items-center justify-between gap-3 rounded-2xl border border-emerald-200/70 bg-gradient-to-r from-emerald-50 to-teal-50 px-4 py-3 text-sm text-emerald-800 shadow-sm shadow-emerald-500/10"
-              role="status"
-            >
-              <div className="flex min-w-0 items-center gap-3">
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-emerald-500 text-white shadow-md shadow-emerald-500/30">
-                  <CheckCircle2 className="h-4 w-4" />
-                </span>
-                <span className="font-medium break-words">{notice}</span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setNotice("")}
-                className="shrink-0 rounded-lg px-3 py-1.5 text-xs font-semibold text-emerald-700 transition-all hover:bg-white hover:shadow-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 active:scale-95"
-              >
-                Dismiss
-              </button>
-            </motion.div>
-          )}
-        </AnimatePresence>
+        <NoticeBanner
+          message={notice}
+          tone="success"
+          onDismiss={() => setNotice("")}
+        />
 
-        <AnimatePresence initial={false}>
-          {error && !loading && (
-            <motion.div
-              key="error"
-              initial={{ opacity: 0, y: -10, scale: 0.98 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: -10, scale: 0.98 }}
-              transition={{ duration: 0.22, ease: "easeOut" }}
-            >
-              <ErrorState
-                message={error}
-                onRetry={() => {
-                  setLoading(true);
-                  setRefreshTick((current) => current + 1);
-                }}
-              />
-            </motion.div>
-          )}
-        </AnimatePresence>
+        {error && !loading && (
+          <ErrorState
+            message={error}
+            onRetry={() => {
+              setLoading(true);
+              setRefreshTick((current) => current + 1);
+            }}
+          />
+        )}
 
         <AnimatedCard>
           {/* Filters */}
-          <div className="mb-6 rounded-2xl border border-slate-200/70 bg-gradient-to-r from-slate-50 via-indigo-50/40 to-slate-50 p-3 transition-shadow duration-300 focus-within:shadow-md focus-within:shadow-indigo-500/10">
+          <div className="sm-filter-bar mb-5">
             <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(16rem,1fr)_12rem_12rem]">
               <div className="min-w-0 sm:col-span-2 xl:col-span-1">
                 <Input
@@ -335,14 +302,21 @@ export const EmployeesPage = () => {
           </div>
 
           {loading ? (
-            <LoadingState label="Loading employee requests..." />
+            <>
+              <div className="hidden md:block">
+                <TableSkeleton rows={6} columns={6} />
+              </div>
+              <div className="md:hidden">
+                <LoadingState label="Loading employee requests..." />
+              </div>
+            </>
           ) : error ? null : employees.length === 0 ? (
             <EmptyState
               title="No employees found"
               description="Try changing the search text or filters."
               action={
-                <span className="inline-flex items-center gap-2 rounded-full border border-indigo-100 bg-indigo-50/70 px-4 py-1.5 text-xs font-medium text-indigo-700 shadow-sm">
-                  <Clock3 className="h-3.5 w-3.5 text-indigo-500" />
+                <span className="inline-flex items-center gap-2 rounded-full border border-primary-100 bg-primary-50 px-4 py-1.5 text-xs font-medium text-primary-700">
+                  <Clock3 className="h-3.5 w-3.5 text-primary-600" />
                   New signup requests appear here
                 </span>
               }
@@ -351,52 +325,32 @@ export const EmployeesPage = () => {
             <>
               {/* Mobile cards */}
               <div
-                className="grid grid-cols-1 gap-4 md:hidden"
+                className="grid grid-cols-1 gap-3 md:hidden"
                 data-pagination-content="employees"
               >
-                {employees.map((employee, idx) => (
-                  <motion.div
+                {employees.map((employee) => (
+                  <div
                     key={employee.id}
-                    initial={{ opacity: 0, y: 12 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    whileTap={{ scale: 0.99 }}
-                    transition={{
-                      duration: 0.25,
-                      delay: 0.04 * idx,
-                      ease: "easeOut",
-                    }}
-                    className="relative min-w-0 overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm transition-shadow hover:shadow-lg hover:shadow-indigo-500/10"
+                    className="sm-mobile-card min-w-0"
                   >
-                    <div
-                      aria-hidden="true"
-                      className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-indigo-500 via-violet-500 to-fuchsia-400"
-                    />
                     <div className="flex items-start justify-between gap-3">
                       <div className="flex min-w-0 items-center gap-3">
-                        <motion.span
+                        <span
                           aria-hidden="true"
-                          initial={{ scale: 0.6, opacity: 0 }}
-                          animate={{ scale: 1, opacity: 1 }}
-                          transition={{
-                            type: "spring",
-                            stiffness: 380,
-                            damping: 22,
-                            delay: 0.04 * idx + 0.08,
-                          }}
-                          className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br text-base font-bold text-white uppercase shadow-md ${
+                          className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-control text-sm font-bold uppercase ring-1 ${
                             avatarTone[employee.status] || avatarTone.Rejected
                           }`}
                         >
                           {employee.name?.charAt(0)}
-                        </motion.span>
+                        </span>
                         <div className="min-w-0">
-                          <p className="truncate font-semibold text-slate-900">
+                          <p className="truncate font-semibold text-content">
                             {employee.name}
                           </p>
-                          <p className="truncate text-sm text-slate-500">
+                          <p className="truncate text-xs text-content-muted">
                             {employee.email}
                           </p>
-                          <p className="text-sm text-slate-500">
+                          <p className="text-xs text-content-muted">
                             {employee.mobile || "No mobile"}
                           </p>
                         </div>
@@ -405,9 +359,9 @@ export const EmployeesPage = () => {
                         {employee.status}
                       </Badge>
                     </div>
-                    <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-gradient-to-r from-slate-50 to-indigo-50/70 px-3 py-3">
-                      <div className="text-xs text-slate-500">
-                        <span className="font-semibold text-slate-700">
+                    <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-control bg-surface-muted px-3 py-2.5">
+                      <div className="text-xs text-content-muted">
+                        <span className="font-semibold text-neutral-700">
                           {employee.role === "StoreManager"
                             ? "Store Manager"
                             : employee.role}
@@ -423,94 +377,71 @@ export const EmployeesPage = () => {
                         disabled={actionLoading}
                       />
                     </div>
-                  </motion.div>
+                  </div>
                 ))}
               </div>
 
               {/* Desktop table */}
-              <div className="no-scrollbar hidden overflow-x-auto rounded-2xl border border-slate-200/80 bg-white shadow-xs md:block">
+              <div className="sm-table-wrap hidden md:block">
                 <table
-                  className="w-full min-w-[760px] text-left text-sm"
+                  className="sm-table min-w-[760px]"
                   data-pagination-content="employees"
                 >
                   <thead>
-                    <tr className="border-b border-slate-200/80 bg-gradient-to-r from-slate-50 via-indigo-50/40 to-slate-50 text-[11px] tracking-wider text-slate-500 uppercase">
-                      <th className="py-3.5 pr-4 pl-5 font-semibold">
-                        Employee
-                      </th>
-                      <th className="px-4 py-3.5 font-semibold">Mobile</th>
-                      <th className="px-4 py-3.5 font-semibold">Role</th>
-                      <th className="px-4 py-3.5 font-semibold">Requested</th>
-                      <th className="px-4 py-3.5 font-semibold">Status</th>
-                      <th className="py-3.5 pr-5 pl-4 text-right font-semibold">
-                        Actions
-                      </th>
+                    <tr>
+                      <th className="pl-5">Employee</th>
+                      <th>Mobile</th>
+                      <th>Role</th>
+                      <th>Requested</th>
+                      <th>Status</th>
+                      <th className="pr-5 text-right">Actions</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {employees.map((employee, idx) => (
-                      <motion.tr
-                        key={employee.id}
-                        initial={{ opacity: 0, y: 8 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{
-                          duration: 0.25,
-                          delay: 0.04 * idx,
-                          ease: "easeOut",
-                        }}
-                        className="group transition-colors duration-200 hover:bg-indigo-50/40"
-                      >
-                        <td className="py-4 pr-4 pl-5">
-                          <div className="flex items-center gap-3.5">
-                            <motion.span
+                  <tbody>
+                    {employees.map((employee) => (
+                      <tr key={employee.id}>
+                        <td className="pl-5">
+                          <div className="flex items-center gap-3">
+                            <span
                               aria-hidden="true"
-                              initial={{ scale: 0.6, opacity: 0 }}
-                              animate={{ scale: 1, opacity: 1 }}
-                              whileHover={{ scale: 1.1, rotate: -4 }}
-                              transition={{
-                                type: "spring",
-                                stiffness: 380,
-                                damping: 22,
-                                delay: 0.04 * idx + 0.08,
-                              }}
-                              className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br text-sm font-bold text-white uppercase shadow-md ${
+                              className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-control text-sm font-bold uppercase ring-1 ${
                                 avatarTone[employee.status] ||
                                 avatarTone.Rejected
                               }`}
                             >
                               {employee.name?.charAt(0)}
-                            </motion.span>
+                            </span>
                             <div className="min-w-0">
-                              <p className="truncate font-semibold text-slate-900 transition-colors group-hover:text-indigo-700">
+                              <p className="truncate font-semibold text-content">
                                 {employee.name}
                               </p>
-                              <p className="mt-0.5 truncate text-xs text-slate-500">
+                              <p className="mt-0.5 truncate text-xs text-content-muted">
                                 {employee.email}
                               </p>
                             </div>
                           </div>
                         </td>
-                        <td className="px-4 py-4 font-mono text-xs whitespace-nowrap text-slate-600">
+                        <td className="font-mono text-xs whitespace-nowrap text-neutral-600">
                           {employee.mobile || "—"}
                         </td>
-                        <td className="px-4 py-4">
-                          <span className="inline-flex rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-semibold whitespace-nowrap text-slate-700 ring-1 ring-slate-200/70 ring-inset transition-colors group-hover:bg-white">
+                        <td>
+                          <span className="inline-flex rounded-md bg-neutral-100 px-2.5 py-1 text-xs font-semibold whitespace-nowrap text-neutral-700 ring-1 ring-outline ring-inset">
                             {employee.role === "StoreManager"
                               ? "Store Manager"
                               : employee.role}
                           </span>
                         </td>
-                        <td className="px-4 py-4 whitespace-nowrap text-slate-600">
+                        <td className="whitespace-nowrap text-neutral-600">
                           {formatDate(employee.createdAt)}
                         </td>
-                        <td className="px-4 py-4">
+                        <td>
                           <Badge
                             tone={statusTone[employee.status] || "neutral"}
                           >
                             {employee.status}
                           </Badge>
                         </td>
-                        <td className="py-4 pr-5 pl-4 text-right">
+                        <td className="pr-5 text-right">
                           <div className="flex justify-end">
                             <EmployeeActions
                               employee={employee}
@@ -521,7 +452,7 @@ export const EmployeesPage = () => {
                             />
                           </div>
                         </td>
-                      </motion.tr>
+                      </tr>
                     ))}
                   </tbody>
                 </table>

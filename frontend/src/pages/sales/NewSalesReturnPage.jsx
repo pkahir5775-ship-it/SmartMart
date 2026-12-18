@@ -5,6 +5,7 @@ import { createSalesReturn, getReturnableSale } from "../../api/salesReturns.api
 import { Button } from "../../components/common/Button";
 import { ErrorState } from "../../components/common/ErrorState";
 import { LoadingState } from "../../components/common/LoadingState";
+import { NoticeBanner } from "../../components/common/NoticeBanner";
 import { PageBanner } from "../../components/common/PageHeader";
 import { PageTransition } from "../../components/motion/PageTransition";
 import { formatCurrency } from "../../utils/formatCurrency";
@@ -19,8 +20,7 @@ import {
 import { DASHBOARD_EVENTS } from "../../constants/dashboardEvents";
 import { useDashboardSync } from "../../providers/RealtimeContext";
 
-const inputClassName =
-  "h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-800 outline-none transition-colors placeholder:text-slate-400 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10";
+const inputClassName = "sm-input";
 
 const returnStatusLabel = (item) =>
   item.quarantineStockId?.status || item.stockStatus || "restocked";
@@ -241,10 +241,10 @@ export const NewSalesReturnPage = () => {
 
         <form
           onSubmit={handleSaleSearch}
-          className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:flex-row sm:items-end"
+          className="sm-filter-bar flex flex-col gap-3 sm:flex-row sm:items-end"
         >
           <label className="min-w-0 flex-1">
-            <span className="mb-1.5 block text-xs font-medium text-slate-600">
+            <span className="mb-1.5 block text-xs font-medium text-content-muted">
               Original sale number
             </span>
             <input
@@ -263,89 +263,88 @@ export const NewSalesReturnPage = () => {
 
         {error && <ErrorState message={error} />}
         {message && (
-          <p
-            role="status"
-            className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800"
-          >
-            {message}
-          </p>
+          <NoticeBanner
+            tone="success"
+            message={message}
+            onDismiss={() => setMessage("")}
+          />
         )}
         {isLoading && <LoadingState label="Loading original sale..." />}
 
         {sale && !isLoading && (
           <>
-            <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
-              <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-4">
+            <section className="rounded-card border border-outline bg-surface p-4 shadow-card sm:p-5">
+              <div className="flex flex-wrap items-start justify-between gap-3 border-b border-outline pb-4">
                 <div>
-                  <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
+                  <p className="text-xs font-medium uppercase tracking-wide text-content-muted">
                     Original completed sale
                   </p>
-                  <h2 className="mt-1 font-mono text-lg font-bold text-slate-900">
+                  <h2 className="mt-1 font-mono text-lg font-bold text-content">
                     {sale.saleNumber}
                   </h2>
-                  <p className="mt-1 text-sm text-slate-500">
+                  <p className="mt-1 text-sm text-content-muted">
                     {formatDateTime(sale.saleDate)} · {sale.customerName || "Walk-in Customer"}
                   </p>
                 </div>
-                <div className="rounded-xl bg-indigo-50 px-4 py-3 text-right">
-                  <p className="text-xs text-indigo-700">Original total</p>
-                  <p className="text-lg font-bold text-indigo-900">
+                <div className="rounded-card border border-primary-200/70 bg-primary-50 px-4 py-3 text-right">
+                  <p className="text-xs font-medium text-primary-700">Original total</p>
+                  <p className="text-lg font-bold text-primary-900 tabular-nums">
                     {formatCurrency(sale.totalAmount)}
                   </p>
                 </div>
               </div>
 
               <form onSubmit={handleSubmitReturn} className="mt-4 space-y-4">
-                <div className="no-scrollbar overflow-x-auto rounded-xl border border-slate-200/80">
-                  <table className="w-full min-w-[900px] text-left text-sm">
-                    <thead className="border-b border-slate-200/80 bg-slate-50/80 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                <div className="sm-table-wrap shadow-none">
+                  <table className="sm-table min-w-[900px]">
+                    <thead>
                       <tr>
-                        <th className="px-3 py-2.5 font-semibold">Product</th>
-                        <th className="px-3 py-2.5 text-right font-semibold">Purchased</th>
-                        <th className="px-3 py-2.5 text-right font-semibold">Returned</th>
-                        <th className="px-3 py-2.5 text-right font-semibold">Remaining</th>
-                        <th className="px-3 py-2.5 text-right font-semibold">Unit price</th>
-                        <th className="px-3 py-2.5 text-right font-semibold">Line discount</th>
-                        <th className="px-3 py-2.5 text-right font-semibold">GST</th>
-                        <th className="px-3 py-2.5 text-right font-semibold">Return qty</th>
-                        <th className="px-3 py-2.5 font-semibold">Restock batch</th>
+                        <th>Product</th>
+                        <th className="text-right">Purchased</th>
+                        <th className="text-right">Returned</th>
+                        <th className="text-right">Remaining</th>
+                        <th className="text-right">Unit price</th>
+                        <th className="text-right">Line discount</th>
+                        <th className="text-right">GST</th>
+                        <th className="text-right">Return qty</th>
+                        <th>Restock batch</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100">
+                    <tbody>
                       {sale.items.map((item, index) => {
                         const preview = returnPreviews[index];
                         const remaining = getRemainingReturnableQuantity(item);
                         return (
                           <tr key={`${item.productId}-${index}`}>
-                            <td className="px-3 py-3">
-                              <p className="font-medium text-slate-900">{item.productName}</p>
-                              <p className="mt-0.5 font-mono text-xs text-slate-500">{item.sku}</p>
+                            <td>
+                              <p className="font-medium text-content">{item.productName}</p>
+                              <p className="mt-0.5 font-mono text-xs text-content-muted">{item.sku}</p>
                               {preview?.invalid && (
-                                <p className="mt-1 text-xs text-rose-600">
+                                <p className="mt-1 text-xs text-danger-600">
                                   Enter a whole quantity from 1 to {remaining}.
                                 </p>
                               )}
                             </td>
-                            <td className="px-3 py-3 text-right tabular-nums">{item.quantity}</td>
-                            <td className="px-3 py-3 text-right tabular-nums">{item.returnedQuantity}</td>
-                            <td className="px-3 py-3 text-right font-semibold tabular-nums">{remaining}</td>
-                            <td className="px-3 py-3 text-right whitespace-nowrap">{formatCurrency(item.unitSellingPrice)}</td>
-                            <td className="px-3 py-3 text-right whitespace-nowrap">{formatCurrency(item.lineDiscount)}</td>
-                            <td className="px-3 py-3 text-right whitespace-nowrap">
+                            <td className="text-right tabular-nums">{item.quantity}</td>
+                            <td className="text-right tabular-nums">{item.returnedQuantity}</td>
+                            <td className="text-right font-semibold tabular-nums">{remaining}</td>
+                            <td className="text-right whitespace-nowrap tabular-nums">{formatCurrency(item.unitSellingPrice)}</td>
+                            <td className="text-right whitespace-nowrap tabular-nums">{formatCurrency(item.lineDiscount)}</td>
+                            <td className="text-right whitespace-nowrap tabular-nums">
                               {formatCurrency(item.taxBreakdown?.totalTax)}
-                              <span className="block text-xs text-slate-500">{item.taxRate}%</span>
+                              <span className="block text-xs text-content-muted">{item.taxRate}%</span>
                               {item.taxBreakdown?.taxType === "intrastate" && (
-                                <span className="block text-[10px] text-slate-500">
+                                <span className="block text-[10px] text-content-muted">
                                   CGST {formatCurrency(item.taxBreakdown.cgstAmount)} · SGST {formatCurrency(item.taxBreakdown.sgstAmount)}
                                 </span>
                               )}
                               {item.taxBreakdown?.taxType === "interstate" && (
-                                <span className="block text-[10px] text-slate-500">
+                                <span className="block text-[10px] text-content-muted">
                                   IGST {formatCurrency(item.taxBreakdown.igstAmount)}
                                 </span>
                               )}
                             </td>
-                            <td className="px-3 py-3 text-right">
+                            <td className="text-right">
                               <input
                                 aria-label={`Return quantity for ${item.productName}`}
                                 className={`${inputClassName} ml-auto w-24 text-right`}
@@ -364,7 +363,7 @@ export const NewSalesReturnPage = () => {
                                 }
                               />
                             </td>
-                            <td className="px-3 py-3">
+                            <td>
                               {item.returnBatchOptions?.length ? (
                                 <>
                                   <select
@@ -392,13 +391,13 @@ export const NewSalesReturnPage = () => {
                                     ))}
                                   </select>
                                   {item.returnBatchOptions.length === 1 && (
-                                    <p className="mt-1 text-xs text-slate-500">
+                                    <p className="mt-1 text-xs text-content-muted">
                                       Only eligible batch: {item.returnBatchOptions[0].batchNo}
                                     </p>
                                   )}
                                 </>
                               ) : (
-                                <p className="max-w-52 text-xs text-rose-700">
+                                <p className="max-w-52 text-xs text-danger-700">
                                   {item.returnBatchError || "No eligible existing batch is available."}
                                 </p>
                               )}
@@ -412,21 +411,21 @@ export const NewSalesReturnPage = () => {
 
                 <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(240px,0.7fr)]">
                   <label>
-                    <span className="mb-1.5 block text-xs font-medium text-slate-600">
+                    <span className="mb-1.5 block text-xs font-medium text-content-muted">
                       Return reason
                     </span>
                     <textarea
-                      className="min-h-24 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10"
+                      className="sm-input min-h-24 py-2"
                       value={reason}
                       maxLength={120}
                       onChange={(event) => setReason(event.target.value)}
                       placeholder="Optional: describe why the items are being returned"
                     />
                   </label>
-                  <dl className="space-y-2 rounded-xl bg-slate-50 p-4 text-sm">
+                  <dl className="space-y-2 rounded-card border border-outline bg-surface-muted/70 p-4 text-sm">
                     {sale.coupon && (
                       <div className="flex justify-between gap-4">
-                        <dt className="text-slate-600">
+                        <dt className="text-content-muted">
                           Coupon {sale.coupon.code} ({sale.coupon.discountType})
                         </dt>
                         <dd className="font-medium tabular-nums">
@@ -435,22 +434,22 @@ export const NewSalesReturnPage = () => {
                       </div>
                     )}
                     <div className="flex justify-between gap-4">
-                      <dt className="text-slate-600">Returned subtotal</dt>
+                      <dt className="text-content-muted">Returned subtotal</dt>
                       <dd className="font-medium tabular-nums">{formatCurrency(totals.subtotalAmount)}</dd>
                     </div>
                     <div className="flex justify-between gap-4">
-                      <dt className="text-slate-600">Original discounts</dt>
+                      <dt className="text-content-muted">Original discounts</dt>
                       <dd className="font-medium tabular-nums">−{formatCurrency(totals.discountAmount)}</dd>
                     </div>
                     <div className="flex justify-between gap-4">
-                      <dt className="text-slate-600">GST returned</dt>
+                      <dt className="text-content-muted">GST returned</dt>
                       <dd className="font-medium tabular-nums">{formatCurrency(totals.taxTotal)}</dd>
                     </div>
-                    <div className="flex justify-between gap-4 border-t border-slate-200 pt-2 text-base">
-                      <dt className="font-semibold text-slate-900">Refund amount</dt>
-                      <dd className="font-bold text-indigo-700 tabular-nums">{formatCurrency(totals.refundAmount)}</dd>
+                    <div className="flex justify-between gap-4 border-t border-outline pt-2 text-base">
+                      <dt className="font-semibold text-content">Refund amount</dt>
+                      <dd className="font-bold text-primary-700 tabular-nums">{formatCurrency(totals.refundAmount)}</dd>
                     </div>
-                    <p className="text-xs leading-relaxed text-slate-500">
+                    <p className="text-xs leading-relaxed text-content-muted">
                       Amounts are derived from the saved sale. Refunds remain pending/manual. Returned stock is added to the selected existing, non-expired inventory batch.
                     </p>
                   </dl>
@@ -484,25 +483,25 @@ export const NewSalesReturnPage = () => {
               </form>
             </section>
 
-            <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
-              <h2 className="font-semibold text-slate-900">Previous returns</h2>
+            <section className="rounded-card border border-outline bg-surface p-4 shadow-card sm:p-5">
+              <h2 className="font-semibold text-content">Previous returns</h2>
               {saleData.previousReturns.length === 0 ? (
-                <p className="mt-2 text-sm text-slate-500">No returns have been recorded for this sale.</p>
+                <p className="mt-2 text-sm text-content-muted">No returns have been recorded for this sale.</p>
               ) : (
-                <div className="mt-3 divide-y divide-slate-100">
+                <div className="mt-3 divide-y divide-outline">
                   {saleData.previousReturns.map((previousReturn) => (
                     <div key={previousReturn._id} className="flex flex-wrap items-center justify-between gap-3 py-3">
                       <div>
-                        <p className="font-mono text-sm font-semibold text-slate-800">
+                        <p className="font-mono text-sm font-semibold text-content">
                           {previousReturn.returnNumber}
                         </p>
-                        <p className="text-xs text-slate-500">
+                        <p className="text-xs text-content-muted">
                           {formatDateTime(previousReturn.returnDate)} · {previousReturn.items.map((item) => `${item.productName} × ${item.quantity} (${returnStatusLabel(item)})`).join(", ")}
                         </p>
                       </div>
                       <div className="text-right">
-                        <p className="font-semibold text-slate-900">{formatCurrency(previousReturn.refundAmount)}</p>
-                        <p className="text-xs text-amber-700">Refund {previousReturn.refundStatus}</p>
+                        <p className="font-semibold text-content tabular-nums">{formatCurrency(previousReturn.refundAmount)}</p>
+                        <p className="text-xs font-medium text-warning-700">Refund {previousReturn.refundStatus}</p>
                       </div>
                     </div>
                   ))}

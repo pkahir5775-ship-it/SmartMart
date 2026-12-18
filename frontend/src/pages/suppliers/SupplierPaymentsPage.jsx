@@ -17,8 +17,9 @@ import { Badge } from "../../components/common/Badge";
 import { Button } from "../../components/common/Button";
 import { EmptyState } from "../../components/common/EmptyState";
 import { ErrorState } from "../../components/common/ErrorState";
-import { LoadingState } from "../../components/common/LoadingState";
+import { LoadingState, TableSkeleton } from "../../components/common/LoadingState";
 import { Modal } from "../../components/common/Modal";
+import { NoticeBanner } from "../../components/common/NoticeBanner";
 import { PageBanner } from "../../components/common/PageHeader";
 import { Pagination } from "../../components/common/Pagination";
 import { PageTransition } from "../../components/motion/PageTransition";
@@ -45,8 +46,7 @@ const makeInitialRange = () => {
   };
 };
 
-const inputClassName =
-  "h-11 w-full rounded-control border border-outline bg-surface px-3 text-sm text-content outline-none transition-colors hover:border-neutral-300 focus:border-primary-600 focus:ring-4 focus:ring-primary-600/10";
+const inputClassName = "sm-input";
 
 const PAYMENT_STATUS_BADGE = {
   unpaid: "warning",
@@ -336,33 +336,20 @@ export const SupplierPaymentsPage = () => {
           }
         />
 
-        {notice && (
-          <div
-            role="status"
-            className="flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800"
-          >
-            <span className="inline-flex items-center gap-2">
-              <CheckCircle2 className="h-4 w-4 shrink-0" />
-              {notice}
-            </span>
-            <button
-              type="button"
-              onClick={() => setNotice("")}
-              className="text-xs font-semibold"
-            >
-              Dismiss
-            </button>
-          </div>
-        )}
+        <NoticeBanner
+          message={notice}
+          tone="success"
+          onDismiss={() => setNotice("")}
+        />
 
-        <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+        <section className="rounded-card border border-outline bg-surface p-4 shadow-card sm:p-5">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4 lg:items-end">
             <label className="block min-w-0">
-              <span className="mb-1.5 block text-xs font-medium text-slate-600">
+              <span className="mb-1.5 block text-xs font-medium text-neutral-700">
                 From date
               </span>
               <span className="relative block">
-                <CalendarDays className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <CalendarDays className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-neutral-400" />
                 <input
                   aria-label="From date"
                   className={`${inputClassName} pl-10`}
@@ -373,11 +360,11 @@ export const SupplierPaymentsPage = () => {
               </span>
             </label>
             <label className="block min-w-0">
-              <span className="mb-1.5 block text-xs font-medium text-slate-600">
+              <span className="mb-1.5 block text-xs font-medium text-neutral-700">
                 To date
               </span>
               <span className="relative block">
-                <CalendarDays className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <CalendarDays className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-neutral-400" />
                 <input
                   aria-label="To date"
                   className={`${inputClassName} pl-10`}
@@ -388,7 +375,7 @@ export const SupplierPaymentsPage = () => {
               </span>
             </label>
             <label className="block min-w-0">
-              <span className="mb-1.5 block text-xs font-medium text-slate-600">
+              <span className="mb-1.5 block text-xs font-medium text-neutral-700">
                 Supplier
               </span>
               <select
@@ -425,11 +412,11 @@ export const SupplierPaymentsPage = () => {
             </div>
           </div>
           {supplierError && (
-            <p role="alert" className="mt-3 text-xs text-rose-700">
+            <p role="alert" className="mt-3 text-xs text-danger-700">
               {supplierError}
             </p>
           )}
-          <p className="mt-4 rounded-lg bg-slate-50 px-3.5 py-2.5 text-xs leading-relaxed text-slate-500">
+          <p className="mt-4 rounded-control bg-surface-muted px-3.5 py-2.5 text-xs leading-relaxed text-content-muted">
             Purchase date filters apply to purchase orders; payment history uses
             the recorded payment date. Balances include approved and received
             purchase orders, using the saved purchase total including tax.
@@ -550,19 +537,19 @@ export const SupplierPaymentsPage = () => {
               )}
             </section>
 
-            <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-              <div className="flex flex-col gap-3 border-b border-slate-100 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+            <section className="overflow-hidden rounded-card border border-outline bg-surface shadow-card">
+              <div className="flex flex-col gap-3 border-b border-neutral-100 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
                 <div>
-                  <h2 className="text-base font-semibold text-slate-900">
+                  <h2 className="text-base font-semibold text-content">
                     Outstanding purchase bills
                   </h2>
-                  <p className="mt-1 text-xs text-slate-500">
+                  <p className="mt-1 text-xs text-content-muted">
                     Record full or partial payments against a purchase order.
                   </p>
                 </div>
                 <select
                   aria-label="Filter bill payment status"
-                  className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm sm:w-48"
+                  className="h-10 w-full rounded-control border border-outline bg-surface px-3 text-sm text-content transition-colors hover:border-neutral-300 focus:border-primary-600 focus:outline-none focus:ring-4 focus:ring-primary-600/10 sm:w-48"
                   value={paymentStatus}
                   onChange={(event) => {
                     setPaymentStatus(event.target.value);
@@ -576,32 +563,34 @@ export const SupplierPaymentsPage = () => {
                 </select>
               </div>
               {bills.length === 0 ? (
-                <EmptyState
-                  title="No outstanding bills"
-                  description="There are no unpaid or partially paid purchase orders for these filters."
-                />
+                <div className="p-4 sm:p-5">
+                  <EmptyState
+                    title="No outstanding bills"
+                    description="There are no unpaid or partially paid purchase orders for these filters."
+                  />
+                </div>
               ) : (
                 <div className="overflow-x-auto">
                   <table
-                    className="w-full min-w-[800px] text-left text-sm"
+                    className="sm-table min-w-[800px]"
                     data-pagination-content="supplier-bills"
                   >
-                    <thead className="border-b border-slate-200 bg-slate-50 text-xs text-slate-500">
+                    <thead>
                       <tr>
-                        <th className="px-4 py-3 font-semibold sm:px-5">Purchase bill / PO</th>
-                        <th className="px-3 py-3 font-semibold">Supplier</th>
-                        <th className="px-3 py-3 font-semibold">Order date</th>
-                        <th className="px-3 py-3 text-right font-semibold">Total</th>
-                        <th className="px-3 py-3 text-right font-semibold">Paid</th>
-                        <th className="px-3 py-3 text-right font-semibold">Due</th>
-                        <th className="px-4 py-3 text-right font-semibold sm:pr-5">Action</th>
+                        <th className="sm:pl-5">Purchase bill / PO</th>
+                        <th>Supplier</th>
+                        <th>Order date</th>
+                        <th className="text-right">Total</th>
+                        <th className="text-right">Paid</th>
+                        <th className="text-right">Due</th>
+                        <th className="text-right sm:pr-5">Action</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100">
+                    <tbody>
                       {bills.map((bill) => (
-                        <tr key={bill._id} className="hover:bg-slate-50">
-                          <td className="px-4 py-3.5 sm:px-5">
-                            <span className="block font-mono font-semibold text-indigo-700">
+                        <tr key={bill._id}>
+                          <td className="sm:pl-5">
+                            <span className="block font-mono font-semibold text-primary-700">
                               {bill.poNumber}
                             </span>
                             <Badge tone={PAYMENT_STATUS_BADGE[bill.paymentStatus] || "neutral"}>
@@ -612,22 +601,22 @@ export const SupplierPaymentsPage = () => {
                                   : "Unpaid"}
                             </Badge>
                           </td>
-                          <td className="px-3 py-3.5 font-medium text-slate-700">
+                          <td className="font-medium text-neutral-700">
                             {bill.supplierId?.name || "Supplier"}
                           </td>
-                          <td className="px-3 py-3.5 whitespace-nowrap text-slate-600">
+                          <td className="whitespace-nowrap text-neutral-600">
                             {formatDate(bill.orderDate)}
                           </td>
-                          <td className="px-3 py-3.5 text-right tabular-nums">
+                          <td className="text-right tabular-nums">
                             {formatCurrency(bill.totalAmount)}
                           </td>
-                          <td className="px-3 py-3.5 text-right tabular-nums">
+                          <td className="text-right tabular-nums">
                             {formatCurrency(bill.paidAmount)}
                           </td>
-                          <td className="px-3 py-3.5 text-right font-semibold text-amber-700 tabular-nums">
+                          <td className="text-right font-semibold text-warning-700 tabular-nums">
                             {formatCurrency(bill.outstandingBalance)}
                           </td>
-                          <td className="px-4 py-3.5 text-right sm:pr-5">
+                          <td className="text-right sm:pr-5">
                             <Button
                               size="sm"
                               disabled={bill.paymentStatus === "paid"}
@@ -660,16 +649,16 @@ export const SupplierPaymentsPage = () => {
           </>
         )}
 
-        <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-          <div className="border-b border-slate-100 px-4 py-4 sm:px-5">
-            <h2 className="text-base font-semibold text-slate-900">
+        <section className="overflow-hidden rounded-card border border-outline bg-surface shadow-card">
+          <div className="border-b border-neutral-100 px-4 py-4 sm:px-5">
+            <h2 className="text-base font-semibold text-content">
               Supplier payment history
             </h2>
-            <p className="mt-1 text-xs text-slate-500">
+            <p className="mt-1 text-xs text-content-muted">
               Recorded payment date, supplier, purchase reference, and staff member.
             </p>
             {targetPaymentId && (
-              <p role="status" className="mt-2 text-xs text-indigo-700">
+              <p role="status" className="mt-2 text-xs text-primary-700">
                 Showing the payment referenced by this notification; date and supplier filters are not applied.
               </p>
             )}
@@ -682,61 +671,65 @@ export const SupplierPaymentsPage = () => {
               />
             </div>
           ) : historyLoading ? (
-            <LoadingState label="Loading supplier payment history..." />
+            <div className="p-4 sm:p-5">
+              <TableSkeleton rows={5} columns={5} />
+            </div>
           ) : payments.length === 0 ? (
-            <EmptyState
-              title="No supplier payments found"
-              description={
-                targetPaymentId
-                  ? "This payment is no longer available."
-                  : "Recorded payments matching these filters will appear here."
-              }
-            />
+            <div className="p-4 sm:p-5">
+              <EmptyState
+                title="No supplier payments found"
+                description={
+                  targetPaymentId
+                    ? "This payment is no longer available."
+                    : "Recorded payments matching these filters will appear here."
+                }
+              />
+            </div>
           ) : (
             <div className="overflow-x-auto">
               <table
-                className="w-full min-w-[700px] text-left text-sm"
+                className="sm-table min-w-[700px]"
                 data-pagination-content="supplier-payment-history"
               >
-                <thead className="border-b border-slate-200 bg-slate-50 text-xs text-slate-500">
+                <thead>
                   <tr>
-                    <th className="px-4 py-3 font-semibold sm:px-5">Payment date</th>
-                    <th className="px-3 py-3 font-semibold">Supplier</th>
-                    <th className="px-3 py-3 font-semibold">Purchase bill / PO</th>
-                    <th className="px-3 py-3 font-semibold">Recorded by</th>
-                    <th className="px-4 py-3 text-right font-semibold sm:pr-5">Amount</th>
+                    <th className="sm:pl-5">Payment date</th>
+                    <th>Supplier</th>
+                    <th>Purchase bill / PO</th>
+                    <th>Recorded by</th>
+                    <th className="text-right sm:pr-5">Amount</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody>
                   {payments.map((payment) => (
                     <tr
                       key={payment._id}
                       className={
                         payment._id === targetPaymentId
-                          ? "bg-indigo-50"
-                          : "hover:bg-slate-50"
+                          ? "bg-primary-50/70"
+                          : undefined
                       }
                     >
-                      <td className="px-4 py-3.5 whitespace-nowrap sm:px-5">
+                      <td className="whitespace-nowrap sm:pl-5">
                         {formatDate(payment.paymentDate)}
                       </td>
-                      <td className="px-3 py-3.5 font-medium text-slate-800">
+                      <td className="font-medium text-content">
                         {payment.supplierName}
                       </td>
-                      <td className="px-3 py-3.5">
-                        <span className="font-mono text-indigo-700">
+                      <td>
+                        <span className="font-mono text-primary-700">
                           {payment.purchaseInvoiceNumber}
                         </span>
                         {payment.reference && (
-                          <span className="mt-0.5 block text-xs text-slate-500">
+                          <span className="mt-0.5 block text-xs text-content-muted">
                             Ref: {payment.reference}
                           </span>
                         )}
                       </td>
-                      <td className="px-3 py-3.5 text-slate-600">
+                      <td className="text-neutral-600">
                         {payment.recordedByName}
                       </td>
-                      <td className="px-4 py-3.5 text-right font-semibold text-emerald-700 tabular-nums sm:pr-5">
+                      <td className="text-right font-semibold text-success-700 tabular-nums sm:pr-5">
                         {formatCurrency(payment.amount)}
                       </td>
                     </tr>
@@ -768,29 +761,29 @@ export const SupplierPaymentsPage = () => {
         >
           {selectedBill && (
             <form onSubmit={handleRecordPayment} className="space-y-4">
-              <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm">
-                <p className="font-mono font-semibold text-indigo-700">
+              <div className="rounded-card border border-outline bg-surface-muted p-4 text-sm">
+                <p className="font-mono font-semibold text-primary-700">
                   {selectedBill.poNumber}
                 </p>
-                <p className="mt-1 font-medium text-slate-800">
+                <p className="mt-1 font-medium text-content">
                   {selectedBill.supplierId?.name || "Supplier"}
                 </p>
-                <div className="mt-3 flex justify-between gap-3 text-xs text-slate-600">
+                <div className="mt-3 flex justify-between gap-3 text-xs text-neutral-600">
                   <span>Bill total</span>
-                  <span>{formatCurrency(selectedBill.totalAmount)}</span>
+                  <span className="tabular-nums">{formatCurrency(selectedBill.totalAmount)}</span>
                 </div>
-                <div className="mt-1 flex justify-between gap-3 text-xs text-slate-600">
+                <div className="mt-1 flex justify-between gap-3 text-xs text-neutral-600">
                   <span>Previously paid</span>
-                  <span>{formatCurrency(selectedBill.paidAmount)}</span>
+                  <span className="tabular-nums">{formatCurrency(selectedBill.paidAmount)}</span>
                 </div>
-                <div className="mt-1 flex justify-between gap-3 text-sm font-semibold text-amber-700">
+                <div className="mt-1 flex justify-between gap-3 text-sm font-semibold text-warning-700">
                   <span>Outstanding</span>
-                  <span>{formatCurrency(selectedBill.outstandingBalance)}</span>
+                  <span className="tabular-nums">{formatCurrency(selectedBill.outstandingBalance)}</span>
                 </div>
               </div>
 
               <label className="block">
-                <span className="mb-1.5 block text-sm font-medium text-slate-700">
+                <span className="mb-1.5 block text-xs font-medium text-neutral-700">
                   Payment amount
                 </span>
                 <input
@@ -809,7 +802,7 @@ export const SupplierPaymentsPage = () => {
                 />
                 <button
                   type="button"
-                  className="mt-1 text-xs font-medium text-indigo-700 hover:text-indigo-900"
+                  className="mt-1.5 text-xs font-semibold text-primary-700 hover:text-primary-800"
                   onClick={() => {
                     setAmount(selectedBill.outstandingBalance.toFixed(2));
                     rotateIdempotencyKey();
@@ -820,7 +813,7 @@ export const SupplierPaymentsPage = () => {
                 </button>
               </label>
               <label className="block">
-                <span className="mb-1.5 block text-sm font-medium text-slate-700">
+                <span className="mb-1.5 block text-xs font-medium text-neutral-700">
                   Payment date
                 </span>
                 <input
@@ -836,7 +829,7 @@ export const SupplierPaymentsPage = () => {
                 />
               </label>
               <label className="block">
-                <span className="mb-1.5 block text-sm font-medium text-slate-700">
+                <span className="mb-1.5 block text-xs font-medium text-neutral-700">
                   Reference (optional)
                 </span>
                 <input
@@ -852,7 +845,7 @@ export const SupplierPaymentsPage = () => {
                 />
               </label>
               <label className="block">
-                <span className="mb-1.5 block text-sm font-medium text-slate-700">
+                <span className="mb-1.5 block text-xs font-medium text-neutral-700">
                   Notes (optional)
                 </span>
                 <textarea
@@ -867,11 +860,11 @@ export const SupplierPaymentsPage = () => {
                 />
               </label>
               {paymentError && (
-                <p role="alert" className="text-sm text-rose-700">
+                <p role="alert" className="text-sm font-medium text-danger-700">
                   {paymentError}
                 </p>
               )}
-              <div className="flex flex-col-reverse gap-2 border-t border-slate-100 pt-4 sm:flex-row sm:justify-end">
+              <div className="flex flex-col-reverse gap-2 border-t border-neutral-100 pt-4 sm:flex-row sm:justify-end">
                 <Button
                   type="button"
                   variant="outline"

@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { MotionConfig, motion } from "motion/react";
+import { MotionConfig, motion, useReducedMotion } from "motion/react";
 import { CalendarDays, RotateCcw, Search } from "lucide-react";
 import { getSalesReturns } from "../../api/salesReturns.api";
 import { Badge } from "../../components/common/Badge";
 import { EmptyState } from "../../components/common/EmptyState";
 import { ErrorState } from "../../components/common/ErrorState";
-import { LoadingState } from "../../components/common/LoadingState";
+import {
+  DashboardSkeleton,
+  TableSkeleton
+} from "../../components/common/LoadingState";
 import { PageBanner } from "../../components/common/PageHeader";
 import { PageTransition } from "../../components/motion/PageTransition";
 import { Pagination } from "../../components/common/Pagination";
@@ -16,8 +19,7 @@ import { formatDateTime } from "../../utils/formatDateTime";
 import { DASHBOARD_EVENTS } from "../../constants/dashboardEvents";
 import { useDashboardSync } from "../../providers/RealtimeContext";
 
-const inputClassName =
-  "h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-800 outline-none transition-colors placeholder:text-slate-400 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10";
+const inputClassName = "sm-input";
 
 const stockStatusTone = {
   restocked: "success",
@@ -27,6 +29,7 @@ const stockStatusTone = {
 };
 
 export const SalesReturnsPage = () => {
+  const reducedMotion = useReducedMotion();
   const [search, setSearch] = useState("");
   const [stockStatus, setStockStatus] = useState("all");
   const [dateFrom, setDateFrom] = useState("");
@@ -144,7 +147,10 @@ export const SalesReturnsPage = () => {
           {error ? (
             <ErrorState message={error} onRetry={refresh} />
           ) : loading ? (
-            <LoadingState label="Loading sales returns..." />
+            <div className="space-y-5">
+              <DashboardSkeleton cards={3} />
+              <TableSkeleton rows={5} columns={4} />
+            </div>
           ) : (
             <>
               <section className="grid gap-3 sm:grid-cols-3">
@@ -153,17 +159,17 @@ export const SalesReturnsPage = () => {
                   ["Refunds pending/manual", formatCurrency(summary?.pendingRefundTotal || 0)],
                   ["Items restocked", summary?.restockedItems || 0]
                 ].map(([label, value]) => (
-                  <div key={label} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-                    <p className="text-xs font-medium text-slate-500">{label}</p>
-                    <p className="mt-1 text-xl font-bold text-slate-900">{value}</p>
+                  <div key={label} className="rounded-card border border-outline bg-surface p-4 shadow-card">
+                    <p className="text-xs font-medium text-content-muted">{label}</p>
+                    <p className="mt-1 text-xl font-bold text-content tabular-nums">{value}</p>
                   </div>
                 ))}
               </section>
 
-              <section className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:grid-cols-2 lg:grid-cols-4">
+              <section className="sm-filter-bar grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 <label className="relative">
-                  <span className="mb-1.5 block text-xs font-medium text-slate-600">Search</span>
-                  <Search className="pointer-events-none absolute top-9 left-3 h-4 w-4 text-slate-400" />
+                  <span className="mb-1.5 block text-xs font-medium text-content-muted">Search</span>
+                  <Search className="pointer-events-none absolute top-9 left-3 h-4 w-4 text-neutral-400" />
                   <input
                     className={`${inputClassName} pl-9`}
                     value={search}
@@ -176,7 +182,7 @@ export const SalesReturnsPage = () => {
                   />
                 </label>
                 <label>
-                  <span className="mb-1.5 block text-xs font-medium text-slate-600">Stock status</span>
+                  <span className="mb-1.5 block text-xs font-medium text-content-muted">Stock status</span>
                   <select
                     className={inputClassName}
                     value={stockStatus}
@@ -193,16 +199,16 @@ export const SalesReturnsPage = () => {
                   </select>
                 </label>
                 <label>
-                  <span className="mb-1.5 block text-xs font-medium text-slate-600">From date</span>
+                  <span className="mb-1.5 block text-xs font-medium text-content-muted">From date</span>
                   <span className="relative block">
-                    <CalendarDays className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                    <CalendarDays className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-neutral-400" />
                     <input className={`${inputClassName} pl-9`} type="date" value={dateFrom} onChange={(event) => { setDateFrom(event.target.value); setPage(1); }} />
                   </span>
                 </label>
                 <label>
-                  <span className="mb-1.5 block text-xs font-medium text-slate-600">To date</span>
+                  <span className="mb-1.5 block text-xs font-medium text-content-muted">To date</span>
                   <span className="relative block">
-                    <CalendarDays className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                    <CalendarDays className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-neutral-400" />
                     <input className={`${inputClassName} pl-9`} type="date" value={dateTo} onChange={(event) => { setDateTo(event.target.value); setPage(1); }} />
                   </span>
                 </label>
@@ -221,26 +227,29 @@ export const SalesReturnsPage = () => {
                   {returns.map((salesReturn, index) => (
                     <motion.article
                       key={salesReturn._id}
-                      initial={{ opacity: 0, y: 6 }}
+                      initial={reducedMotion ? false : { opacity: 0, y: 6 }}
                       animate={{ opacity: 1, y: 0 }}
-                      transition={{ duration: 0.2, delay: Math.min(index, 6) * 0.025 }}
-                      className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5"
+                      transition={{
+                        duration: reducedMotion ? 0 : 0.2,
+                        delay: reducedMotion ? 0 : Math.min(index, 6) * 0.025
+                      }}
+                      className="rounded-card border border-outline bg-surface p-4 shadow-card sm:p-5"
                     >
                       <div className="flex flex-wrap items-start justify-between gap-3">
-                        <div>
-                          <p className="font-mono text-sm font-bold text-slate-900">{salesReturn.returnNumber}</p>
-                          <p className="mt-1 text-xs text-slate-500">
-                            Sale <Link className="font-medium text-indigo-700 hover:underline" to={`/sales/${salesReturn.saleId}`}>{salesReturn.saleNumber}</Link>
+                        <div className="min-w-0">
+                          <p className="font-mono text-sm font-bold text-content">{salesReturn.returnNumber}</p>
+                          <p className="mt-1 text-xs text-content-muted">
+                            Sale <Link className="font-medium text-primary-700 hover:underline" to={`/sales/${salesReturn.saleId}`}>{salesReturn.saleNumber}</Link>
                             {" · "}{formatDateTime(salesReturn.returnDate)}
                             {" · "}{salesReturn.createdBy?.name || "Staff"}
                           </p>
-                          <p className="mt-1 text-sm text-slate-600">{salesReturn.reason}</p>
+                          <p className="mt-1 text-sm text-content">{salesReturn.reason}</p>
                         </div>
                         <div className="text-right">
-                          <p className="text-lg font-bold text-slate-900">{formatCurrency(salesReturn.refundAmount)}</p>
-                          <p className="text-xs text-amber-700">Refund {salesReturn.refundStatus} / manual</p>
+                          <p className="text-lg font-bold text-content tabular-nums">{formatCurrency(salesReturn.refundAmount)}</p>
+                          <p className="text-xs font-medium text-warning-700">Refund {salesReturn.refundStatus} / manual</p>
                           {salesReturn.loyaltyDeductionAmount > 0 && (
-                            <p className="mt-1 text-xs text-slate-500">
+                            <p className="mt-1 text-xs text-content-muted">
                               Loyalty points deduction {formatCurrency(salesReturn.loyaltyDeductionAmount)}
                             </p>
                           )}
@@ -257,25 +266,25 @@ export const SalesReturnsPage = () => {
                           );
                         })}
                       </div>
-                      <details className="mt-4 border-t border-slate-100 pt-3">
-                        <summary className="cursor-pointer text-sm font-semibold text-indigo-700">
+                      <details className="mt-4 border-t border-outline pt-3">
+                        <summary className="cursor-pointer text-sm font-semibold text-primary-700">
                           Return details and inventory batch
                         </summary>
                         <div className="mt-3 space-y-3">
                           {salesReturn.items.map((item) => {
                             const status = item.stockStatus || "restocked";
                             return (
-                              <div key={item._id} className="rounded-xl border border-slate-100 p-3">
+                              <div key={item._id} className="rounded-control border border-outline bg-surface-muted/40 p-3">
                                 <div className="flex flex-wrap items-start justify-between gap-2">
-                                  <div>
-                                    <p className="font-medium text-slate-900">{item.productName} <span className="font-mono text-xs text-slate-500">{item.sku}</span></p>
-                                    <p className="mt-1 text-xs text-slate-600">
+                                  <div className="min-w-0">
+                                    <p className="font-medium text-content">{item.productName} <span className="font-mono text-xs text-content-muted">{item.sku}</span></p>
+                                    <p className="mt-1 text-xs text-content-muted">
                                       Qty {item.quantity} · Unit {formatCurrency(item.unitSellingPrice)} · Discount {formatCurrency(item.discountAmount)} · GST {formatCurrency(item.taxBreakdown?.totalTax)} · {salesReturn.loyaltyDeductionAmount > 0 ? "Gross return" : "Refund"} {formatCurrency(item.refundAmount)}
                                     </p>
                                     {item.batchAllocations?.map((allocation) => (
                                       <p
                                         key={`${allocation.batchId}-${allocation.batchNo}`}
-                                        className="mt-1 text-xs text-slate-500"
+                                        className="mt-1 text-xs text-content-muted"
                                       >
                                         Restocked to batch {allocation.batchNo} · Qty {allocation.quantity}
                                         {allocation.expiryDate
@@ -289,7 +298,7 @@ export const SalesReturnsPage = () => {
                               </div>
                             );
                           })}
-                          <p className="text-xs text-slate-500">
+                          <p className="text-xs text-content-muted">
                             Subtotal {formatCurrency(salesReturn.subtotalAmount)} · Discounts {formatCurrency(salesReturn.discountAmount)} · GST {formatCurrency(salesReturn.taxTotal)} · Refund status {salesReturn.refundStatus}
                           </p>
                         </div>

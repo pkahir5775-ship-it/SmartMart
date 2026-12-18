@@ -9,7 +9,12 @@ import { Badge } from "../../components/common/Badge";
 import { Button } from "../../components/common/Button";
 import { EmptyState } from "../../components/common/EmptyState";
 import { ErrorState } from "../../components/common/ErrorState";
-import { LoadingState } from "../../components/common/LoadingState";
+import {
+  LoadingState,
+  TableSkeleton
+} from "../../components/common/LoadingState";
+import { Modal } from "../../components/common/Modal";
+import { NoticeBanner } from "../../components/common/NoticeBanner";
 import { Pagination } from "../../components/common/Pagination";
 import { PageBanner } from "../../components/common/PageHeader";
 import { PageTransition } from "../../components/motion/PageTransition";
@@ -21,8 +26,7 @@ import {
 import { DASHBOARD_EVENTS } from "../../constants/dashboardEvents";
 import { useDashboardSync } from "../../providers/RealtimeContext";
 
-const INPUT_CLASS =
-  "h-11 w-full rounded-control border border-outline bg-surface px-3 text-sm text-content outline-none transition-colors hover:border-neutral-300 focus:border-primary-600 focus:ring-4 focus:ring-primary-600/10";
+const INPUT_CLASS = "sm-input";
 
 const INITIAL_FILTERS = {
   search: "",
@@ -42,7 +46,9 @@ const labelize = (value = "") =>
 
 const FilterSelect = ({ label, value, options, onChange }) => (
   <label className="block min-w-0">
-    <span className="mb-1.5 block text-xs font-medium text-slate-600">{label}</span>
+    <span className="mb-1.5 block text-xs font-medium text-content-muted">
+      {label}
+    </span>
     <select
       aria-label={label}
       className={INPUT_CLASS}
@@ -61,28 +67,32 @@ const FilterSelect = ({ label, value, options, onChange }) => (
 
 const ChangeList = ({ changes }) => {
   if (!changes?.length) {
-    return <p className="text-sm text-slate-500">No field-level changes recorded.</p>;
+    return (
+      <p className="text-sm text-content-muted">
+        No field-level changes recorded.
+      </p>
+    );
   }
   return (
-    <div className="overflow-x-auto rounded-xl border border-slate-200">
-      <table className="w-full min-w-[440px] text-left text-sm">
-        <thead className="bg-slate-50 text-xs text-slate-500">
+    <div className="sm-table-wrap shadow-none">
+      <table className="sm-table min-w-[440px]">
+        <thead>
           <tr>
-            <th className="px-4 py-3 font-semibold">Field</th>
-            <th className="px-4 py-3 font-semibold">Before</th>
-            <th className="px-4 py-3 font-semibold">After</th>
+            <th>Field</th>
+            <th>Before</th>
+            <th>After</th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-slate-100">
+        <tbody>
           {changes.map((change) => (
             <tr key={change.field}>
-              <td className="px-4 py-3 font-medium text-slate-700">
+              <td className="font-medium text-content">
                 {labelize(change.field)}
               </td>
-              <td className="px-4 py-3 text-slate-600">
+              <td className="text-content-muted">
                 {formatAuditLogValue(change.before)}
               </td>
-              <td className="px-4 py-3 text-slate-600">
+              <td className="text-content-muted">
                 {formatAuditLogValue(change.after)}
               </td>
             </tr>
@@ -217,13 +227,15 @@ export const AuditLogsPage = () => {
 
         <section
           aria-label="Audit log filters"
-          className="rounded-card border border-outline bg-surface p-4 shadow-card sm:p-5"
+          className="sm-filter-bar"
         >
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <label className="block min-w-0 lg:col-span-2">
-              <span className="mb-1.5 block text-xs font-medium text-slate-600">Search</span>
+              <span className="mb-1.5 block text-xs font-medium text-content-muted">
+                Search
+              </span>
               <span className="relative block">
-                <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-neutral-400" />
                 <input
                   aria-label="Search audit logs"
                   className={`${INPUT_CLASS} pl-10`}
@@ -267,7 +279,9 @@ export const AuditLogsPage = () => {
               onChange={(value) => updateFilter("action", value)}
             />
             <label className="block min-w-0">
-              <span className="mb-1.5 block text-xs font-medium text-slate-600">From date</span>
+              <span className="mb-1.5 block text-xs font-medium text-content-muted">
+                From date
+              </span>
               <input
                 aria-label="From date"
                 className={INPUT_CLASS}
@@ -277,7 +291,9 @@ export const AuditLogsPage = () => {
               />
             </label>
             <label className="block min-w-0">
-              <span className="mb-1.5 block text-xs font-medium text-slate-600">To date</span>
+              <span className="mb-1.5 block text-xs font-medium text-content-muted">
+                To date
+              </span>
               <input
                 aria-label="To date"
                 className={INPUT_CLASS}
@@ -301,9 +317,11 @@ export const AuditLogsPage = () => {
             </div>
           </div>
           {optionsError && (
-            <p role="alert" className="mt-3 text-xs text-rose-700">
-              {optionsError}
-            </p>
+            <NoticeBanner
+              tone="error"
+              message={optionsError}
+              className="mt-3"
+            />
           )}
         </section>
 
@@ -313,7 +331,7 @@ export const AuditLogsPage = () => {
             onRetry={() => setRefreshKey((current) => current + 1)}
           />
         ) : loading ? (
-          <LoadingState label="Loading audit logs..." />
+          <TableSkeleton rows={6} columns={7} />
         ) : logs.length === 0 ? (
           <EmptyState
             title="No audit activity found"
@@ -372,11 +390,11 @@ export const AuditLogsPage = () => {
             </div>
 
             <div
-              className="divide-y divide-neutral-100 lg:hidden"
+              className="space-y-2.5 p-3 lg:hidden"
               data-pagination-content="audit-logs"
             >
               {logs.map((log) => (
-                <article key={log._id} className="space-y-2.5 p-4">
+                <article key={log._id} className="sm-mobile-card space-y-2.5">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <p className="text-sm font-semibold text-content">{log.actor.name}</p>
@@ -386,9 +404,9 @@ export const AuditLogsPage = () => {
                     </div>
                     <Badge tone="neutral">{labelize(log.action)}</Badge>
                   </div>
-                  <p className="text-sm text-neutral-700">{log.summary}</p>
-                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                    <span className="font-mono text-xs text-content-muted">
+                  <p className="text-sm text-content">{log.summary}</p>
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-outline pt-2.5">
+                    <span className="font-mono text-xs text-content-muted break-all">
                       {labelize(log.module)} · {log.recordReference || log.recordId}
                     </span>
                     <Button
@@ -404,7 +422,7 @@ export const AuditLogsPage = () => {
               ))}
             </div>
 
-            <div className="border-t border-neutral-100 px-4 py-3">
+            <div className="border-t border-outline px-4 py-3">
               <Pagination
                 page={pagination?.page || page}
                 totalPages={pagination?.totalPages || 1}
@@ -418,95 +436,67 @@ export const AuditLogsPage = () => {
         )}
       </div>
 
-      {(detailLoading || detailError || selectedLog) && (
-        <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-neutral-900/40 p-0 backdrop-blur-xs sm:items-center sm:p-6"
-          role="presentation"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) {
-              closeDetails();
-            }
-          }}
-        >
-          <section
-            aria-label="Audit log details"
-            aria-modal="true"
-            className="max-h-[90dvh] w-full max-w-2xl overflow-y-auto overscroll-contain rounded-t-2xl border border-outline bg-surface p-5 shadow-overlay sm:rounded-card sm:p-6"
-            role="dialog"
-          >
-            <div className="mb-5 flex items-start justify-between gap-3">
+      <Modal
+        isOpen={Boolean(detailLoading || detailError || selectedLog)}
+        onClose={closeDetails}
+        title="Audit log details"
+        subtitle={selectedLog?.summary || undefined}
+        maxWidth="max-w-2xl"
+        centered
+      >
+        {detailLoading ? (
+          <LoadingState label="Loading details..." />
+        ) : detailError ? (
+          <ErrorState message={detailError} />
+        ) : selectedLog ? (
+          <div className="space-y-5">
+            <dl className="grid grid-cols-1 gap-3 rounded-card border border-outline bg-surface-muted/70 p-4 text-sm sm:grid-cols-2">
               <div>
-                <h2 className="text-lg font-bold text-slate-900">Audit log details</h2>
-                {selectedLog && (
-                  <p className="mt-1 text-sm text-slate-500">{selectedLog.summary}</p>
-                )}
+                <dt className="text-xs text-content-muted">Date &amp; time</dt>
+                <dd className="mt-1 font-medium text-content">
+                  {formatAuditLogDate(selectedLog.createdAt)}
+                </dd>
               </div>
-              <Button
-                variant="outline"
-                size="sm"
-                aria-label="Close details"
-                onClick={() => {
-                  closeDetails();
-                }}
-              >
-                <X className="h-4 w-4" />
-              </Button>
+              <div>
+                <dt className="text-xs text-content-muted">Actor</dt>
+                <dd className="mt-1 font-medium text-content">
+                  {selectedLog.actor.name} · {selectedLog.actor.role}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs text-content-muted">User ID</dt>
+                <dd className="mt-1 break-all font-mono text-xs text-content">
+                  {selectedLog.actor.userId}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs text-content-muted">Record reference</dt>
+                <dd className="mt-1 break-all font-mono text-xs text-content">
+                  {selectedLog.recordReference || selectedLog.recordId}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs text-content-muted">Record ID</dt>
+                <dd className="mt-1 break-all font-mono text-xs text-content">
+                  {selectedLog.recordId}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs text-content-muted">Action / module</dt>
+                <dd className="mt-1 font-medium text-content">
+                  {labelize(selectedLog.action)} · {labelize(selectedLog.module)}
+                </dd>
+              </div>
+            </dl>
+            <div>
+              <h3 className="mb-2 text-sm font-semibold text-content">
+                Recorded changes
+              </h3>
+              <ChangeList changes={selectedLog.changes} />
             </div>
-            {detailLoading ? (
-              <LoadingState label="Loading details..." />
-            ) : detailError ? (
-              <ErrorState message={detailError} />
-            ) : selectedLog ? (
-              <div className="space-y-5">
-                <dl className="grid grid-cols-1 gap-3 rounded-xl bg-slate-50 p-4 text-sm sm:grid-cols-2">
-                  <div>
-                    <dt className="text-xs text-slate-500">Date & time</dt>
-                    <dd className="mt-1 font-medium text-slate-800">
-                      {formatAuditLogDate(selectedLog.createdAt)}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt className="text-xs text-slate-500">Actor</dt>
-                    <dd className="mt-1 font-medium text-slate-800">
-                      {selectedLog.actor.name} · {selectedLog.actor.role}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt className="text-xs text-slate-500">User ID</dt>
-                    <dd className="mt-1 break-all font-mono text-xs text-slate-700">
-                      {selectedLog.actor.userId}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt className="text-xs text-slate-500">Record reference</dt>
-                    <dd className="mt-1 break-all font-mono text-xs text-slate-700">
-                      {selectedLog.recordReference || selectedLog.recordId}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt className="text-xs text-slate-500">Record ID</dt>
-                    <dd className="mt-1 break-all font-mono text-xs text-slate-700">
-                      {selectedLog.recordId}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt className="text-xs text-slate-500">Action / module</dt>
-                    <dd className="mt-1 font-medium text-slate-800">
-                      {labelize(selectedLog.action)} · {labelize(selectedLog.module)}
-                    </dd>
-                  </div>
-                </dl>
-                <div>
-                  <h3 className="mb-2 text-sm font-semibold text-slate-800">
-                    Recorded changes
-                  </h3>
-                  <ChangeList changes={selectedLog.changes} />
-                </div>
-              </div>
-            ) : null}
-          </section>
-        </div>
-      )}
+          </div>
+        ) : null}
+      </Modal>
     </PageTransition>
   );
 };

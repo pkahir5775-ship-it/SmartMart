@@ -12,7 +12,11 @@ import { Badge } from "../../components/common/Badge";
 import { Button } from "../../components/common/Button";
 import { EmptyState } from "../../components/common/EmptyState";
 import { ErrorState } from "../../components/common/ErrorState";
-import { LoadingState } from "../../components/common/LoadingState";
+import {
+  DashboardSkeleton,
+  LoadingState,
+  TableSkeleton
+} from "../../components/common/LoadingState";
 import { PageBanner } from "../../components/common/PageHeader";
 import { PageTransition } from "../../components/motion/PageTransition";
 import { Pagination } from "../../components/common/Pagination";
@@ -38,8 +42,7 @@ const makeInitialRange = () => {
   };
 };
 
-const inputClassName =
-  "h-11 w-full rounded-control border border-outline bg-surface px-3 text-sm text-content outline-none transition-colors hover:border-neutral-300 focus:border-primary-600 focus:ring-4 focus:ring-primary-600/10";
+const inputClassName = "sm-input pl-10";
 
 const formatSaleDateTime = (value) => {
   const date = new Date(value);
@@ -221,18 +224,18 @@ export const CashierSalesReportPage = () => {
 
         <section
           aria-label="Cashier sales date filters"
-          className="rounded-card border border-outline bg-surface p-4 shadow-card sm:p-5"
+          className="sm-filter-bar"
         >
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end sm:gap-4">
             <label className="block min-w-0">
-              <span className="mb-1.5 block text-xs font-medium text-slate-600">
+              <span className="mb-1.5 block text-xs font-medium text-content-muted">
                 From date
               </span>
               <span className="relative block">
-                <CalendarDays className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <CalendarDays className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-neutral-400" />
                 <input
                   aria-label="From date"
-                  className={`${inputClassName} pl-10`}
+                  className={inputClassName}
                   type="date"
                   value={range.dateFrom}
                   onChange={(event) =>
@@ -242,14 +245,14 @@ export const CashierSalesReportPage = () => {
               </span>
             </label>
             <label className="block min-w-0">
-              <span className="mb-1.5 block text-xs font-medium text-slate-600">
+              <span className="mb-1.5 block text-xs font-medium text-content-muted">
                 To date
               </span>
               <span className="relative block">
-                <CalendarDays className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <CalendarDays className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-neutral-400" />
                 <input
                   aria-label="To date"
-                  className={`${inputClassName} pl-10`}
+                  className={inputClassName}
                   type="date"
                   value={range.dateTo}
                   onChange={(event) =>
@@ -258,7 +261,7 @@ export const CashierSalesReportPage = () => {
                 />
               </span>
             </label>
-            <div className="flex gap-2 sm:justify-end">
+            <div className="flex flex-wrap gap-2 sm:justify-end">
               <Button
                 variant="outline"
                 onClick={() => {
@@ -274,7 +277,7 @@ export const CashierSalesReportPage = () => {
               </Button>
             </div>
           </div>
-          <p className="mt-4 rounded-lg bg-slate-50 px-3.5 py-2.5 text-xs leading-relaxed text-slate-500">
+          <p className="mt-4 rounded-control bg-surface-muted/70 px-3.5 py-2.5 text-xs leading-relaxed text-content-muted">
             Revenue uses the saved final amount for each completed sale,
             including tax. The date range applies to the original sale date.
           </p>
@@ -283,7 +286,10 @@ export const CashierSalesReportPage = () => {
         {summaryError ? (
           <ErrorState message={summaryError} onRetry={retry} />
         ) : cashiersLoading ? (
-          <LoadingState label="Loading cashier sales..." />
+          <div className="space-y-5">
+            <DashboardSkeleton cards={3} />
+            <TableSkeleton rows={5} columns={6} />
+          </div>
         ) : (
           <>
             <section
@@ -319,88 +325,88 @@ export const CashierSalesReportPage = () => {
                 description="Choose another date range to view cashier performance."
               />
             ) : (
-              <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-                <div className="border-b border-slate-100 px-4 py-4 sm:px-5">
-                  <h2 className="text-base font-semibold text-slate-900">
+              <section className="overflow-hidden rounded-card border border-outline bg-surface shadow-card">
+                <div className="border-b border-outline px-4 py-4 sm:px-5">
+                  <h2 className="text-base font-semibold text-content">
                     Sales by cashier
                   </h2>
-                  <p className="mt-1 text-xs text-slate-500">
+                  <p className="mt-1 text-xs text-content-muted">
                     Select a staff member to inspect individual transactions.
                   </p>
                 </div>
                 <div className="no-scrollbar overflow-x-auto">
-                  <table className="w-full min-w-[760px] text-left text-sm">
-                    <thead className="border-b border-slate-200/80 bg-slate-50/80 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                  <table className="sm-table min-w-[760px]">
+                    <thead>
                       <tr>
-                        <th className="px-4 py-3 font-semibold sm:px-5">Cashier</th>
-                        <th className="px-3 py-3 font-semibold">Role</th>
-                        <th className="px-3 py-3 text-right font-semibold">Transactions</th>
-                        <th className="px-3 py-3 text-right font-semibold">Units</th>
-                        <th className="px-3 py-3 text-right font-semibold">Average sale</th>
-                        <th className="px-4 py-3 text-right font-semibold sm:pr-5">Revenue</th>
+                        <th>Cashier</th>
+                        <th>Role</th>
+                        <th className="text-right">Transactions</th>
+                        <th className="text-right">Units</th>
+                        <th className="text-right">Average sale</th>
+                        <th className="text-right">Revenue</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100">
+                    <tbody>
                       {cashiers.map((cashier) => {
                         const expanded = selectedCashierId === cashier.cashierId;
                         const cashierDetails = expanded ? selectedDetails : null;
 
                         return (
                           <Fragment key={cashier.cashierId}>
-                            <tr className="transition-colors hover:bg-slate-50">
-                              <td className="px-4 py-3.5 sm:px-5">
+                            <tr>
+                              <td>
                                 <button
                                   type="button"
                                   aria-expanded={expanded}
                                   onClick={() => toggleCashier(cashier.cashierId)}
-                                  className="inline-flex max-w-full items-center gap-2 text-left font-semibold text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                                  className="inline-flex max-w-full items-center gap-2 text-left font-semibold text-content focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/30"
                                 >
                                   {expanded ? (
-                                    <ChevronDown className="h-4 w-4 shrink-0 text-indigo-600" />
+                                    <ChevronDown className="h-4 w-4 shrink-0 text-primary-600" />
                                   ) : (
-                                    <ChevronRight className="h-4 w-4 shrink-0 text-slate-400" />
+                                    <ChevronRight className="h-4 w-4 shrink-0 text-neutral-400" />
                                   )}
                                   <span className="min-w-0">
                                     <span className="block break-words">{cashier.cashierName}</span>
                                     {cashier.cashierEmail && (
-                                      <span className="mt-0.5 block break-all text-xs font-normal text-slate-500">
+                                      <span className="mt-0.5 block break-all text-xs font-normal text-content-muted">
                                         {cashier.cashierEmail}
                                       </span>
                                     )}
                                   </span>
                                 </button>
                               </td>
-                              <td className="px-3 py-3.5 text-slate-600">
+                              <td className="text-content-muted">
                                 {formatRole(cashier.cashierRole)}
                               </td>
-                              <td className="px-3 py-3.5 text-right font-medium tabular-nums">
+                              <td className="text-right font-medium tabular-nums">
                                 {cashier.transactionCount}
                               </td>
-                              <td className="px-3 py-3.5 text-right font-medium tabular-nums">
+                              <td className="text-right font-medium tabular-nums">
                                 {cashier.totalUnitsSold}
                               </td>
-                              <td className="px-3 py-3.5 text-right font-medium whitespace-nowrap tabular-nums">
+                              <td className="text-right font-medium whitespace-nowrap tabular-nums">
                                 {formatCurrency(cashier.averageTransactionValue)}
                               </td>
-                              <td className="px-4 py-3.5 text-right font-semibold whitespace-nowrap text-slate-900 tabular-nums sm:pr-5">
+                              <td className="text-right font-semibold whitespace-nowrap text-content tabular-nums">
                                 {formatCurrency(cashier.totalRevenue)}
                               </td>
                             </tr>
                             {expanded && (
-                              <tr>
-                                <td colSpan={6} className="bg-slate-50 px-3 py-4 sm:px-5">
+                              <tr className="hover:bg-transparent">
+                                <td colSpan={6} className="bg-surface-muted/60 px-3 py-4 sm:px-5">
                                   {detailError ? (
                                     <ErrorState message={detailError} onRetry={retry} />
                                   ) : detailsLoading ? (
                                     <LoadingState label="Loading transactions..." />
                                   ) : cashierDetails ? (
-                                    <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
-                                      <div className="flex flex-col gap-1 border-b border-slate-100 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+                                    <div className="overflow-hidden rounded-card border border-outline bg-surface shadow-xs">
+                                      <div className="flex flex-col gap-1 border-b border-outline px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
                                         <div>
-                                          <h3 className="text-sm font-semibold text-slate-900">
+                                          <h3 className="text-sm font-semibold text-content">
                                             {cashierDetails.cashier.cashierName}&apos;s transactions
                                           </h3>
-                                          <p className="text-xs text-slate-500">
+                                          <p className="text-xs text-content-muted">
                                             {cashierDetails.pagination.totalSales} sale(s) in this date range
                                           </p>
                                         </div>
@@ -409,7 +415,7 @@ export const CashierSalesReportPage = () => {
                                         </Badge>
                                       </div>
                                       {cashierDetails.sales.length === 0 ? (
-                                        <p className="px-4 py-6 text-center text-sm text-slate-500">
+                                        <p className="px-4 py-6 text-center text-sm text-content-muted">
                                           No transactions found for this cashier.
                                         </p>
                                       ) : (
@@ -417,35 +423,35 @@ export const CashierSalesReportPage = () => {
                                           className="overflow-x-auto"
                                           data-pagination-content="cashier-transactions"
                                         >
-                                          <table className="w-full min-w-[650px] text-left text-sm">
-                                            <thead className="border-b border-slate-200 bg-slate-50 text-xs text-slate-500">
+                                          <table className="sm-table min-w-[650px]">
+                                            <thead>
                                               <tr>
-                                                <th className="px-4 py-2.5 font-semibold">Date / invoice</th>
-                                                <th className="px-3 py-2.5 font-semibold">Customer</th>
-                                                <th className="px-3 py-2.5 font-semibold">Items</th>
-                                                <th className="px-4 py-2.5 text-right font-semibold">Sale total</th>
+                                                <th>Date / invoice</th>
+                                                <th>Customer</th>
+                                                <th>Items</th>
+                                                <th className="text-right">Sale total</th>
                                               </tr>
                                             </thead>
-                                            <tbody className="divide-y divide-slate-100">
+                                            <tbody>
                                               {cashierDetails.sales.map((sale) => (
                                                 <tr key={sale.saleNumber}>
-                                                  <td className="px-4 py-3">
-                                                    <span className="block text-slate-700">
+                                                  <td>
+                                                    <span className="block text-content">
                                                       {formatSaleDateTime(sale.saleDate)}
                                                     </span>
-                                                    <span className="mt-0.5 block font-mono text-xs text-indigo-700">
+                                                    <span className="mt-0.5 block font-mono text-xs text-primary-700">
                                                       {sale.saleNumber}
                                                     </span>
                                                   </td>
-                                                  <td className="px-3 py-3 text-slate-700">
+                                                  <td className="text-content">
                                                     {sale.customerName || "Walk-in Customer"}
                                                   </td>
-                                                  <td className="px-3 py-3 text-slate-600">
+                                                  <td className="text-content-muted">
                                                     {(sale.items || [])
                                                       .map((item) => `${item.productName} × ${item.quantity}`)
                                                       .join(", ") || "—"}
                                                   </td>
-                                                  <td className="px-4 py-3 text-right font-semibold whitespace-nowrap tabular-nums">
+                                                  <td className="text-right font-semibold whitespace-nowrap tabular-nums">
                                                     {formatCurrency(sale.totalAmount)}
                                                   </td>
                                                 </tr>
@@ -455,7 +461,7 @@ export const CashierSalesReportPage = () => {
                                         </div>
                                       )}
                                       {cashierDetails.pagination.totalPages > 1 && (
-                                        <div className="border-t border-slate-100 px-4 py-3">
+                                        <div className="border-t border-outline px-4 py-3">
                                           <Pagination
                                             page={cashierDetails.pagination.page}
                                             totalPages={cashierDetails.pagination.totalPages}

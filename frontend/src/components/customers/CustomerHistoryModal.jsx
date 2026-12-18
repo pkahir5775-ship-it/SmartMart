@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { CheckCircle2, Mail, Phone, UserRound } from "lucide-react";
+import { Mail, Phone, UserRound } from "lucide-react";
 import {
   adjustCustomerLoyaltyPoints,
   getCustomerLoyaltyTransactions
@@ -13,6 +13,7 @@ import { ErrorState } from "../common/ErrorState";
 import { Input } from "../common/Input";
 import { LoadingState } from "../common/LoadingState";
 import { Modal } from "../common/Modal";
+import { NoticeBanner } from "../common/NoticeBanner";
 import { Pagination } from "../common/Pagination";
 import { formatCurrency } from "../../utils/formatCurrency";
 import { formatDateTime } from "../../utils/formatDateTime";
@@ -156,31 +157,31 @@ export const CustomerHistoryModal = ({ customerId, onClose }) => {
         <ErrorState message={error} />
         ) : data ? (
         <div className="space-y-5">
-          <section className="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+          <section className="rounded-card border border-outline bg-surface-muted/70 p-4">
             <div className="flex items-start gap-3">
-              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-indigo-100 text-indigo-700">
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary-100 text-primary-700">
                 <UserRound className="h-5 w-5" />
               </span>
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <h3 className="font-bold text-slate-900">{data.customer.name}</h3>
+                  <h3 className="font-bold text-content">{data.customer.name}</h3>
                   <Badge tone={data.customer.isActive ? "success" : "neutral"}>
                     {data.customer.isActive ? "Active" : "Archived"}
                   </Badge>
                 </div>
-                <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-600">
+                <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-content-muted">
                   <span className="inline-flex items-center gap-1.5">
-                    <Phone className="h-3.5 w-3.5 text-slate-400" />
+                    <Phone className="h-3.5 w-3.5 text-neutral-400" />
                     {data.customer.mobile}
                   </span>
                   {data.customer.email && (
                     <span className="inline-flex items-center gap-1.5 break-all">
-                      <Mail className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                      <Mail className="h-3.5 w-3.5 shrink-0 text-neutral-400" />
                       {data.customer.email}
                     </span>
                   )}
                   {data.customer.address && (
-                    <span className="basis-full text-slate-500">
+                    <span className="basis-full text-content-muted">
                       {data.customer.address}
                     </span>
                   )}
@@ -190,27 +191,27 @@ export const CustomerHistoryModal = ({ customerId, onClose }) => {
           </section>
 
           <section className="grid gap-3 sm:grid-cols-2">
-            <div className="rounded-xl border border-slate-200 p-3">
-              <p className="text-xs text-slate-500">Completed purchases</p>
-              <p className="mt-1 text-lg font-bold text-slate-900">
+            <div className="rounded-card border border-outline p-3">
+              <p className="text-xs text-content-muted">Completed purchases</p>
+              <p className="mt-1 text-lg font-bold text-content tabular-nums">
                 {data.summary.totalPurchases}
               </p>
             </div>
-            <div className="rounded-xl border border-slate-200 p-3">
-              <p className="text-xs text-slate-500">Purchase total</p>
-              <p className="mt-1 text-lg font-bold text-indigo-700">
+            <div className="rounded-card border border-outline p-3">
+              <p className="text-xs text-content-muted">Purchase total</p>
+              <p className="mt-1 text-lg font-bold text-primary-700 tabular-nums">
                 {formatCurrency(data.summary.totalAmount)}
               </p>
             </div>
           </section>
 
-          <section className="space-y-4 rounded-xl border border-amber-200 bg-amber-50/50 p-4">
+          <section className="space-y-4 rounded-card border border-warning-200 bg-warning-50/50 p-4">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
-                <h3 className="text-sm font-semibold text-slate-900">
+                <h3 className="text-sm font-semibold text-content">
                   Loyalty balance
                 </h3>
-                <p className="mt-1 text-xs text-slate-600">
+                <p className="mt-1 text-xs text-content-muted">
                   {Number(
                     loyaltyData?.customer?.loyaltyPointsBalance ??
                       data.customer.loyaltyPointsBalance
@@ -218,7 +219,7 @@ export const CustomerHistoryModal = ({ customerId, onClose }) => {
                   points available
                 </p>
               </div>
-              <p className="text-xs text-slate-600">
+              <p className="text-xs text-content-muted tabular-nums">
                 Earned: {Number(loyaltyData?.customer?.loyaltyPointsEarnedTotal) || 0}
                 {" · "}
                 Redeemed: {Number(loyaltyData?.customer?.loyaltyPointsRedeemedTotal) || 0}
@@ -249,16 +250,15 @@ export const CustomerHistoryModal = ({ customerId, onClose }) => {
                 {adjusting ? "Saving…" : "Adjust"}
               </Button>
             </form>
-            {adjustmentError && <p className="text-xs text-rose-700" role="alert">{adjustmentError}</p>}
+            {adjustmentError && (
+              <NoticeBanner tone="error" message={adjustmentError} />
+            )}
             {adjustmentNotice && (
-              <p className="flex items-center gap-1.5 text-xs text-emerald-700" role="status">
-                <CheckCircle2 className="h-3.5 w-3.5" />
-                {adjustmentNotice}
-              </p>
+              <NoticeBanner tone="success" message={adjustmentNotice} />
             )}
 
-            <div className="border-t border-amber-200 pt-3">
-              <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-600">
+            <div className="border-t border-warning-200 pt-3">
+              <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-content-muted">
                 Loyalty transaction history
               </h4>
               {loyaltyLoading ? (
@@ -274,25 +274,25 @@ export const CustomerHistoryModal = ({ customerId, onClose }) => {
                     {loyaltyData.transactions.map((transaction) => (
                       <li
                         key={transaction._id}
-                        className="flex flex-wrap items-start justify-between gap-2 rounded-lg bg-white/80 px-3 py-2 text-xs"
+                        className="flex flex-wrap items-start justify-between gap-2 rounded-control bg-surface/90 px-3 py-2 text-xs"
                       >
                         <span>
-                          <span className="font-semibold capitalize text-slate-800">
+                          <span className="font-semibold capitalize text-content">
                             {transaction.type}
                           </span>
-                          <span className="ml-2 text-slate-500">
+                          <span className="ml-2 text-content-muted">
                             {transaction.reason || transaction.sourceNumber || "Loyalty points"}
                           </span>
-                          <span className="mt-1 block text-slate-400">
+                          <span className="mt-1 block text-neutral-400">
                             {formatDateTime(transaction.createdAt)}
                           </span>
                         </span>
-                        <span className="text-right">
-                          <span className={transaction.points < 0 ? "font-semibold text-rose-700" : "font-semibold text-emerald-700"}>
+                        <span className="text-right tabular-nums">
+                          <span className={transaction.points < 0 ? "font-semibold text-danger-700" : "font-semibold text-success-700"}>
                             {transaction.points > 0 ? "+" : ""}
                             {transaction.points}
                           </span>
-                          <span className="mt-1 block text-slate-500">
+                          <span className="mt-1 block text-content-muted">
                             Balance {transaction.balanceAfter}
                           </span>
                         </span>
@@ -316,13 +316,13 @@ export const CustomerHistoryModal = ({ customerId, onClose }) => {
                   )}
                 </>
               ) : (
-                <p className="text-xs text-slate-500">No loyalty transactions yet.</p>
+                <p className="text-xs text-content-muted">No loyalty transactions yet.</p>
               )}
             </div>
           </section>
 
           <section>
-            <h3 className="mb-2 text-sm font-semibold text-slate-800">
+            <h3 className="mb-2 text-sm font-semibold text-content">
               Purchase history
             </h3>
             {data.sales.length === 0 ? (
@@ -338,26 +338,26 @@ export const CustomerHistoryModal = ({ customerId, onClose }) => {
                 {data.sales.map((sale) => (
                   <article
                     key={sale._id}
-                    className="rounded-xl border border-slate-200 p-3 sm:p-4"
+                    className="rounded-card border border-outline p-3 sm:p-4"
                   >
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <div>
                         <Link
                           to={`/sales/${sale._id}`}
                           onClick={close}
-                          className="font-mono text-sm font-semibold text-indigo-700 hover:underline"
+                          className="font-mono text-sm font-semibold text-primary-700 hover:underline"
                         >
                           {sale.saleNumber}
                         </Link>
-                        <p className="mt-0.5 text-xs text-slate-500">
+                        <p className="mt-0.5 text-xs text-content-muted">
                           Invoice · {formatDateTime(sale.saleDate)}
                         </p>
                       </div>
-                      <p className="font-semibold text-slate-900">
+                      <p className="font-semibold text-content tabular-nums">
                         {formatCurrency(sale.totalAmount)}
                       </p>
                     </div>
-                    <ul className="mt-3 space-y-1 border-t border-slate-100 pt-2 text-xs text-slate-600">
+                    <ul className="mt-3 space-y-1 border-t border-outline pt-2 text-xs text-content-muted">
                       {sale.items.map((item, index) => (
                         <li
                           key={`${item.sku}-${index}`}

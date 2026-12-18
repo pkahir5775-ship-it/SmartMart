@@ -72,16 +72,16 @@ export const PurchaseOrderDetailModal = ({
         <ErrorState message={error} />
       ) : po ? (
         <div className="space-y-5">
-          <div className="flex flex-wrap items-start justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
+          <div className="flex flex-wrap items-start justify-between gap-3 rounded-card border border-outline bg-surface-muted/70 p-4">
             <div>
-              <p className="font-mono text-base font-bold text-slate-900">
+              <p className="font-mono text-base font-bold text-content">
                 {po.poNumber}
               </p>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-content-muted">
                 Supplier: {po.supplierId?.name} • Ordered: {formatDate(po.orderDate)}
               </p>
               {po.expectedDeliveryDate && (
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-content-muted">
                   Expected Delivery: {formatDate(po.expectedDeliveryDate)}
                 </p>
               )}
@@ -104,36 +104,36 @@ export const PurchaseOrderDetailModal = ({
           </div>
 
           {/* Items */}
-          <div className="overflow-x-auto rounded-xl border border-slate-200">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-slate-50 text-slate-500">
+          <div className="sm-table-wrap shadow-none">
+            <table className="sm-table text-xs">
+              <thead>
                 <tr>
-                  <th className="px-3 py-2.5">Product</th>
-                  <th className="px-3 py-2.5 text-right">Ordered</th>
-                  <th className="px-3 py-2.5 text-right">Received</th>
-                  <th className="px-3 py-2.5 text-right">Unit Cost</th>
-                  <th className="px-3 py-2.5 text-right">GST</th>
-                  <th className="px-3 py-2.5 text-right">Total</th>
+                  <th>Product</th>
+                  <th className="text-right">Ordered</th>
+                  <th className="text-right">Received</th>
+                  <th className="text-right">Unit Cost</th>
+                  <th className="text-right">GST</th>
+                  <th className="text-right">Total</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody>
                 {po.items.map((item) => (
                   <tr key={item.sku}>
-                    <td className="px-3 py-2.5">
-                      <p className="font-semibold text-slate-900">{item.productName}</p>
-                      <p className="text-slate-400">{item.sku}</p>
+                    <td>
+                      <p className="font-semibold text-content">{item.productName}</p>
+                      <p className="text-content-muted">{item.sku}</p>
                     </td>
-                    <td className="px-3 py-2.5 text-right font-semibold">
+                    <td className="text-right font-semibold tabular-nums">
                       {item.quantityOrdered}
                     </td>
-                    <td className="px-3 py-2.5 text-right font-semibold text-indigo-700">
+                    <td className="text-right font-semibold text-primary-700 tabular-nums">
                       {item.quantityReceived}
                     </td>
-                    <td className="px-3 py-2.5 text-right">
+                    <td className="text-right tabular-nums">
                       {formatCurrency(item.unitCost)}
                     </td>
-                    <td className="px-3 py-2.5 text-right">{item.taxRate}%</td>
-                    <td className="px-3 py-2.5 text-right font-bold text-slate-900">
+                    <td className="text-right tabular-nums">{item.taxRate}%</td>
+                    <td className="text-right font-bold text-content tabular-nums">
                       {formatCurrency(item.lineTotal)}
                     </td>
                   </tr>
@@ -142,37 +142,37 @@ export const PurchaseOrderDetailModal = ({
             </table>
           </div>
 
-          <div className="flex flex-col items-end gap-1 text-sm">
-            <p className="text-slate-600">Subtotal: {formatCurrency(po.subtotal)}</p>
-            <p className="text-slate-600">Tax: {formatCurrency(po.taxAmount)}</p>
-            <p className="text-base font-bold text-indigo-700">
+          <div className="flex flex-col items-end gap-1 text-sm tabular-nums">
+            <p className="text-content-muted">Subtotal: {formatCurrency(po.subtotal)}</p>
+            <p className="text-content-muted">Tax: {formatCurrency(po.taxAmount)}</p>
+            <p className="text-base font-bold text-primary-700">
               Total: {formatCurrency(po.totalAmount)}
             </p>
           </div>
 
           {/* Linked GRNs */}
           <div>
-            <p className="mb-2 text-sm font-semibold text-slate-800">
+            <p className="mb-2 text-sm font-semibold text-content">
               Goods Receipts ({data.goodsReceipts.length})
             </p>
             {data.goodsReceipts.length === 0 ? (
-              <p className="text-xs text-slate-500">No goods received yet for this PO.</p>
+              <p className="text-xs text-content-muted">No goods received yet for this PO.</p>
             ) : (
               <div className="space-y-2">
                 {data.goodsReceipts.map((grn) => (
                   <div
                     key={grn._id}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 px-3 py-2 text-xs"
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-control border border-outline bg-surface px-3 py-2 text-xs"
                   >
                     <div>
-                      <span className="font-mono font-semibold text-slate-800">
+                      <span className="font-mono font-semibold text-content">
                         {grn.grnNumber}
                       </span>
-                      <span className="ml-2 text-slate-500">
+                      <span className="ml-2 text-content-muted">
                         {formatDate(grn.receiptDate)} • By {grn.receivedBy?.name || "Staff"}
                       </span>
                     </div>
-                    <span className="font-semibold text-emerald-700">
+                    <span className="font-semibold text-success-700 tabular-nums">
                       +{grn.totalAcceptedQuantity} accepted
                       {grn.totalDamagedQuantity > 0
                         ? `, ${grn.totalDamagedQuantity} damaged`

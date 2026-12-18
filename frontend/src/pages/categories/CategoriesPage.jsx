@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { AnimatePresence, MotionConfig, motion } from "motion/react";
+import { AnimatePresence, MotionConfig, motion, useReducedMotion } from "motion/react";
 import {
-  CheckCircle2,
   Edit2,
   Eye,
   FolderTree,
@@ -26,10 +25,11 @@ import { PageBanner } from "../../components/common/PageHeader";
 import { Button } from "../../components/common/Button";
 import { Badge } from "../../components/common/Badge";
 import { Select } from "../../components/common/Select";
-import { LoadingState } from "../../components/common/LoadingState";
+import { LoadingState, TableSkeleton } from "../../components/common/LoadingState";
 import { EmptyState } from "../../components/common/EmptyState";
 import { ErrorState } from "../../components/common/ErrorState";
 import { ConfirmDialog } from "../../components/common/ConfirmDialog";
+import { NoticeBanner } from "../../components/common/NoticeBanner";
 import { Pagination } from "../../components/common/Pagination";
 import { CategoryFormModal } from "../../components/categories/CategoryFormModal";
 import { CategoryDetailModal } from "../../components/categories/CategoryDetailModal";
@@ -42,16 +42,8 @@ const STATUS_OPTIONS = [
   { value: "false", label: "Inactive Only" },
 ];
 
-const iconBtn =
-  "inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 transition-colors focus:outline-none focus-visible:ring-2";
-
-// Sticky table header cell: solid background, sits above scrolling rows.
-// The inset shadow replaces the bottom border, which doesn't follow
-// sticky cells under border-collapse.
-const stickyTh =
-  "sticky top-0 z-10 bg-slate-50 shadow-[inset_0_-1px_0_var(--color-slate-200)]";
-
 export const CategoriesPage = () => {
+  const reducedMotion = useReducedMotion();
   const [refreshKey, setRefreshKey] = useState(0);
   const [categories, setCategories] = useState([]);
   const [pagination, setPagination] = useState({
@@ -215,36 +207,17 @@ export const CategoriesPage = () => {
             }
           />
 
-          <AnimatePresence initial={false}>
-            {notice && (
-              <motion.div
-                key="notice"
-                initial={{ opacity: 0, y: -8 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -8 }}
-                transition={{ duration: 0.2, ease: "easeOut" }}
-                className="flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800"
-              >
-                <div className="flex min-w-0 items-center gap-3">
-                  <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600" />
-                  <span className="font-medium break-words">{notice}</span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setNotice("")}
-                  className="inline-flex min-h-9 shrink-0 items-center rounded-lg px-3 text-xs font-semibold text-emerald-700 transition-colors hover:bg-emerald-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 active:scale-95"
-                >
-                  Dismiss
-                </button>
-              </motion.div>
-            )}
-          </AnimatePresence>
+          <NoticeBanner
+            message={notice}
+            tone="success"
+            onDismiss={() => setNotice("")}
+          />
 
           <AnimatedCard>
             {/* Filter Bar */}
-            <div className="mb-4 grid grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3 sm:grid-cols-[minmax(0,1fr)_12rem] sm:items-center">
+            <div className="sm-filter-bar mb-4 grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_12rem] sm:items-center">
               <div className="group relative min-w-0">
-                <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400 transition-colors group-focus-within:text-indigo-600" />
+                <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-neutral-400 transition-colors group-focus-within:text-primary-600" />
                 <input
                   type="search"
                   value={search}
@@ -253,7 +226,7 @@ export const CategoriesPage = () => {
                     setPage(1);
                   }}
                   placeholder="Search categories..."
-                  className="h-11 w-full rounded-xl border border-slate-200 bg-white pr-3.5 pl-10 text-sm text-slate-900 transition-colors placeholder:text-slate-400 hover:border-slate-300 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 focus:outline-none"
+                  className="sm-input pl-10"
                 />
               </div>
 
@@ -275,14 +248,14 @@ export const CategoriesPage = () => {
               {statusFilter !== "all" && (
                 <motion.div
                   key="status-chip"
-                  initial={{ opacity: 0, height: 0 }}
+                  initial={reducedMotion ? false : { opacity: 0, height: 0 }}
                   animate={{ opacity: 1, height: "auto" }}
-                  exit={{ opacity: 0, height: 0 }}
-                  transition={{ duration: 0.2, ease: "easeOut" }}
+                  exit={reducedMotion ? undefined : { opacity: 0, height: 0 }}
+                  transition={{ duration: reducedMotion ? 0 : 0.18, ease: "easeOut" }}
                   className="mb-4 overflow-hidden"
                 >
                   <div className="flex flex-wrap items-center gap-2 pt-0.5">
-                    <span className="inline-flex max-w-full items-center gap-1 rounded-full bg-indigo-50 py-1 pr-1 pl-3 text-xs font-medium text-indigo-700 ring-1 ring-indigo-100 ring-inset">
+                    <span className="inline-flex max-w-full items-center gap-1 rounded-full bg-primary-50 py-1 pr-1 pl-3 text-xs font-medium text-primary-700 ring-1 ring-primary-100 ring-inset">
                       <span className="truncate">
                         {STATUS_OPTIONS.find((o) => o.value === statusFilter)
                           ?.label || "Status"}
@@ -294,7 +267,7 @@ export const CategoriesPage = () => {
                           setPage(1);
                         }}
                         aria-label="Remove status filter"
-                        className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-indigo-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                        className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-primary-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
                       >
                         <X className="h-3 w-3" />
                       </button>
@@ -305,7 +278,7 @@ export const CategoriesPage = () => {
                         setStatusFilter("all");
                         setPage(1);
                       }}
-                      className="inline-flex min-h-8 items-center gap-1 rounded-full px-2.5 text-xs font-semibold text-slate-600 transition-colors hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                      className="inline-flex min-h-8 items-center gap-1 rounded-full px-2.5 text-xs font-semibold text-neutral-600 transition-colors hover:bg-neutral-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
                     >
                       <RotateCcw className="h-3 w-3" />
                       Reset
@@ -316,7 +289,14 @@ export const CategoriesPage = () => {
             </AnimatePresence>
 
             {loading ? (
-              <LoadingState label="Loading categories..." />
+              <>
+                <div className="hidden md:block">
+                  <TableSkeleton rows={6} columns={5} />
+                </div>
+                <div className="md:hidden">
+                  <LoadingState label="Loading categories..." />
+                </div>
+              </>
             ) : error ? (
               <ErrorState message={error} onRetry={loadCategories} />
             ) : categories.length === 0 ? (
@@ -333,109 +313,88 @@ export const CategoriesPage = () => {
             ) : (
               <>
                 {/* Desktop Table (scroll container for the sticky header) */}
-                <div className="no-scrollbar hidden max-h-[70vh] overflow-auto rounded-2xl border border-slate-200/80 bg-white shadow-xs md:block">
+                <div className="sm-table-wrap hidden max-h-[70vh] overflow-auto md:block">
                   <table
-                    className="w-full text-left text-sm"
+                    className="sm-table sm-table-sticky"
                     data-pagination-content="categories"
                   >
                     <thead>
-                      <tr className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                        <th className={`${stickyTh} py-3 pr-4 pl-5`}>
-                          Category
-                        </th>
-                        <th className={`${stickyTh} px-4 py-3`}>Description</th>
-                        <th className={`${stickyTh} px-4 py-3 text-center`}>
-                          Products
-                        </th>
-                        <th className={`${stickyTh} px-4 py-3 text-center`}>
-                          Status
-                        </th>
-                        <th className={`${stickyTh} py-3 pr-5 pl-4 text-right`}>
-                          Actions
-                        </th>
+                      <tr>
+                        <th className="pl-5">Category</th>
+                        <th>Description</th>
+                        <th className="text-center">Products</th>
+                        <th className="text-center">Status</th>
+                        <th className="pr-5 text-right">Actions</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {categories.map((cat, idx) => (
-                        <motion.tr
-                          key={cat._id}
-                          initial={{ opacity: 0, y: 6 }}
-                          animate={{ opacity: 1, y: 0 }}
-                          transition={{
-                            duration: 0.22,
-                            delay: 0.03 * Math.min(idx, 8),
-                            ease: "easeOut",
-                          }}
-                          className="group transition-colors duration-150 hover:bg-slate-50"
-                        >
-                          <td className="py-3.5 pr-4 pl-5">
+                    <tbody>
+                      {categories.map((cat) => (
+                        <tr key={cat._id}>
+                          <td className="pl-5">
                             <div className="flex items-center gap-3">
                               {cat.imageUrl ? (
                                 <img
                                   src={cat.imageUrl}
                                   alt={cat.name}
-                                  className="h-11 w-11 shrink-0 rounded-lg object-cover ring-1 ring-slate-200"
+                                  className="h-10 w-10 shrink-0 rounded-control object-cover ring-1 ring-outline"
                                 />
                               ) : (
-                                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-500 ring-1 ring-slate-200 ring-inset">
+                                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-control bg-surface-muted text-neutral-500 ring-1 ring-outline ring-inset">
                                   <FolderTree className="h-[18px] w-[18px]" />
                                 </div>
                               )}
                               <div className="min-w-0">
-                                <p className="font-semibold text-slate-900">
+                                <p className="font-semibold text-content">
                                   {cat.name}
                                 </p>
-                                <p className="mt-0.5 font-mono text-[11px] text-slate-500">
+                                <p className="mt-0.5 font-mono text-[11px] text-content-muted">
                                   {cat.slug}
                                 </p>
                               </div>
                             </div>
                           </td>
-                          <td className="max-w-xs truncate px-4 py-3.5 text-slate-600">
+                          <td className="max-w-xs truncate text-neutral-600">
                             {cat.description || "—"}
                           </td>
-                          <td className="px-4 py-3.5 text-center">
-                            <span className="inline-flex min-w-[2.25rem] justify-center rounded-md bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700 tabular-nums">
+                          <td className="text-center">
+                            <span className="inline-flex min-w-[2.25rem] justify-center rounded-md bg-neutral-100 px-2.5 py-1 text-xs font-semibold text-neutral-700 tabular-nums">
                               {cat.productCount ?? 0}
                             </span>
                           </td>
-                          <td className="px-4 py-3.5 text-center">
+                          <td className="text-center">
                             <Badge tone={cat.isActive ? "success" : "neutral"}>
                               {cat.isActive ? "Active" : "Inactive"}
                             </Badge>
                           </td>
-                          <td className="py-3.5 pr-5 pl-4 text-right">
+                          <td className="pr-5 text-right">
                             <div className="inline-flex items-center gap-0.5">
-                              <motion.button
+                              <button
                                 type="button"
-                                whileTap={{ scale: 0.9 }}
                                 onClick={() => setViewingCategory(cat)}
-                                className={`${iconBtn} hover:bg-slate-100 hover:text-slate-800 focus-visible:ring-indigo-500`}
+                                className="sm-icon-btn"
                                 title="View details"
                                 aria-label="View details"
                               >
                                 <Eye className="h-4 w-4" />
-                              </motion.button>
-                              <motion.button
+                              </button>
+                              <button
                                 type="button"
-                                whileTap={{ scale: 0.9 }}
                                 onClick={() => handleOpenEdit(cat)}
-                                className={`${iconBtn} hover:bg-indigo-50 hover:text-indigo-600 focus-visible:ring-indigo-500`}
+                                className="sm-icon-btn hover:bg-primary-50 hover:text-primary-700"
                                 title="Edit category"
                                 aria-label="Edit category"
                               >
                                 <Edit2 className="h-4 w-4" />
-                              </motion.button>
-                              <motion.button
+                              </button>
+                              <button
                                 type="button"
-                                whileTap={{ scale: 0.9 }}
                                 onClick={() =>
                                   setConfirmTarget({
                                     type: "status",
                                     category: cat,
                                   })
                                 }
-                                className={`${iconBtn} hover:bg-amber-50 hover:text-amber-600 focus-visible:ring-amber-500`}
+                                className="sm-icon-btn hover:bg-warning-50 hover:text-warning-700"
                                 title={cat.isActive ? "Deactivate" : "Activate"}
                                 aria-label={
                                   cat.isActive
@@ -444,25 +403,24 @@ export const CategoriesPage = () => {
                                 }
                               >
                                 <Power className="h-4 w-4" />
-                              </motion.button>
-                              <motion.button
+                              </button>
+                              <button
                                 type="button"
-                                whileTap={{ scale: 0.9 }}
                                 onClick={() =>
                                   setConfirmTarget({
                                     type: "delete",
                                     category: cat,
                                   })
                                 }
-                                className={`${iconBtn} hover:bg-rose-50 hover:text-rose-600 focus-visible:ring-rose-500`}
+                                className="sm-icon-btn hover:bg-danger-50 hover:text-danger-700"
                                 title="Delete category"
                                 aria-label="Delete category"
                               >
                                 <Trash2 className="h-4 w-4" />
-                              </motion.button>
+                              </button>
                             </div>
                           </td>
-                        </motion.tr>
+                        </tr>
                       ))}
                     </tbody>
                   </table>
@@ -473,28 +431,21 @@ export const CategoriesPage = () => {
                   className="space-y-3 md:hidden"
                   data-pagination-content="categories"
                 >
-                  {categories.map((cat, idx) => (
-                    <motion.div
+                  {categories.map((cat) => (
+                    <div
                       key={cat._id}
-                      initial={{ opacity: 0, y: 8 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{
-                        duration: 0.22,
-                        delay: 0.03 * Math.min(idx, 8),
-                        ease: "easeOut",
-                      }}
-                      className="min-w-0 rounded-xl border border-slate-200 bg-white p-4"
+                      className="sm-mobile-card min-w-0"
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div className="flex min-w-0 items-center gap-3">
-                          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600 ring-1 ring-indigo-100 ring-inset">
+                          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-control bg-primary-50 text-primary-700 ring-1 ring-primary-100 ring-inset">
                             <FolderTree className="h-5 w-5" />
                           </div>
                           <div className="min-w-0">
-                            <p className="font-semibold break-words text-slate-900">
+                            <p className="font-semibold break-words text-content">
                               {cat.name}
                             </p>
-                            <p className="text-xs text-slate-500">
+                            <p className="text-xs text-content-muted">
                               {cat.productCount ?? 0} product(s)
                             </p>
                           </div>
@@ -504,11 +455,11 @@ export const CategoriesPage = () => {
                         </Badge>
                       </div>
                       {cat.description && (
-                        <p className="mt-3 rounded-lg bg-slate-50 px-3 py-2.5 text-sm leading-relaxed break-words text-slate-600">
+                        <p className="mt-3 rounded-control bg-surface-muted px-3 py-2.5 text-sm leading-relaxed break-words text-neutral-600">
                           {cat.description}
                         </p>
                       )}
-                      <div className="mt-4 grid grid-cols-2 gap-2 border-t border-slate-100 pt-3 sm:flex sm:flex-wrap sm:justify-end">
+                      <div className="mt-4 grid grid-cols-2 gap-2 border-t border-neutral-100 pt-3 sm:flex sm:flex-wrap sm:justify-end">
                         <Button
                           variant="outline"
                           size="sm"
@@ -542,7 +493,7 @@ export const CategoriesPage = () => {
                           Delete
                         </Button>
                       </div>
-                    </motion.div>
+                    </div>
                   ))}
                 </div>
 

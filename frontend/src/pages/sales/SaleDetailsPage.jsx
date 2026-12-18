@@ -13,6 +13,7 @@ import { getSaleById, getSaleInvoicePdf } from "../../api/sales.api";
 import { Button } from "../../components/common/Button";
 import { ErrorState } from "../../components/common/ErrorState";
 import { LoadingState } from "../../components/common/LoadingState";
+import { NoticeBanner } from "../../components/common/NoticeBanner";
 import { PageBanner } from "../../components/common/PageHeader";
 import { PageTransition } from "../../components/motion/PageTransition";
 import { SaleReceipt } from "../../components/sales/SaleReceipt";
@@ -173,12 +174,13 @@ export const SaleDetailsPage = () => {
           />
 
           {invoiceDownloadError && (
-            <p
-              role="alert"
-              className="no-print rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800"
-            >
-              {invoiceDownloadError}
-            </p>
+            <div className="no-print">
+              <NoticeBanner
+                tone="error"
+                message={invoiceDownloadError}
+                onDismiss={() => setInvoiceDownloadError("")}
+              />
+            </div>
           )}
 
           <AnimatePresence mode="wait">
@@ -186,7 +188,7 @@ export const SaleDetailsPage = () => {
               <motion.div
                 key="sale-error"
                 {...stateMotion}
-                className="mx-auto w-full max-w-2xl rounded-2xl border border-rose-200 bg-white p-3 shadow-sm sm:p-4"
+                className="mx-auto w-full max-w-2xl rounded-card border border-danger-200 bg-surface p-3 shadow-card sm:p-4"
               >
                 <ErrorState
                   message={error}
@@ -197,7 +199,7 @@ export const SaleDetailsPage = () => {
               <motion.div
                 key="sale-loading"
                 {...stateMotion}
-                className="mx-auto w-full max-w-2xl rounded-2xl border border-slate-200 bg-white p-3 shadow-sm sm:p-4"
+                className="mx-auto w-full max-w-2xl rounded-card border border-outline bg-surface p-3 shadow-card sm:p-4"
               >
                 <LoadingState label="Loading sale receipt..." />
               </motion.div>
@@ -209,14 +211,14 @@ export const SaleDetailsPage = () => {
               >
                 {/* Verified badge (screen only) */}
                 <div className="no-print mb-3 flex justify-center print:hidden">
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-success-200 bg-success-50 px-3 py-1 text-xs font-semibold text-success-700">
                     <ShieldCheck className="h-3.5 w-3.5" />
                     Saved &amp; confirmed sale
                   </span>
                 </div>
 
                 {/* Receipt frame */}
-                <div className="min-w-0 overflow-x-auto rounded-2xl border border-slate-200 bg-white p-3 shadow-sm sm:p-5 print:overflow-visible print:rounded-none print:border-0 print:p-0 print:shadow-none">
+                <div className="min-w-0 overflow-x-auto rounded-card border border-outline bg-surface p-3 shadow-card sm:p-5 print:overflow-visible print:rounded-none print:border-0 print:p-0 print:shadow-none">
                   <SaleReceipt sale={sale} />
                 </div>
               </motion.div>
@@ -224,7 +226,7 @@ export const SaleDetailsPage = () => {
               <motion.div
                 key="sale-missing"
                 {...stateMotion}
-                className="mx-auto w-full max-w-2xl rounded-2xl border border-amber-200 bg-white p-3 shadow-sm sm:p-4"
+                className="mx-auto w-full max-w-2xl rounded-card border border-warning-200 bg-surface p-3 shadow-card sm:p-4"
               >
                 <ErrorState message="Sale details were not returned." />
               </motion.div>

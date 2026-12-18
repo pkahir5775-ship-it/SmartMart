@@ -3,10 +3,15 @@ import { ArrowDownRight, ArrowUpRight } from "lucide-react";
 
 const ICON_ACCENTS = {
   indigo: "bg-primary-50 text-primary-700 ring-1 ring-primary-100",
+  primary: "bg-primary-50 text-primary-700 ring-1 ring-primary-100",
   violet: "bg-violet-50 text-violet-700 ring-1 ring-violet-100",
   emerald: "bg-success-50 text-success-700 ring-1 ring-success-200/70",
+  success: "bg-success-50 text-success-700 ring-1 ring-success-200/70",
   amber: "bg-warning-50 text-warning-700 ring-1 ring-warning-200/70",
-  rose: "bg-danger-50 text-danger-700 ring-1 ring-danger-200/70"
+  warning: "bg-warning-50 text-warning-700 ring-1 ring-warning-200/70",
+  rose: "bg-danger-50 text-danger-700 ring-1 ring-danger-200/70",
+  danger: "bg-danger-50 text-danger-700 ring-1 ring-danger-200/70",
+  neutral: "bg-neutral-100 text-neutral-700 ring-1 ring-neutral-200/70"
 };
 
 export const DashboardStatCard = ({
@@ -16,27 +21,29 @@ export const DashboardStatCard = ({
   trend = "up",
   subtitle,
   icon: Icon,
-  accent = "indigo",
+  accent,
+  tone,
   delay = 0
 }) => {
   const isPositive = trend === "up";
   const reducedMotion = useReducedMotion();
+  const resolvedTone = tone || accent || "indigo";
 
   return (
     <motion.article
       initial={reducedMotion ? false : { opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{
-        duration: reducedMotion ? 0 : 0.22,
+        duration: reducedMotion ? 0 : 0.2,
         delay: reducedMotion ? 0 : delay,
         ease: [0.22, 1, 0.36, 1]
       }}
       whileHover={reducedMotion ? undefined : { y: -2 }}
-      className="flex h-full min-w-0 flex-col justify-between rounded-card border border-outline bg-surface p-4 shadow-card transition-shadow duration-150 hover:border-primary-200/80 hover:shadow-md"
+      className="flex h-full min-w-0 flex-col justify-between rounded-card border border-outline bg-surface p-4 shadow-card transition-[border-color,box-shadow] duration-150 hover:border-primary-200 hover:shadow-[var(--shadow-card-hover)]"
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h3 className="truncate text-[11px] font-semibold uppercase tracking-wide text-content-muted">
+          <h3 className="truncate text-[11px] font-semibold uppercase tracking-wider text-content-muted">
             {title}
           </h3>
           <p className="mt-2 break-words text-xl font-semibold tracking-tight text-content tabular-nums sm:text-2xl">
@@ -47,7 +54,7 @@ export const DashboardStatCard = ({
         {Icon && (
           <span
             className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-control ${
-              ICON_ACCENTS[accent] || ICON_ACCENTS.indigo
+              ICON_ACCENTS[resolvedTone] || ICON_ACCENTS.indigo
             }`}
           >
             <Icon className="h-5 w-5" aria-hidden="true" />
@@ -74,7 +81,7 @@ export const DashboardStatCard = ({
             </span>
           )}
           {subtitle && (
-            <span className="truncate leading-5 text-content-muted">{subtitle}</span>
+            <span className="leading-5 text-content-muted">{subtitle}</span>
           )}
         </div>
       )}

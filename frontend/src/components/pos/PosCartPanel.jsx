@@ -43,12 +43,12 @@ const CartItem = ({ item, pricing, onQuantityChange, onRemove, disabled }) => {
   };
 
   return (
-    <li className="border-b border-neutral-100 py-2.5 last:border-b-0">
+    <li className="border-b border-neutral-100 py-3 transition-colors last:border-b-0">
       <div className="flex min-w-0 gap-3">
         <SafeProductImage
           src={item.imageUrl}
           alt=""
-          className="h-12 w-12 shrink-0 rounded-control border border-outline object-cover"
+          className="h-12 w-12 shrink-0 rounded-control border border-outline bg-surface-muted object-contain p-0.5"
           fallbackClassName="flex h-12 w-12 shrink-0 items-center justify-center rounded-control bg-primary-50 text-primary-700"
           iconClassName="h-5 w-5"
         />
@@ -74,13 +74,13 @@ const CartItem = ({ item, pricing, onQuantityChange, onRemove, disabled }) => {
             </button>
           </div>
 
-          <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-            <div className="inline-flex items-center rounded-control border border-outline bg-surface">
+          <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
+            <div className="inline-flex items-center rounded-control border border-outline bg-surface shadow-xs">
               <button
                 type="button"
                 onClick={() => applyQuantity(item.quantity - 1)}
                 disabled={disabled || item.quantity <= 1}
-                className="inline-flex h-9 w-9 items-center justify-center rounded-l-control text-neutral-600 transition-colors hover:bg-neutral-50 disabled:opacity-40"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-l-control text-neutral-600 transition-colors hover:bg-neutral-100 disabled:opacity-40"
                 aria-label={`Decrease ${item.name} quantity`}
               >
                 <Minus className="h-3.5 w-3.5" />
@@ -94,13 +94,13 @@ const CartItem = ({ item, pricing, onQuantityChange, onRemove, disabled }) => {
                 onChange={handleQuantityInput}
                 onBlur={resetQuantityInput}
                 disabled={disabled}
-                className="h-9 w-12 border-x border-outline text-center text-sm font-semibold text-content focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-500"
+                className="h-9 w-12 border-x border-outline text-center text-sm font-semibold text-content tabular-nums focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-500"
               />
               <button
                 type="button"
                 onClick={() => applyQuantity(item.quantity + 1)}
                 disabled={disabled || item.quantity >= quantityLimit}
-                className="inline-flex h-9 w-9 items-center justify-center rounded-r-control text-neutral-600 transition-colors hover:bg-neutral-50 disabled:opacity-40"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-r-control text-neutral-600 transition-colors hover:bg-neutral-100 disabled:opacity-40"
                 aria-label={`Increase ${item.name} quantity`}
               >
                 <Plus className="h-3.5 w-3.5" />

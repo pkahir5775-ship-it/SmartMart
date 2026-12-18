@@ -61,7 +61,7 @@ export const SalesTrendChart = ({
       <div className="h-64 w-full sm:h-72">
         <ResponsiveContainer width="100%" height="100%">
           <ComposedChart data={data} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
-            <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+            <CartesianGrid strokeDasharray="3 3" stroke="#eef2f6" vertical={false} />
             <XAxis
               dataKey="date"
               tickFormatter={(value) => formatBucket(value, granularity)}
@@ -94,8 +94,10 @@ export const SalesTrendChart = ({
                 name === "revenue" ? revenueLabel : "Transactions"
               ]}
               contentStyle={{
-                borderRadius: "10px",
-                borderColor: "#e2e8f0",
+                backgroundColor: "#ffffff",
+                borderRadius: "12px",
+                border: "1px solid #e2e8f0",
+                boxShadow: "0 10px 25px -5px rgb(15 23 42 / 0.1)",
                 fontSize: "12px"
               }}
             />

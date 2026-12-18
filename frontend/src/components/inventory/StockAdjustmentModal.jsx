@@ -1,9 +1,10 @@
 import { useState } from "react";
-import { AlertCircle, ArrowRight, Loader2, Package } from "lucide-react";
+import { ArrowRight, Loader2, Package } from "lucide-react";
 import { Modal } from "../common/Modal";
 import { Input } from "../common/Input";
 import { Select } from "../common/Select";
 import { Button } from "../common/Button";
+import { NoticeBanner } from "../common/NoticeBanner";
 
 const MODE_OPTIONS = [
   { value: "add", label: "Add Stock (+)" },
@@ -101,38 +102,36 @@ const StockAdjustmentFormBody = ({
   return (
     <>
       {/* Product Context Header */}
-      <div className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3.5">
+      <div className="mb-4 flex items-center justify-between gap-3 rounded-card border border-outline bg-surface-muted/70 p-3.5">
         <div className="flex min-w-0 items-center gap-3">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-control bg-primary-50 text-primary-600">
             <Package className="h-5 w-5" />
           </div>
           <div className="min-w-0">
-            <p className="truncate text-sm font-semibold text-slate-900">
+            <p className="truncate text-sm font-semibold text-content">
               {product.name}
             </p>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-content-muted">
               SKU: {product.sku} • Unit: {product.unit}
             </p>
           </div>
         </div>
         <div className="text-right">
-          <p className="text-[11px] uppercase tracking-wide text-slate-400">
+          <p className="text-[11px] uppercase tracking-wide text-content-muted">
             Current
           </p>
-          <p className="text-base font-bold text-slate-900">
+          <p className="text-base font-bold text-content tabular-nums">
             {currentStock} {product.unit}
           </p>
         </div>
       </div>
 
       {serverError && (
-        <div
-          className="mb-4 flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-700"
-          role="alert"
-        >
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-          <span>{serverError}</span>
-        </div>
+        <NoticeBanner
+          tone="error"
+          message={serverError}
+          className="mb-4"
+        />
       )}
 
       <form onSubmit={handleSubmit} noValidate className="space-y-4">
@@ -165,10 +164,10 @@ const StockAdjustmentFormBody = ({
 
         {/* Live Updated Stock Preview */}
         <div
-          className={`flex items-center justify-between rounded-xl border px-4 py-3 text-sm ${
+          className={`flex items-center justify-between rounded-card border px-4 py-3 text-sm tabular-nums ${
             previewStock < 0
-              ? "border-rose-200 bg-rose-50 text-rose-800"
-              : "border-indigo-200 bg-indigo-50/70 text-indigo-900"
+              ? "border-danger-200 bg-danger-50 text-danger-800"
+              : "border-primary-200 bg-primary-50/70 text-primary-900"
           }`}
         >
           <span className="font-medium">Expected Resulting Stock</span>
@@ -192,7 +191,7 @@ const StockAdjustmentFormBody = ({
         <div className="space-y-1.5">
           <label
             htmlFor="adjNotes"
-            className="block text-sm font-medium text-slate-700"
+            className="block text-xs font-medium text-neutral-700"
           >
             Notes (Optional)
           </label>
@@ -202,7 +201,7 @@ const StockAdjustmentFormBody = ({
             placeholder="Add audit notes, invoice/challan reference, or damage remarks..."
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
-            className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+            className="sm-input min-h-18 py-2"
           />
         </div>
 
@@ -210,7 +209,7 @@ const StockAdjustmentFormBody = ({
           <button
             type="button"
             onClick={() => setShowBatchFields((prev) => !prev)}
-            className="text-xs font-semibold text-indigo-600 hover:text-indigo-700"
+            className="text-xs font-semibold text-primary-700 hover:text-primary-800"
           >
             {showBatchFields
               ? "− Hide batch & expiry details"
@@ -218,7 +217,7 @@ const StockAdjustmentFormBody = ({
           </button>
 
           {showBatchFields && (
-            <div className="mt-3 grid grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 sm:grid-cols-3">
+            <div className="mt-3 grid grid-cols-1 gap-3 rounded-card border border-outline bg-surface-muted/70 p-3.5 sm:grid-cols-3">
               <Input
                 id="adjBatchNo"
                 label="Batch No"

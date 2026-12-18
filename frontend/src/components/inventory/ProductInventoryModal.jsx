@@ -72,20 +72,20 @@ export const ProductInventoryModal = ({ productId, onClose }) => {
       ) : detail ? (
         <div className="space-y-5">
           {/* Summary */}
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-outline bg-surface-muted/70 p-4">
             <div>
-              <h4 className="text-base font-bold text-slate-900">
+              <h4 className="text-base font-bold text-content">
                 {detail.product.name}
               </h4>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-content-muted">
                 SKU: {detail.product.sku} •{" "}
                 {detail.product.categoryId?.name || "Uncategorized"}
               </p>
             </div>
             <div className="flex items-center gap-3">
               <div className="text-right">
-                <p className="text-xs text-slate-500">Available / Min</p>
-                <p className="text-sm font-bold text-slate-900">
+                <p className="text-xs text-content-muted">Available / Min</p>
+                <p className="text-sm font-bold text-content tabular-nums">
                   {detail.product.totalStock} / {detail.product.minStockLevel}{" "}
                   {detail.product.unit}
                 </p>
@@ -96,49 +96,49 @@ export const ProductInventoryModal = ({ productId, onClose }) => {
 
           {/* Batches */}
           <div>
-            <div className="mb-2.5 flex items-center gap-2 text-sm font-semibold text-slate-800">
-              <Boxes className="h-4 w-4 text-indigo-600" />
+            <div className="mb-2.5 flex items-center gap-2 text-sm font-semibold text-content">
+              <Boxes className="h-4 w-4 text-primary-600" />
               <span>Inventory Batches ({detail.batches.length})</span>
             </div>
             {detail.batches.length === 0 ? (
-              <p className="rounded-xl border border-dashed border-slate-300 py-5 text-center text-xs text-slate-500">
+              <p className="rounded-card border border-dashed border-outline py-5 text-center text-xs text-content-muted">
                 No stock batches recorded yet. Use Adjust Stock to add initial stock.
               </p>
             ) : (
-              <div className="overflow-x-auto rounded-xl border border-slate-200">
-                <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-50 text-slate-500">
+              <div className="sm-table-wrap shadow-none">
+                <table className="sm-table text-xs">
+                  <thead>
                     <tr>
-                      <th className="px-3 py-2.5">Batch No</th>
-                      <th className="px-3 py-2.5 text-right">Qty</th>
-                      <th className="px-3 py-2.5 text-right">Cost</th>
-                      <th className="px-3 py-2.5">Expiry Date</th>
-                      <th className="px-3 py-2.5 text-right">Status</th>
+                      <th>Batch No</th>
+                      <th className="text-right">Qty</th>
+                      <th className="text-right">Cost</th>
+                      <th>Expiry Date</th>
+                      <th className="text-right">Status</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100">
+                  <tbody>
                     {detail.batches.map((b) => (
                       <tr key={b._id}>
-                        <td className="px-3 py-2 font-mono font-semibold text-slate-800">
+                        <td className="font-mono font-semibold text-content">
                           {b.batchNo}
                         </td>
-                        <td className="px-3 py-2 text-right font-semibold text-slate-900">
+                        <td className="text-right font-semibold text-content tabular-nums">
                           {b.quantity}
                         </td>
-                        <td className="px-3 py-2 text-right text-slate-600">
+                        <td className="text-right text-content-muted tabular-nums">
                           {formatCurrency(b.purchasePrice)}
                         </td>
-                        <td className="px-3 py-2 text-slate-600">
+                        <td className="text-content-muted">
                           {b.expiryDate ? (
                             <span className="inline-flex items-center gap-1">
-                              <CalendarClock className="h-3.5 w-3.5 text-slate-400" />
+                              <CalendarClock className="h-3.5 w-3.5 text-neutral-400" />
                               {formatDate(b.expiryDate)}
                             </span>
                           ) : (
                             "No expiry"
                           )}
                         </td>
-                        <td className="px-3 py-2 text-right">
+                        <td className="text-right">
                           <Badge tone={b.quantity > 0 ? "success" : "neutral"}>
                             {b.quantity > 0 ? b.status : "depleted"}
                           </Badge>
@@ -153,38 +153,38 @@ export const ProductInventoryModal = ({ productId, onClose }) => {
 
           {/* Recent Movements */}
           <div>
-            <p className="mb-2 text-sm font-semibold text-slate-800">
+            <p className="mb-2 text-sm font-semibold text-content">
               Recent Stock Movements ({detail.recentMovements.length})
             </p>
             {detail.recentMovements.length === 0 ? (
-              <p className="text-xs text-slate-500">No stock movements recorded yet.</p>
+              <p className="text-xs text-content-muted">No stock movements recorded yet.</p>
             ) : (
               <div className="space-y-2">
                 {detail.recentMovements.map((m) => (
                   <div
                     key={m._id}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 px-3 py-2 text-xs"
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-control border border-outline bg-surface px-3 py-2 text-xs"
                   >
                     <div>
-                      <span className="font-semibold capitalize text-slate-800">
+                      <span className="font-semibold capitalize text-content">
                         {m.movementType.replaceAll("_", " ")}
                       </span>
                       {m.reason && (
-                        <span className="text-slate-500"> • {m.reason}</span>
+                        <span className="text-content-muted"> • {m.reason}</span>
                       )}
-                      <p className="text-[11px] text-slate-400">
+                      <p className="text-[11px] text-content-muted">
                         By {m.createdBy?.name || "System"} • {formatDate(m.createdAt)}
                       </p>
                     </div>
-                    <div className="text-right">
+                    <div className="text-right tabular-nums">
                       <span
                         className={`font-bold ${
-                          m.quantityDelta >= 0 ? "text-emerald-700" : "text-rose-700"
+                          m.quantityDelta >= 0 ? "text-success-700" : "text-danger-700"
                         }`}
                       >
                         {m.quantityDelta >= 0 ? `+${m.quantityDelta}` : m.quantityDelta}
                       </span>
-                      <p className="text-[11px] text-slate-400">
+                      <p className="text-[11px] text-content-muted">
                         {m.previousStock} → {m.updatedStock}
                       </p>
                     </div>

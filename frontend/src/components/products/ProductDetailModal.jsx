@@ -24,28 +24,28 @@ export const ProductDetailModal = ({ product, onClose }) => {
             <SafeProductImage
               src={product.imageUrl}
               alt={product.name}
-              className="h-16 w-16 shrink-0 rounded-xl border border-slate-200 object-cover"
-              fallbackClassName="flex h-16 w-16 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600"
+              className="h-16 w-16 shrink-0 rounded-card border border-outline object-cover"
+              fallbackClassName="flex h-16 w-16 shrink-0 items-center justify-center rounded-card bg-primary-50 text-primary-600"
               iconClassName="h-7 w-7"
             />
 
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
-                <h4 className="text-base font-bold text-slate-900">{product.name}</h4>
+                <h4 className="text-base font-bold text-content">{product.name}</h4>
                 <Badge tone={product.isActive ? "success" : "neutral"}>
                   {product.isActive ? "Active" : "Inactive"}
                 </Badge>
               </div>
-              <p className="mt-0.5 text-xs text-slate-500">
+              <p className="mt-0.5 text-xs text-content-muted">
                 {product.categoryId?.name || "Uncategorized"}
                 {product.brand ? ` • ${product.brand}` : ""}
               </p>
               <div className="mt-2 flex flex-wrap gap-2 text-xs">
-                <span className="rounded-md bg-slate-100 px-2 py-0.5 font-mono font-medium text-slate-700">
+                <span className="rounded-control bg-surface-muted px-2 py-0.5 font-mono font-medium text-content">
                   SKU: {product.sku}
                 </span>
-                <span className="inline-flex items-center gap-1 rounded-md bg-slate-100 px-2 py-0.5 font-mono text-slate-700">
-                  <Barcode className="h-3.5 w-3.5 text-slate-500" />
+                <span className="inline-flex items-center gap-1 rounded-control bg-surface-muted px-2 py-0.5 font-mono text-content">
+                  <Barcode className="h-3.5 w-3.5 text-content-muted" />
                   {product.barcode || "No barcode"}
                 </span>
               </div>
@@ -53,42 +53,42 @@ export const ProductDetailModal = ({ product, onClose }) => {
           </div>
 
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <div className="rounded-xl border border-slate-200 p-3">
-              <p className="text-xs text-slate-500">Cost Price</p>
-              <p className="mt-1 text-sm font-bold text-slate-900">
+            <div className="rounded-card border border-outline p-3">
+              <p className="text-xs text-content-muted">Cost Price</p>
+              <p className="mt-1 text-sm font-bold text-content tabular-nums">
                 {formatCurrency(product.costPrice)}
               </p>
             </div>
-            <div className="rounded-xl border border-slate-200 p-3">
-              <p className="text-xs text-slate-500">Selling Price</p>
-              <p className="mt-1 text-sm font-bold text-indigo-700">
+            <div className="rounded-card border border-outline p-3">
+              <p className="text-xs text-content-muted">Selling Price</p>
+              <p className="mt-1 text-sm font-bold text-primary-700 tabular-nums">
                 {formatCurrency(product.sellingPrice)}
               </p>
             </div>
-            <div className="rounded-xl border border-slate-200 p-3">
-              <p className="text-xs text-slate-500">Margin / Unit</p>
-              <p className="mt-1 text-sm font-bold text-emerald-700">
+            <div className="rounded-card border border-outline p-3">
+              <p className="text-xs text-content-muted">Margin / Unit</p>
+              <p className="mt-1 text-sm font-bold text-success-700 tabular-nums">
                 {formatCurrency(margin)}
               </p>
             </div>
-            <div className="rounded-xl border border-slate-200 p-3">
-              <p className="text-xs text-slate-500">GST &amp; Unit</p>
-              <p className="mt-1 text-sm font-semibold text-slate-800">
+            <div className="rounded-card border border-outline p-3">
+              <p className="text-xs text-content-muted">GST &amp; Unit</p>
+              <p className="mt-1 text-sm font-semibold text-content tabular-nums">
                 {product.gstRate}% • {product.unit}
               </p>
             </div>
           </div>
 
           {product.description && (
-            <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 text-sm">
-              <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
+            <div className="rounded-card border border-outline bg-surface-muted/70 p-3.5 text-sm">
+              <p className="text-xs font-semibold uppercase tracking-wide text-content-muted">
                 Description
               </p>
-              <p className="mt-1 text-slate-700">{product.description}</p>
+              <p className="mt-1 text-content">{product.description}</p>
             </div>
           )}
 
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-3 text-xs text-slate-500">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-outline pt-3 text-xs text-content-muted">
             <span>Min Stock Threshold: {product.minStockLevel} {product.unit}</span>
             <span>Updated: {formatDate(product.updatedAt)}</span>
           </div>

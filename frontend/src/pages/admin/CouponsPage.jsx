@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { CheckCircle2, Edit2, Plus, Power, Search, Tag, Trash2, X } from "lucide-react";
+import { Edit2, Plus, Power, Search, Tag, Trash2 } from "lucide-react";
 import {
   createCoupon,
   deleteCoupon,
@@ -12,7 +12,8 @@ import { Button } from "../../components/common/Button";
 import { ConfirmDialog } from "../../components/common/ConfirmDialog";
 import { EmptyState } from "../../components/common/EmptyState";
 import { Input } from "../../components/common/Input";
-import { LoadingState } from "../../components/common/LoadingState";
+import { TableSkeleton } from "../../components/common/LoadingState";
+import { NoticeBanner } from "../../components/common/NoticeBanner";
 import { Pagination } from "../../components/common/Pagination";
 import { PageBanner } from "../../components/common/PageHeader";
 import { PageTransition } from "../../components/motion/PageTransition";
@@ -240,22 +241,23 @@ export const CouponsPage = () => {
           }
         />
 
-        {(error || notice) && (
-          <div
-            role={error ? "alert" : "status"}
-            className={`flex items-center gap-2 rounded-control border px-4 py-3 text-sm ${
-              error
-                ? "border-danger-200 bg-danger-50 text-danger-800"
-                : "border-success-200 bg-success-50 text-success-800"
-            }`}
-          >
-            {error ? <X className="h-4 w-4 shrink-0" /> : <CheckCircle2 className="h-4 w-4 shrink-0" />}
-            {error || notice}
-          </div>
+        {error && (
+          <NoticeBanner
+            tone="error"
+            message={error}
+            onDismiss={() => setError("")}
+          />
+        )}
+        {!error && notice && (
+          <NoticeBanner
+            tone="success"
+            message={notice}
+            onDismiss={() => setNotice("")}
+          />
         )}
 
         <section className="rounded-card border border-outline bg-surface p-4 shadow-card sm:p-6">
-          <h2 className="mb-4 text-base font-semibold text-slate-900">
+          <h2 className="mb-4 text-base font-semibold text-content">
             {editingCoupon ? `Edit ${editingCoupon.code}` : "Create coupon"}
           </h2>
           <form onSubmit={handleSave} className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
@@ -280,14 +282,14 @@ export const CouponsPage = () => {
               maxLength={300}
               disabled={saving}
             />
-            <label className="min-w-0 space-y-1.5 text-xs font-medium text-neutral-700">
+            <label className="min-w-0 space-y-1.5 text-xs font-medium text-content-muted">
               <span className="block">Discount type</span>
               <select
                 name="discountType"
                 value={form.discountType}
                 onChange={changeField}
                 disabled={saving}
-                className="h-control w-full rounded-control border border-outline bg-surface px-3.5 text-sm text-content shadow-xs transition-colors hover:border-neutral-300 focus:border-primary-600 focus:outline-none focus:ring-4 focus:ring-primary-600/10"
+                className="sm-input"
               >
                 <option value="percentage">Percentage</option>
                 <option value="fixed">Fixed amount</option>
@@ -361,14 +363,14 @@ export const CouponsPage = () => {
               onChange={changeField}
               disabled={saving}
             />
-            <label className="flex items-center gap-2 self-end pb-2 text-sm font-medium text-slate-700">
+            <label className="flex items-center gap-2 self-end pb-2 text-sm font-medium text-content">
               <input
                 type="checkbox"
                 name="isActive"
                 checked={form.isActive}
                 onChange={changeField}
                 disabled={saving}
-                className="h-4 w-4 rounded border-slate-300 text-indigo-600"
+                className="h-4 w-4 rounded border-outline accent-primary-600"
               />
               Active immediately
             </label>
@@ -408,7 +410,7 @@ export const CouponsPage = () => {
               }}
               placeholder="Code or description"
             />
-            <label className="min-w-0 space-y-1.5 text-xs font-medium text-neutral-700">
+            <label className="min-w-0 space-y-1.5 text-xs font-medium text-content-muted">
               <span className="block">Status</span>
               <select
                 value={status}
@@ -416,14 +418,14 @@ export const CouponsPage = () => {
                   setPage(1);
                   setStatus(event.target.value);
                 }}
-                className="h-control w-full rounded-control border border-outline bg-surface px-3.5 text-sm text-content shadow-xs transition-colors hover:border-neutral-300 focus:border-primary-600 focus:outline-none focus:ring-4 focus:ring-primary-600/10"
+                className="sm-input"
               >
                 <option value="all">All statuses</option>
                 <option value="active">Active</option>
                 <option value="inactive">Inactive</option>
               </select>
             </label>
-            <label className="min-w-0 space-y-1.5 text-xs font-medium text-neutral-700">
+            <label className="min-w-0 space-y-1.5 text-xs font-medium text-content-muted">
               <span className="block">Type</span>
               <select
                 value={type}
@@ -431,7 +433,7 @@ export const CouponsPage = () => {
                   setPage(1);
                   setType(event.target.value);
                 }}
-                className="h-control w-full rounded-control border border-outline bg-surface px-3.5 text-sm text-content shadow-xs transition-colors hover:border-neutral-300 focus:border-primary-600 focus:outline-none focus:ring-4 focus:ring-primary-600/10"
+                className="sm-input"
               >
                 <option value="all">All types</option>
                 <option value="percentage">Percentage</option>
@@ -441,7 +443,7 @@ export const CouponsPage = () => {
           </div>
 
           {loading ? (
-            <LoadingState message="Loading coupons…" />
+            <TableSkeleton rows={5} columns={6} />
           ) : coupons.length === 0 ? (
             <EmptyState
               title="No coupons found"
@@ -508,7 +510,7 @@ export const CouponsPage = () => {
                                 setForm(formFromCoupon(coupon));
                                 setDateError("");
                               }}
-                              className="inline-flex h-9 w-9 items-center justify-center rounded-control text-neutral-500 transition-colors hover:bg-primary-50 hover:text-primary-700"
+                              className="sm-icon-btn hover:border-primary-200 hover:bg-primary-50 hover:text-primary-700"
                             >
                               <Edit2 className="h-4 w-4" />
                             </button>
@@ -517,7 +519,7 @@ export const CouponsPage = () => {
                               aria-label={`${coupon.isActive ? "Deactivate" : "Activate"} ${coupon.code}`}
                               title={coupon.isActive ? "Deactivate coupon" : "Activate coupon"}
                               onClick={() => handleToggleStatus(coupon)}
-                              className="inline-flex h-9 w-9 items-center justify-center rounded-control text-neutral-500 transition-colors hover:bg-warning-50 hover:text-warning-700"
+                              className="sm-icon-btn hover:border-warning-200 hover:bg-warning-50 hover:text-warning-700"
                             >
                               <Power className="h-4 w-4" />
                             </button>
@@ -526,7 +528,7 @@ export const CouponsPage = () => {
                               aria-label={`Delete ${coupon.code}`}
                               title="Delete coupon"
                               onClick={() => setConfirmTarget(coupon)}
-                              className="inline-flex h-9 w-9 items-center justify-center rounded-control text-neutral-500 transition-colors hover:bg-danger-50 hover:text-danger-700"
+                              className="sm-icon-btn hover:border-danger-200 hover:bg-danger-50 hover:text-danger-700"
                             >
                               <Trash2 className="h-4 w-4" />
                             </button>
@@ -545,7 +547,7 @@ export const CouponsPage = () => {
                 {coupons.map((coupon) => (
                   <article
                     key={coupon._id}
-                    className="flex min-w-0 flex-col justify-between rounded-card border border-outline bg-surface p-4"
+                    className="sm-mobile-card flex min-w-0 flex-col justify-between"
                   >
                     <div>
                       <div className="flex items-start justify-between gap-2">

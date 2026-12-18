@@ -118,9 +118,9 @@ export const LoyaltySettingsPage = () => {
         ) : (
           <form
             onSubmit={save}
-            className="space-y-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6"
+            className="space-y-5 rounded-card border border-outline bg-surface p-5 shadow-card sm:p-6"
           >
-            <div className="rounded-xl border border-indigo-100 bg-indigo-50/60 p-4 text-sm text-indigo-900">
+            <div className="rounded-control border border-primary-100 bg-primary-50/60 p-4 text-sm text-primary-900">
               Points are earned from net merchandise after manual and coupon
               discounts, before GST and redemption. Points discounts are applied
               after GST. Accepted returns reverse earned points and restore
@@ -161,7 +161,7 @@ export const LoyaltySettingsPage = () => {
             />
             {error && <ErrorState message={error} />}
             {notice && (
-              <p className="flex items-center gap-2 text-sm text-emerald-700" role="status">
+              <p className="flex items-center gap-2 text-sm font-medium text-success-700" role="status">
                 <CheckCircle2 className="h-4 w-4" />
                 {notice}
               </p>

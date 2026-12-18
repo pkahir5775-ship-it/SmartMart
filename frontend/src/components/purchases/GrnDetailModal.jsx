@@ -79,16 +79,16 @@ export const GrnDetailModal = ({ grn, grnId, onClose }) => {
         <ErrorState message={error} />
       ) : detail && (
         <div className="space-y-4">
-          <div className="flex flex-wrap items-start justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 p-4">
+          <div className="flex flex-wrap items-start justify-between gap-2 rounded-card border border-outline bg-surface-muted/70 p-4">
             <div>
-              <p className="font-mono text-base font-bold text-slate-900">
+              <p className="font-mono text-base font-bold text-content">
                 {detail.grnNumber}
               </p>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-content-muted">
                 PO: {detail.purchaseOrderId?.poNumber || "—"} • Supplier:{" "}
                 {detail.supplierId?.name || "—"}
               </p>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-content-muted">
                 Received on {formatDate(detail.receiptDate)} by{" "}
                 {detail.receivedBy?.name || "Staff"}
               </p>
@@ -96,34 +96,34 @@ export const GrnDetailModal = ({ grn, grnId, onClose }) => {
             <Badge tone="success">+{detail.totalAcceptedQuantity} Accepted</Badge>
           </div>
 
-          <div className="overflow-x-auto rounded-xl border border-slate-200">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-slate-50 text-slate-500">
+          <div className="sm-table-wrap shadow-none">
+            <table className="sm-table text-xs">
+              <thead>
                 <tr>
-                  <th className="px-3 py-2.5">Product</th>
-                  <th className="px-3 py-2.5">Batch</th>
-                  <th className="px-3 py-2.5 text-right">Received</th>
-                  <th className="px-3 py-2.5 text-right">Accepted</th>
-                  <th className="px-3 py-2.5 text-right">Damaged</th>
-                  <th className="px-3 py-2.5">Expiry</th>
+                  <th>Product</th>
+                  <th>Batch</th>
+                  <th className="text-right">Received</th>
+                  <th className="text-right">Accepted</th>
+                  <th className="text-right">Damaged</th>
+                  <th>Expiry</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody>
                 {detail.items.map((item) => (
                   <tr key={`${item.sku}-${item.batchNo}`}>
-                    <td className="px-3 py-2">
-                      <p className="font-semibold text-slate-900">{item.productName}</p>
-                      <p className="text-slate-400">{item.sku}</p>
+                    <td>
+                      <p className="font-semibold text-content">{item.productName}</p>
+                      <p className="text-content-muted">{item.sku}</p>
                     </td>
-                    <td className="px-3 py-2 font-mono">{item.batchNo}</td>
-                    <td className="px-3 py-2 text-right">{item.receivedQuantity}</td>
-                    <td className="px-3 py-2 text-right font-bold text-emerald-700">
+                    <td className="font-mono">{item.batchNo}</td>
+                    <td className="text-right tabular-nums">{item.receivedQuantity}</td>
+                    <td className="text-right font-bold text-success-700 tabular-nums">
                       {item.acceptedQuantity}
                     </td>
-                    <td className="px-3 py-2 text-right text-rose-600">
+                    <td className="text-right text-danger-700 tabular-nums">
                       {item.damagedQuantity}
                     </td>
-                    <td className="px-3 py-2">
+                    <td>
                       {item.expiryDate ? formatDate(item.expiryDate) : "—"}
                     </td>
                   </tr>
@@ -132,9 +132,9 @@ export const GrnDetailModal = ({ grn, grnId, onClose }) => {
             </table>
           </div>
 
-          <div className="flex items-center justify-between text-sm">
-            <span className="text-xs text-slate-500">{detail.notes || "No notes"}</span>
-            <span className="font-bold text-slate-900">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+            <span className="text-xs text-content-muted">{detail.notes || "No notes"}</span>
+            <span className="font-bold text-content tabular-nums">
               Accepted Value: {formatCurrency(detail.totalAmount)}
             </span>
           </div>

@@ -1,8 +1,9 @@
 import { useState } from "react";
-import { AlertCircle, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { Modal } from "../common/Modal";
 import { Input } from "../common/Input";
 import { Button } from "../common/Button";
+import { NoticeBanner } from "../common/NoticeBanner";
 
 const getInitialForm = (initialCategory) =>
   initialCategory
@@ -65,13 +66,11 @@ const CategoryFormBody = ({
   return (
     <>
       {serverError && (
-        <div
-          className="mb-4 flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-700"
-          role="alert"
-        >
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-          <span>{serverError}</span>
-        </div>
+        <NoticeBanner
+          tone="error"
+          message={serverError}
+          className="mb-4"
+        />
       )}
 
       <form onSubmit={handleSubmit} noValidate className="space-y-4">
@@ -90,7 +89,7 @@ const CategoryFormBody = ({
         <div className="space-y-1.5">
           <label
             htmlFor="categoryDescription"
-            className="block text-sm font-medium text-slate-700"
+            className="block text-xs font-medium text-neutral-700"
           >
             Description
           </label>
@@ -103,12 +102,12 @@ const CategoryFormBody = ({
               setForm((p) => ({ ...p, description: e.target.value }));
               if (errors.description) setErrors((p) => ({ ...p, description: "" }));
             }}
-            className={`w-full rounded-lg border bg-white px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 ${
-              errors.description ? "border-rose-400" : "border-slate-300"
+            className={`sm-input min-h-22 py-2 ${
+              errors.description ? "border-danger-400 focus:border-danger-600 focus:ring-danger-600/10" : ""
             }`}
           />
           {errors.description && (
-            <p className="text-xs font-medium text-rose-600">{errors.description}</p>
+            <p className="text-xs font-medium text-danger-700">{errors.description}</p>
           )}
         </div>
 
@@ -124,12 +123,12 @@ const CategoryFormBody = ({
           error={errors.imageUrl}
         />
 
-        <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-700">
+        <label className="flex cursor-pointer items-center gap-2.5 rounded-control border border-outline bg-surface-muted/70 px-3.5 py-2.5 text-sm text-content">
           <input
             type="checkbox"
             checked={form.isActive}
             onChange={(e) => setForm((p) => ({ ...p, isActive: e.target.checked }))}
-            className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+            className="h-4 w-4 rounded border-outline accent-primary-600"
           />
           <span>Active category (available when adding products)</span>
         </label>

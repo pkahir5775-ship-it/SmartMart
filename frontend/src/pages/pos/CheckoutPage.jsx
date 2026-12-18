@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { AnimatePresence, MotionConfig, motion } from "motion/react";
+import { AnimatePresence, MotionConfig, motion, useReducedMotion } from "motion/react";
 import {
-  AlertCircle,
   ArrowLeft,
   CheckCircle2,
   CreditCard,
@@ -30,6 +29,7 @@ import { Button } from "../../components/common/Button";
 import { EmptyState } from "../../components/common/EmptyState";
 import { Input } from "../../components/common/Input";
 import { Modal } from "../../components/common/Modal";
+import { NoticeBanner } from "../../components/common/NoticeBanner";
 import { PageHeader } from "../../components/common/PageHeader";
 import { PageTransition } from "../../components/motion/PageTransition";
 import { SaleConfirmation } from "../../components/pos/SaleConfirmation";
@@ -93,17 +93,20 @@ const revealMotion = (delay) => ({
 });
 
 // UI only: soft fade when a displayed amount changes (opacity + tiny transform, no layout shift)
-const AnimatedValue = ({ value, className = "" }) => (
-  <motion.span
-    key={String(value)}
-    initial={{ opacity: 0.4, y: 2 }}
-    animate={{ opacity: 1, y: 0 }}
-    transition={{ duration: 0.22, ease: "easeOut" }}
-    className={`inline-block ${className}`}
-  >
-    {value}
-  </motion.span>
-);
+const AnimatedValue = ({ value, className = "" }) => {
+  const reducedMotion = useReducedMotion();
+  return (
+    <motion.span
+      key={String(value)}
+      initial={reducedMotion ? false : { opacity: 0.4, y: 2 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: reducedMotion ? 0 : 0.2, ease: "easeOut" }}
+      className={`inline-block ${className}`}
+    >
+      {value}
+    </motion.span>
+  );
+};
 
 export const CheckoutPage = ({ isModal = false, onClose }) => {
   const navigate = useNavigate();
@@ -829,25 +832,12 @@ export const CheckoutPage = ({ isModal = false, onClose }) => {
         </div>
       )}
 
-      <AnimatePresence initial={false}>
-        {notice && (
-          <motion.div
-            key="checkout-notice"
-            initial={{ opacity: 0, y: -8 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -8 }}
-            role={notice.tone === "error" ? "alert" : "status"}
-            className={`no-print flex shrink-0 items-start gap-2.5 rounded-card border px-3.5 py-2.5 text-sm ${
-              notice.tone === "error"
-                ? "border-danger-200 bg-danger-50 text-danger-800"
-                : "border-success-200 bg-success-50 text-success-800"
-            }`}
-          >
-            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-            <p className="font-medium">{notice.message}</p>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      <NoticeBanner
+        message={notice?.message}
+        tone={notice?.tone === "error" ? "error" : "success"}
+        onDismiss={() => setNotice(null)}
+        className="no-print shrink-0"
+      />
 
       {checkoutSaleResult ? (
         <div className={`min-h-0 flex-1 lg:overflow-y-auto ${NO_SCROLLBAR}`}>

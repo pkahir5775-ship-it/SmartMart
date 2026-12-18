@@ -41,7 +41,7 @@ export const CategorySalesChart = ({ data = [] }) => (
             layout="vertical"
             margin={{ top: 0, right: 16, left: 8, bottom: 0 }}
           >
-            <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" horizontal={false} />
+            <CartesianGrid strokeDasharray="3 3" stroke="#eef2f6" horizontal={false} />
             <XAxis
               type="number"
               tickFormatter={formatCompactCurrency}
@@ -60,8 +60,10 @@ export const CategorySalesChart = ({ data = [] }) => (
             <Tooltip
               formatter={(value) => [formatCurrency(value), "Revenue"]}
               contentStyle={{
-                borderRadius: "10px",
-                borderColor: "#e2e8f0",
+                backgroundColor: "#ffffff",
+                borderRadius: "12px",
+                border: "1px solid #e2e8f0",
+                boxShadow: "0 10px 25px -5px rgb(15 23 42 / 0.1)",
                 fontSize: "12px"
               }}
             />

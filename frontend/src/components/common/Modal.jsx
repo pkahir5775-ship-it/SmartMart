@@ -1,5 +1,5 @@
 import { useId, useRef } from "react";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { X } from "lucide-react";
 import { useDialogFocus } from "./useDialogFocus";
 
@@ -14,6 +14,7 @@ export const Modal = ({
 }) => {
   const dialogRef = useRef(null);
   const titleId = useId();
+  const reducedMotion = useReducedMotion();
   useDialogFocus(isOpen, dialogRef, onClose);
 
   return (
@@ -27,20 +28,20 @@ export const Modal = ({
           }`}
         >
           <motion.div
-            initial={{ opacity: 0 }}
+            initial={reducedMotion ? false : { opacity: 0 }}
             animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.18 }}
+            exit={reducedMotion ? undefined : { opacity: 0 }}
+            transition={{ duration: reducedMotion ? 0 : 0.18 }}
             onClick={onClose}
-            className="fixed inset-0 bg-neutral-900/40 backdrop-blur-xs"
+            className="fixed inset-0 bg-neutral-900/40 backdrop-blur-[2px]"
             aria-hidden="true"
           />
           <motion.div
             ref={dialogRef}
-            initial={{ opacity: 0, scale: 0.96, y: centered ? 6 : 16 }}
+            initial={reducedMotion ? false : { opacity: 0, scale: 0.97, y: centered ? 6 : 16 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.96, y: centered ? 6 : 16 }}
-            transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+            exit={reducedMotion ? undefined : { opacity: 0, scale: 0.97, y: centered ? 6 : 16 }}
+            transition={{ duration: reducedMotion ? 0 : 0.2, ease: [0.22, 1, 0.36, 1] }}
             role="dialog"
             aria-modal="true"
             aria-labelledby={titleId}
@@ -51,20 +52,20 @@ export const Modal = ({
                 : "overflow-y-auto rounded-t-2xl sm:rounded-card"
             } ${dialogClassName}`}
           >
-            <div className="mb-4 flex shrink-0 items-center justify-between gap-4 border-b border-neutral-100 pb-3">
+            <div className="mb-4 flex shrink-0 items-center justify-between gap-4 border-b border-neutral-100 pb-3.5">
               <h2
                 id={titleId}
-                className="text-base font-semibold text-content sm:text-lg"
+                className="text-base font-semibold tracking-tight text-content sm:text-lg"
               >
                 {title}
               </h2>
               <button
                 type="button"
                 onClick={onClose}
-                className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-control text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-control text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
                 aria-label="Close modal"
               >
-                <X className="h-5 w-5" />
+                <X className="h-4.5 w-4.5" />
               </button>
             </div>
             {children}

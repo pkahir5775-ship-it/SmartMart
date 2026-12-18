@@ -1,8 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { AnimatePresence, motion } from "motion/react";
+import { motion, useReducedMotion } from "motion/react";
 import {
-  AlertCircle,
   Eye,
   EyeOff,
   Loader2,
@@ -15,19 +14,24 @@ import { getSetupStatus } from "../../api/auth.api";
 import { useAuthStore } from "../../store/useAuthStore";
 import { Input } from "../../components/common/Input";
 import { Button } from "../../components/common/Button";
+import { NoticeBanner } from "../../components/common/NoticeBanner";
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 // UI-only animation settings
-const revealMotion = (delay) => ({
-  initial: { opacity: 0, y: 14 },
-  animate: { opacity: 1, y: 0 },
-  transition: { duration: 0.4, delay, ease: [0.22, 1, 0.36, 1] },
-});
+const revealMotion = (delay, reducedMotion) =>
+  reducedMotion
+    ? {}
+    : {
+        initial: { opacity: 0, y: 10 },
+        animate: { opacity: 1, y: 0 },
+        transition: { duration: 0.28, delay, ease: [0.22, 1, 0.36, 1] },
+      };
 
 export const LoginPage = () => {
   const navigate = useNavigate();
   const location = useLocation();
+  const reducedMotion = useReducedMotion();
   const login = useAuthStore((state) => state.login);
   const setupAdmin = useAuthStore((state) => state.setupAdmin);
 
@@ -122,53 +126,32 @@ export const LoginPage = () => {
 
   return (
     <div className="w-full">
-      <motion.div key={mode} {...revealMotion(0)} className="mb-7">
-        <motion.div
+      <motion.div key={mode} {...revealMotion(0, reducedMotion)} className="mb-6">
+        <div
           aria-hidden="true"
-          initial={{ scale: 0.6, rotate: -20 }}
-          animate={{ scale: 1, rotate: 0 }}
-          whileHover={{ scale: 1.08, rotate: -6 }}
-          transition={{ type: "spring", stiffness: 350, damping: 18 }}
-          className="mb-5 flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-500 via-indigo-600 to-violet-600 text-white shadow-lg ring-1 shadow-indigo-500/30 ring-white/20 ring-inset"
+          className="mb-4 flex h-11 w-11 items-center justify-center rounded-card bg-primary-50 text-primary-700 ring-1 ring-primary-100"
         >
           {mode === "setup" ? (
-            <ShieldPlus className="h-6 w-6" />
+            <ShieldPlus className="h-5 w-5" />
           ) : (
             <Lock className="h-5 w-5" />
           )}
-        </motion.div>
-        <h2 className="bg-gradient-to-r from-slate-900 via-slate-800 to-indigo-800 bg-clip-text text-2xl font-bold tracking-tight text-transparent sm:text-3xl">
+        </div>
+        <h2 className="text-2xl font-bold tracking-tight text-content">
           {mode === "setup" ? "Create Initial Admin" : "Sign in to SmartMart"}
         </h2>
-        <p className="mt-2 text-sm leading-relaxed text-slate-500">
+        <p className="mt-1.5 text-sm leading-relaxed text-content-muted">
           {mode === "setup"
             ? "One-time setup for the store owner account."
             : "Enter your staff email and password to continue."}
         </p>
       </motion.div>
 
-      <AnimatePresence mode="wait">
-        {serverError && (
-          <motion.div
-            key="auth-error"
-            initial={{ opacity: 0, y: -8, scale: 0.98 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -8, scale: 0.98 }}
-            transition={{ duration: 0.2, ease: "easeOut" }}
-            className="mb-5 flex items-center gap-3 rounded-2xl border border-rose-200/80 bg-gradient-to-r from-rose-50 to-orange-50 px-4 py-3 text-sm font-medium text-rose-700 shadow-sm shadow-rose-500/10"
-            role="alert"
-          >
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-rose-500 text-white shadow-md shadow-rose-500/30">
-              <AlertCircle className="h-4 w-4" />
-            </span>
-            <span className="min-w-0 break-words">{serverError}</span>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      <NoticeBanner message={serverError} tone="error" className="mb-5" />
 
-      <form onSubmit={handleSubmit} noValidate className="space-y-5">
+      <form onSubmit={handleSubmit} noValidate className="space-y-4">
         {mode === "setup" && (
-          <motion.div {...revealMotion(0.05)}>
+          <motion.div {...revealMotion(0.04, reducedMotion)}>
             <Input
               id="name"
               type="text"
@@ -183,7 +166,7 @@ export const LoginPage = () => {
           </motion.div>
         )}
 
-        <motion.div {...revealMotion(0.1)}>
+        <motion.div {...revealMotion(0.08, reducedMotion)}>
           <Input
             id="email"
             type="email"
@@ -197,7 +180,7 @@ export const LoginPage = () => {
           />
         </motion.div>
 
-        <motion.div {...revealMotion(0.16)}>
+        <motion.div {...revealMotion(0.12, reducedMotion)}>
           <Input
             id="password"
             type={showPassword ? "text" : "password"}
@@ -214,7 +197,7 @@ export const LoginPage = () => {
               <button
                 type="button"
                 onClick={() => setShowPassword((prev) => !prev)}
-                className="rounded-lg p-1.5 text-slate-400 transition-all duration-200 hover:bg-indigo-50 hover:text-indigo-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 active:scale-90"
+                className="rounded-control p-1.5 text-neutral-400 transition-colors hover:bg-primary-50 hover:text-primary-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
                 aria-label={showPassword ? "Hide password" : "Show password"}
               >
                 {showPassword ? (
@@ -227,56 +210,52 @@ export const LoginPage = () => {
           />
         </motion.div>
 
-        <motion.div {...revealMotion(0.22)} className="pt-1">
-          <div className="rounded-xl transition-all duration-200 has-[button:enabled]:shadow-lg has-[button:enabled]:shadow-indigo-500/25 has-[button:enabled]:hover:-translate-y-0.5 has-[button:enabled]:hover:shadow-xl has-[button:enabled]:hover:shadow-indigo-500/35 has-[button:enabled]:active:translate-y-0">
-            <Button
-              type="submit"
-              size="lg"
-              disabled={submitting}
-              className="w-full"
-            >
-              {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
-              {submitting
-                ? mode === "setup"
-                  ? "Creating Admin..."
-                  : "Signing in..."
-                : mode === "setup"
-                  ? "Create Admin Account"
-                  : "Sign In"}
-            </Button>
-          </div>
+        <motion.div {...revealMotion(0.16, reducedMotion)} className="pt-1">
+          <Button
+            type="submit"
+            size="lg"
+            disabled={submitting}
+            className="w-full"
+          >
+            {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
+            {submitting
+              ? mode === "setup"
+                ? "Creating Admin..."
+                : "Signing in..."
+              : mode === "setup"
+                ? "Create Admin Account"
+                : "Sign In"}
+          </Button>
         </motion.div>
       </form>
 
       {!adminExists && (
         <motion.div
-          {...revealMotion(0.28)}
-          className="mt-6 border-t border-slate-200/80 pt-5 text-center"
+          {...revealMotion(0.2, reducedMotion)}
+          className="mt-5 border-t border-outline pt-5 text-center"
         >
-          <motion.button
+          <button
             type="button"
             onClick={toggleMode}
-            whileHover={{ y: -2 }}
-            whileTap={{ scale: 0.97 }}
-            className="inline-flex items-center gap-2 rounded-full border border-indigo-100 bg-indigo-50/70 px-4 py-2 text-xs font-semibold text-indigo-700 transition-all hover:border-indigo-200 hover:bg-indigo-50 hover:shadow-md hover:shadow-indigo-500/15 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+            className="inline-flex items-center gap-2 rounded-full border border-primary-200 bg-primary-50 px-4 py-2 text-xs font-semibold text-primary-700 transition-colors hover:bg-primary-100/70 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
           >
             <ShieldPlus className="h-4 w-4" />
             {mode === "setup"
               ? "Back to Staff Sign In"
               : "First time here? Create Initial Admin"}
-          </motion.button>
+          </button>
         </motion.div>
       )}
 
       {mode === "login" && (
         <motion.p
-          {...revealMotion(0.32)}
-          className="mt-5 rounded-2xl border border-slate-200/70 bg-slate-50/80 px-4 py-3 text-center text-sm text-slate-600"
+          {...revealMotion(0.24, reducedMotion)}
+          className="mt-5 rounded-control border border-outline bg-surface-muted px-4 py-3 text-center text-sm text-neutral-600"
         >
           Need a staff account?{" "}
           <Link
             to="/signup"
-            className="rounded font-semibold text-indigo-600 underline-offset-4 transition-colors hover:text-violet-700 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+            className="rounded font-semibold text-primary-700 underline-offset-4 transition-colors hover:text-primary-800 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
           >
             Request access
           </Link>

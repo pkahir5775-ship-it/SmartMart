@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { AnimatePresence, MotionConfig, motion } from "motion/react";
+import { AnimatePresence, MotionConfig, motion, useReducedMotion } from "motion/react";
 import {
   CheckCircle,
-  CheckCircle2,
   ClipboardList,
   Edit2,
   Eye,
@@ -35,10 +34,11 @@ import { PageBanner } from "../../components/common/PageHeader";
 import { Button } from "../../components/common/Button";
 import { Badge } from "../../components/common/Badge";
 import { Select } from "../../components/common/Select";
-import { LoadingState } from "../../components/common/LoadingState";
+import { LoadingState, TableSkeleton } from "../../components/common/LoadingState";
 import { EmptyState } from "../../components/common/EmptyState";
 import { ErrorState } from "../../components/common/ErrorState";
 import { ConfirmDialog } from "../../components/common/ConfirmDialog";
+import { NoticeBanner } from "../../components/common/NoticeBanner";
 import { Pagination } from "../../components/common/Pagination";
 import { PoStatusBadge } from "../../components/purchases/PoStatusBadge";
 import { PurchaseOrderFormModal } from "../../components/purchases/PurchaseOrderFormModal";
@@ -63,45 +63,19 @@ const PO_STATUS_OPTIONS = [
   { value: "cancelled", label: "Cancelled" },
 ];
 
-const searchInputClass =
-  "h-11 w-full rounded-xl border border-slate-200 bg-white pr-3.5 pl-10 text-sm text-slate-900 transition-colors placeholder:text-slate-400 hover:border-slate-300 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 focus:outline-none";
+const searchInputClass = "sm-input pl-10";
 
 const searchIconClass =
-  "pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400 transition-colors group-focus-within:text-indigo-600";
+  "pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-neutral-400 transition-colors group-focus-within:text-primary-600";
 
-const tableWrapClass =
-  "no-scrollbar overflow-x-auto rounded-2xl border border-slate-200/80 bg-white shadow-xs";
+const tableWrapClass = "sm-table-wrap";
 
-const tableHeadClass =
-  "border-b border-slate-200/80 bg-slate-50/80 text-[11px] font-semibold uppercase tracking-wider text-slate-500";
-
-const mobileCardClass =
-  "flex min-w-0 flex-col rounded-xl border border-slate-200 bg-white p-4 text-xs";
-
-const iconBtn =
-  "inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 transition-colors focus:outline-none focus-visible:ring-2";
+const mobileCardClass = "sm-mobile-card flex min-w-0 flex-col text-xs";
 
 const EASE = [0.22, 1, 0.36, 1];
 
-const rowMotion = (idx) => ({
-  initial: { opacity: 0, y: 6 },
-  animate: { opacity: 1, y: 0 },
-  transition: {
-    duration: 0.22,
-    delay: 0.03 * Math.min(idx, 8),
-    ease: "easeOut",
-  },
-});
-
-const iconButtonMotion = {
-  whileTap: { scale: 0.9 },
-};
-
-const liftMotion = {
-  whileTap: { scale: 0.95 },
-};
-
 export const PurchasesPage = () => {
+  const reducedMotion = useReducedMotion();
   const location = useLocation();
   const navigate = useNavigate();
   const notificationTarget = location.state?.notificationTarget;
@@ -439,56 +413,35 @@ export const PurchasesPage = () => {
           />
 
           {/* Success Notice */}
-          <AnimatePresence initial={false}>
-            {notice && (
-              <motion.div
-                key="notice"
-                initial={{ opacity: 0, y: -8 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -8 }}
-                transition={{ duration: 0.2, ease: "easeOut" }}
-                className="flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800"
-              >
-                <div className="flex min-w-0 items-center gap-3">
-                  <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600" />
-                  <span className="font-medium break-words">{notice}</span>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => setNotice("")}
-                  className="inline-flex min-h-9 shrink-0 items-center rounded-lg px-3 text-xs font-semibold text-emerald-700 transition-colors hover:bg-emerald-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 active:scale-95"
-                >
-                  Dismiss
-                </button>
-              </motion.div>
-            )}
-          </AnimatePresence>
+          <NoticeBanner
+            message={notice}
+            tone="success"
+            onDismiss={() => setNotice("")}
+          />
 
           <AnimatedCard>
             {/* Tabs */}
-            <div className="mb-5 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-              <div className="inline-flex gap-1 rounded-xl border border-slate-200 bg-slate-100 p-1">
+            <div className="mb-5 overflow-x-auto pb-1">
+              <div className="inline-flex gap-1 rounded-control border border-outline bg-surface-muted p-1">
                 {TABS.map(({ key, label, icon: Icon }) => (
-                  <motion.button
+                  <button
                     key={key}
                     type="button"
-                    whileTap={{ scale: 0.96 }}
                     onClick={() => {
                       if (key === "grns") setLoadingGrns(true);
                       clearNotificationTarget();
                       setActiveTab(key);
                     }}
-                    className={`relative inline-flex min-h-10 items-center gap-2 rounded-lg px-3.5 text-sm font-medium whitespace-nowrap transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-inset sm:px-4 ${
+                    className={`relative inline-flex min-h-10 items-center gap-2 rounded-lg px-3.5 text-sm font-medium whitespace-nowrap transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-inset sm:px-4 ${
                       displayedTab === key
                         ? "text-white"
-                        : "text-slate-600 hover:bg-white hover:text-slate-900"
+                        : "text-neutral-600 hover:bg-surface hover:text-content"
                     }`}
                   >
                     {displayedTab === key && (
                       <motion.span
-                        layoutId="purchases-tab-indicator"
-                        className="absolute inset-0 rounded-lg bg-indigo-600 shadow-sm"
+                        layoutId={reducedMotion ? undefined : "purchases-tab-indicator"}
+                        className="absolute inset-0 rounded-lg bg-primary-600 shadow-xs"
                         transition={{
                           type: "spring",
                           stiffness: 420,
@@ -501,21 +454,21 @@ export const PurchasesPage = () => {
                       <Icon className="h-4 w-4" />
                       <span>{label}</span>
                     </span>
-                  </motion.button>
+                  </button>
                 ))}
               </div>
             </div>
 
             <motion.div
               key={displayedTab}
-              initial={{ opacity: 0, y: 8 }}
+              initial={reducedMotion ? false : { opacity: 0, y: 6 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.22, ease: "easeOut" }}
+              transition={{ duration: reducedMotion ? 0 : 0.18, ease: "easeOut" }}
             >
               {displayedTab === "grns" ? (
                 <>
                   {/* GRN Search */}
-                  <div className="mb-4 rounded-xl border border-slate-200 bg-slate-50 p-3">
+                  <div className="sm-filter-bar mb-4">
                     <div className="group relative w-full sm:max-w-md">
                       <Search className={searchIconClass} />
                       <input
@@ -532,7 +485,14 @@ export const PurchasesPage = () => {
                   </div>
 
                   {loadingGrns ? (
-                    <LoadingState label="Loading GRN history..." />
+                    <>
+                      <div className="hidden lg:block">
+                        <TableSkeleton rows={6} columns={8} />
+                      </div>
+                      <div className="lg:hidden">
+                        <LoadingState label="Loading GRN history..." />
+                      </div>
+                    </>
                   ) : error ? (
                     <ErrorState
                       message={error}
@@ -550,73 +510,62 @@ export const PurchasesPage = () => {
                         className={`hidden lg:block ${tableWrapClass}`}
                         data-pagination-content="purchase-grns"
                       >
-                        <table className="w-full text-left text-sm">
+                        <table className="sm-table">
                           <thead>
-                            <tr className={tableHeadClass}>
-                              <th className="py-3 pr-4 pl-5">GRN Number</th>
-                              <th className="px-3 py-3">PO Number</th>
-                              <th className="px-3 py-3">Supplier</th>
-                              <th className="px-3 py-3">Date</th>
-                              <th className="px-3 py-3 text-right">Accepted</th>
-                              <th className="px-3 py-3 text-right">Damaged</th>
-                              <th className="px-3 py-3 text-right">Value</th>
-                              <th className="py-3 pr-5 pl-3 text-right">
-                                Action
-                              </th>
+                            <tr>
+                              <th className="pl-5">GRN Number</th>
+                              <th>PO Number</th>
+                              <th>Supplier</th>
+                              <th>Date</th>
+                              <th className="text-right">Accepted</th>
+                              <th className="text-right">Damaged</th>
+                              <th className="text-right">Value</th>
+                              <th className="pr-5 text-right">Action</th>
                             </tr>
                           </thead>
 
-                          <tbody className="divide-y divide-slate-100">
-                            {grns.map((grn, idx) => (
-                              <motion.tr
-                                key={grn._id}
-                                {...rowMotion(idx)}
-                                className="transition-colors duration-150 hover:bg-slate-50"
-                              >
-                                <td className="py-3.5 pr-4 pl-5 font-mono text-xs font-semibold whitespace-nowrap text-slate-900">
+                          <tbody>
+                            {grns.map((grn) => (
+                              <tr key={grn._id}>
+                                <td className="pl-5 font-mono text-xs font-semibold whitespace-nowrap text-content">
                                   {grn.grnNumber}
                                 </td>
-                                <td className="px-3 py-3.5">
-                                  <span className="rounded-md bg-slate-100 px-2 py-1 font-mono text-xs whitespace-nowrap text-slate-700">
+                                <td>
+                                  <span className="rounded-md bg-neutral-100 px-2 py-1 font-mono text-xs whitespace-nowrap text-neutral-700">
                                     {grn.purchaseOrderId?.poNumber || "—"}
                                   </span>
                                 </td>
-                                <td className="px-3 py-3.5 font-medium text-slate-700">
+                                <td className="font-medium text-neutral-700">
                                   {grn.supplierId?.name || "—"}
                                 </td>
-                                <td className="px-3 py-3.5 text-xs text-slate-500">
+                                <td className="text-xs text-content-muted">
                                   {formatDate(grn.receiptDate)}
                                 </td>
-                                <td className="px-3 py-3.5 text-right">
-                                  <span className="inline-flex rounded-md bg-emerald-50 px-2 py-1 text-xs font-semibold text-emerald-700 tabular-nums ring-1 ring-emerald-100 ring-inset">
+                                <td className="text-right">
+                                  <span className="inline-flex rounded-md bg-success-50 px-2 py-1 text-xs font-semibold text-success-700 tabular-nums ring-1 ring-success-200/70 ring-inset">
                                     +{grn.totalAcceptedQuantity}
                                   </span>
                                 </td>
-                                <td className="px-3 py-3.5 text-right font-medium text-rose-600 tabular-nums">
+                                <td className="text-right font-medium text-danger-700 tabular-nums">
                                   {grn.totalDamagedQuantity}
                                 </td>
-                                <td className="px-3 py-3.5 text-right font-semibold whitespace-nowrap text-slate-900 tabular-nums">
+                                <td className="text-right font-semibold whitespace-nowrap text-content tabular-nums">
                                   {formatCurrency(grn.totalAmount)}
                                 </td>
-                                <td className="py-3.5 pr-5 pl-3 text-right">
-                                  <motion.div
-                                    {...liftMotion}
-                                    className="inline-flex"
+                                <td className="pr-5 text-right">
+                                  <Button
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={() => {
+                                      setViewingGrn(grn);
+                                      setViewingGrnId(null);
+                                    }}
                                   >
-                                    <Button
-                                      variant="outline"
-                                      size="sm"
-                                      onClick={() => {
-                                        setViewingGrn(grn);
-                                        setViewingGrnId(null);
-                                      }}
-                                    >
-                                      <Eye className="h-3.5 w-3.5" />
-                                      View
-                                    </Button>
-                                  </motion.div>
+                                    <Eye className="h-3.5 w-3.5" />
+                                    View
+                                  </Button>
                                 </td>
-                              </motion.tr>
+                              </tr>
                             ))}
                           </tbody>
                         </table>
@@ -627,14 +576,13 @@ export const PurchasesPage = () => {
                         className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:hidden"
                         data-pagination-content="purchase-grns"
                       >
-                        {grns.map((grn, idx) => (
-                          <motion.div
+                        {grns.map((grn) => (
+                          <div
                             key={grn._id}
-                            {...rowMotion(idx)}
                             className={mobileCardClass}
                           >
                             <div className="flex flex-wrap items-center justify-between gap-2">
-                              <span className="font-mono text-sm font-bold break-all text-slate-900">
+                              <span className="font-mono text-sm font-bold break-all text-content">
                                 {grn.grnNumber}
                               </span>
                               <Badge tone="success">
@@ -642,16 +590,16 @@ export const PurchasesPage = () => {
                               </Badge>
                             </div>
 
-                            <p className="mt-1.5 text-slate-600">
-                              {grn.supplierId?.name} • PO:{" "}
+                            <p className="mt-1.5 text-neutral-600">
+                              {grn.supplierId?.name} · PO:{" "}
                               {grn.purchaseOrderId?.poNumber}
                             </p>
 
-                            <div className="mt-3 flex items-center justify-between gap-2 rounded-lg bg-slate-50 px-3 py-2.5">
-                              <span className="text-slate-500">
+                            <div className="mt-3 flex items-center justify-between gap-2 rounded-control bg-surface-muted px-3 py-2.5">
+                              <span className="text-content-muted">
                                 {formatDate(grn.receiptDate)}
                               </span>
-                              <span className="text-lg font-semibold text-slate-900 tabular-nums">
+                              <span className="text-base font-semibold text-content tabular-nums">
                                 {formatCurrency(grn.totalAmount)}
                               </span>
                             </div>
@@ -669,20 +617,18 @@ export const PurchasesPage = () => {
                                 View GRN Details
                               </Button>
                             </div>
-                          </motion.div>
+                          </div>
                         ))}
                       </div>
 
-                      <div className="mt-6 border-t border-slate-100 pt-4">
-                        <Pagination
-                          page={grnsPagination.page}
-                          totalPages={grnsPagination.totalPages}
-                          total={grnsPagination.total}
-                          onPageChange={setGrnPage}
-                          scopeId="purchase-grns"
-                          scrollKey={debouncedGrnSearch}
-                        />
-                      </div>
+                      <Pagination
+                        page={grnsPagination.page}
+                        totalPages={grnsPagination.totalPages}
+                        total={grnsPagination.total}
+                        onPageChange={setGrnPage}
+                        scopeId="purchase-grns"
+                        scrollKey={debouncedGrnSearch}
+                      />
                     </>
                   )}
                 </>
@@ -703,25 +649,24 @@ export const PurchasesPage = () => {
                         className={searchInputClass}
                       />
                     </div>
-                    <motion.button
+                    <button
                       type="button"
-                      whileTap={{ scale: 0.96 }}
                       onClick={() => setFiltersOpen(true)}
                       aria-haspopup="dialog"
-                      className="relative inline-flex h-11 shrink-0 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                      className="relative inline-flex h-11 shrink-0 items-center gap-2 rounded-control border border-outline bg-surface px-3.5 text-sm font-medium text-neutral-700 transition-colors hover:bg-neutral-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
                     >
                       <SlidersHorizontal className="h-4 w-4" />
                       Filters
                       {activePoFilterCount > 0 && (
-                        <span className="absolute -top-1.5 -right-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-indigo-600 px-1 text-[10px] font-semibold text-white">
+                        <span className="absolute -top-1.5 -right-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-primary-600 px-1 text-[10px] font-semibold text-white">
                           {activePoFilterCount}
                         </span>
                       )}
-                    </motion.button>
+                    </button>
                   </div>
 
                   {/* Tablet & desktop: always-visible filter bar */}
-                  <div className="mb-4 hidden grid-cols-2 gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3 sm:grid lg:grid-cols-12">
+                  <div className="sm-filter-bar mb-4 hidden grid-cols-2 gap-3 sm:grid lg:grid-cols-12">
                     <div className="group relative min-w-0 sm:col-span-2 lg:col-span-5">
                       <Search className={searchIconClass} />
                       <input
@@ -746,24 +691,24 @@ export const PurchasesPage = () => {
                     {hasActivePoFilters && (
                       <motion.div
                         key="chips"
-                        initial={{ opacity: 0, height: 0 }}
+                        initial={reducedMotion ? false : { opacity: 0, height: 0 }}
                         animate={{ opacity: 1, height: "auto" }}
-                        exit={{ opacity: 0, height: 0 }}
-                        transition={{ duration: 0.2, ease: "easeOut" }}
+                        exit={reducedMotion ? undefined : { opacity: 0, height: 0 }}
+                        transition={{ duration: reducedMotion ? 0 : 0.18, ease: "easeOut" }}
                         className="mb-4 overflow-hidden"
                       >
                         <div className="flex flex-wrap items-center gap-2 pt-0.5">
                           {activeChips.map((chip) => (
                             <span
                               key={chip.key}
-                              className="inline-flex max-w-full items-center gap-1 rounded-full bg-indigo-50 py-1 pr-1 pl-3 text-xs font-medium text-indigo-700 ring-1 ring-indigo-100 ring-inset"
+                              className="inline-flex max-w-full items-center gap-1 rounded-full bg-primary-50 py-1 pr-1 pl-3 text-xs font-medium text-primary-700 ring-1 ring-primary-100 ring-inset"
                             >
                               <span className="truncate">{chip.label}</span>
                               <button
                                 type="button"
                                 onClick={chip.onRemove}
                                 aria-label={`Remove filter ${chip.label}`}
-                                className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-indigo-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                                className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-primary-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
                               >
                                 <X className="h-3 w-3" />
                               </button>
@@ -772,7 +717,7 @@ export const PurchasesPage = () => {
                           <button
                             type="button"
                             onClick={clearPoFilters}
-                            className="inline-flex min-h-8 items-center gap-1 rounded-full px-2.5 text-xs font-semibold text-slate-600 transition-colors hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                            className="inline-flex min-h-8 items-center gap-1 rounded-full px-2.5 text-xs font-semibold text-neutral-600 transition-colors hover:bg-neutral-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
                           >
                             <RotateCcw className="h-3 w-3" />
                             Clear Filters
@@ -783,7 +728,14 @@ export const PurchasesPage = () => {
                   </AnimatePresence>
 
                   {loadingOrders ? (
-                    <LoadingState label="Loading purchase orders..." />
+                    <>
+                      <div className="hidden lg:block">
+                        <TableSkeleton rows={6} columns={7} />
+                      </div>
+                      <div className="lg:hidden">
+                        <LoadingState label="Loading purchase orders..." />
+                      </div>
+                    </>
                   ) : error ? (
                     <ErrorState
                       message={error}
@@ -813,25 +765,21 @@ export const PurchasesPage = () => {
                         className={`hidden lg:block ${tableWrapClass}`}
                         data-pagination-content="purchase-orders"
                       >
-                        <table className="w-full text-left text-sm">
+                        <table className="sm-table">
                           <thead>
-                            <tr className={tableHeadClass}>
-                              <th className="py-3 pr-4 pl-5">PO Number</th>
-                              <th className="px-3 py-3">Supplier</th>
-                              <th className="px-3 py-3">Date</th>
-                              <th className="px-3 py-3 text-center">Items</th>
-                              <th className="px-3 py-3 text-right">
-                                Total Amount
-                              </th>
-                              <th className="px-3 py-3 text-center">Status</th>
-                              <th className="py-3 pr-5 pl-3 text-right">
-                                Actions
-                              </th>
+                            <tr>
+                              <th className="pl-5">PO Number</th>
+                              <th>Supplier</th>
+                              <th>Date</th>
+                              <th className="text-center">Items</th>
+                              <th className="text-right">Total Amount</th>
+                              <th className="text-center">Status</th>
+                              <th className="pr-5 text-right">Actions</th>
                             </tr>
                           </thead>
 
-                          <tbody className="divide-y divide-slate-100">
-                            {orders.map((po, idx) => {
+                          <tbody>
+                            {orders.map((po) => {
                               const canEdit = po.status === "draft";
                               const canApprove = ["draft", "pending"].includes(
                                 po.status,
@@ -847,89 +795,79 @@ export const PurchasesPage = () => {
                                 po.items.every((i) => i.quantityReceived === 0);
 
                               return (
-                                <motion.tr
-                                  key={po._id}
-                                  {...rowMotion(idx)}
-                                  className="transition-colors duration-150 hover:bg-slate-50"
-                                >
-                                  <td className="py-3.5 pr-4 pl-5 font-mono text-xs font-semibold whitespace-nowrap text-slate-900">
+                                <tr key={po._id}>
+                                  <td className="pl-5 font-mono text-xs font-semibold whitespace-nowrap text-content">
                                     {po.poNumber}
                                   </td>
 
-                                  <td className="px-3 py-3.5 font-medium text-slate-700">
+                                  <td className="font-medium text-neutral-700">
                                     {po.supplierId?.name || "—"}
                                   </td>
 
-                                  <td className="px-3 py-3.5 text-xs text-slate-500">
+                                  <td className="text-xs text-content-muted">
                                     {formatDate(po.orderDate)}
                                   </td>
 
-                                  <td className="px-3 py-3.5 text-center">
-                                    <span className="inline-flex min-w-[2.25rem] justify-center rounded-md bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700 tabular-nums">
+                                  <td className="text-center">
+                                    <span className="inline-flex min-w-[2.25rem] justify-center rounded-md bg-neutral-100 px-2.5 py-1 text-xs font-semibold text-neutral-700 tabular-nums">
                                       {po.items?.length || 0}
                                     </span>
                                   </td>
 
-                                  <td className="px-3 py-3.5 text-right font-semibold whitespace-nowrap text-slate-900 tabular-nums">
+                                  <td className="text-right font-semibold whitespace-nowrap text-content tabular-nums">
                                     {formatCurrency(po.totalAmount)}
                                   </td>
 
-                                  <td className="px-3 py-3.5 text-center">
+                                  <td className="text-center">
                                     <PoStatusBadge status={po.status} />
                                   </td>
 
-                                  <td className="py-3.5 pr-5 pl-3 text-right">
+                                  <td className="pr-5 text-right">
                                     <div className="inline-flex items-center gap-0.5">
-                                      <motion.button
+                                      <button
                                         type="button"
-                                        {...iconButtonMotion}
                                         onClick={() => setDetailPoId(po._id)}
-                                        className={`${iconBtn} hover:bg-slate-100 hover:text-slate-800 focus-visible:ring-indigo-500`}
+                                        className="sm-icon-btn"
                                         title="View PO details"
                                         aria-label="View PO details"
                                       >
                                         <Eye className="h-4 w-4" />
-                                      </motion.button>
+                                      </button>
 
                                       {canEdit && (
-                                        <motion.button
+                                        <button
                                           type="button"
-                                          {...iconButtonMotion}
                                           onClick={() => {
                                             setEditingPo(po);
                                             setPoFormOpen(true);
                                           }}
-                                          className={`${iconBtn} hover:bg-indigo-50 hover:text-indigo-600 focus-visible:ring-indigo-500`}
+                                          className="sm-icon-btn hover:bg-primary-50 hover:text-primary-700"
                                           title="Edit draft"
                                           aria-label="Edit draft"
                                         >
                                           <Edit2 className="h-4 w-4" />
-                                        </motion.button>
+                                        </button>
                                       )}
 
                                       {canApprove && (
-                                        <motion.button
+                                        <button
                                           type="button"
-                                          {...iconButtonMotion}
                                           onClick={() =>
                                             setConfirmAction({
                                               type: "approve",
                                               po,
                                             })
                                           }
-                                          className={`${iconBtn} hover:bg-emerald-50 hover:text-emerald-600 focus-visible:ring-emerald-500`}
+                                          className="sm-icon-btn hover:bg-success-50 hover:text-success-700"
                                           title="Approve PO"
                                           aria-label="Approve PO"
                                         >
                                           <CheckCircle className="h-4 w-4" />
-                                        </motion.button>
+                                        </button>
                                       )}
 
                                       {canReceive && (
-                                        <motion.div
-                                          {...liftMotion}
-                                          className="mx-0.5 inline-flex"
-                                        >
+                                        <div className="mx-0.5 inline-flex">
                                           <Button
                                             size="sm"
                                             onClick={() => setReceivePo(po)}
@@ -937,29 +875,28 @@ export const PurchasesPage = () => {
                                             <PackageCheck className="h-3.5 w-3.5" />
                                             Receive
                                           </Button>
-                                        </motion.div>
+                                        </div>
                                       )}
 
                                       {canCancel && (
-                                        <motion.button
+                                        <button
                                           type="button"
-                                          {...iconButtonMotion}
                                           onClick={() =>
                                             setConfirmAction({
                                               type: "cancel",
                                               po,
                                             })
                                           }
-                                          className={`${iconBtn} hover:bg-rose-50 hover:text-rose-600 focus-visible:ring-rose-500`}
+                                          className="sm-icon-btn hover:bg-danger-50 hover:text-danger-700"
                                           title="Cancel PO"
                                           aria-label="Cancel PO"
                                         >
                                           <XCircle className="h-4 w-4" />
-                                        </motion.button>
+                                        </button>
                                       )}
                                     </div>
                                   </td>
-                                </motion.tr>
+                                </tr>
                               );
                             })}
                           </tbody>
@@ -971,7 +908,7 @@ export const PurchasesPage = () => {
                         className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:hidden"
                         data-pagination-content="purchase-orders"
                       >
-                        {orders.map((po, idx) => {
+                        {orders.map((po) => {
                           const canApprove = ["draft", "pending"].includes(
                             po.status,
                           );
@@ -981,35 +918,34 @@ export const PurchasesPage = () => {
                           ].includes(po.status);
 
                           return (
-                            <motion.div
+                            <div
                               key={po._id}
-                              {...rowMotion(idx)}
                               className={mobileCardClass}
                             >
                               <div className="flex items-start justify-between gap-2">
                                 <div className="min-w-0">
-                                  <p className="font-mono text-sm font-bold break-all text-slate-900">
+                                  <p className="font-mono text-sm font-bold break-all text-content">
                                     {po.poNumber}
                                   </p>
-                                  <p className="mt-0.5 text-slate-600">
+                                  <p className="mt-0.5 text-neutral-600">
                                     {po.supplierId?.name || "—"}
                                   </p>
                                 </div>
                                 <PoStatusBadge status={po.status} />
                               </div>
 
-                              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-50 px-3 py-2.5">
-                                <span className="text-slate-500">
-                                  {formatDate(po.orderDate)} •{" "}
+                              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-control bg-surface-muted px-3 py-2.5">
+                                <span className="text-content-muted">
+                                  {formatDate(po.orderDate)} ·{" "}
                                   {po.items?.length} item(s)
                                 </span>
-                                <span className="text-lg font-semibold text-slate-900 tabular-nums">
+                                <span className="text-base font-semibold text-content tabular-nums">
                                   {formatCurrency(po.totalAmount)}
                                 </span>
                               </div>
 
                               <div className="mt-auto pt-4">
-                                <div className="flex flex-wrap gap-2 border-t border-slate-100 pt-3">
+                                <div className="flex flex-wrap gap-2 border-t border-neutral-100 pt-3">
                                   <Button
                                     variant="outline"
                                     size="sm"
@@ -1046,25 +982,23 @@ export const PurchasesPage = () => {
                                   )}
                                 </div>
                               </div>
-                            </motion.div>
+                            </div>
                           );
                         })}
                       </div>
 
-                      <div className="mt-6 border-t border-slate-100 pt-4">
-                        <Pagination
-                          page={ordersPagination.page}
-                          totalPages={ordersPagination.totalPages}
-                          total={ordersPagination.total}
-                          onPageChange={setPoPage}
-                          scopeId="purchase-orders"
-                          scrollKey={JSON.stringify([
-                            debouncedPoSearch,
-                            poSupplierFilter,
-                            poStatusFilter,
-                          ])}
-                        />
-                      </div>
+                      <Pagination
+                        page={ordersPagination.page}
+                        totalPages={ordersPagination.totalPages}
+                        total={ordersPagination.total}
+                        onPageChange={setPoPage}
+                        scopeId="purchase-orders"
+                        scrollKey={JSON.stringify([
+                          debouncedPoSearch,
+                          poSupplierFilter,
+                          poStatusFilter,
+                        ])}
+                      />
                     </>
                   )}
 
@@ -1074,11 +1008,11 @@ export const PurchasesPage = () => {
                       <>
                         <motion.div
                           key="filters-backdrop"
-                          className="fixed inset-0 z-40 bg-slate-900/40 sm:hidden"
-                          initial={{ opacity: 0 }}
+                          className="fixed inset-0 z-40 bg-neutral-900/40 backdrop-blur-[2px] sm:hidden"
+                          initial={reducedMotion ? false : { opacity: 0 }}
                           animate={{ opacity: 1 }}
-                          exit={{ opacity: 0 }}
-                          transition={{ duration: 0.2 }}
+                          exit={reducedMotion ? undefined : { opacity: 0 }}
+                          transition={{ duration: reducedMotion ? 0 : 0.18 }}
                           onClick={() => setFiltersOpen(false)}
                         />
                         <motion.div
@@ -1086,36 +1020,36 @@ export const PurchasesPage = () => {
                           role="dialog"
                           aria-modal="true"
                           aria-label="Filters"
-                          className="fixed inset-x-0 bottom-0 z-50 max-h-[85vh] overflow-y-auto rounded-t-2xl bg-white px-5 pt-3 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-2xl sm:hidden"
-                          initial={{ y: "100%" }}
+                          className="fixed inset-x-0 bottom-0 z-50 max-h-[85vh] overflow-y-auto rounded-t-2xl border-t border-outline bg-surface px-5 pt-3 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-overlay sm:hidden"
+                          initial={reducedMotion ? false : { y: "100%" }}
                           animate={{ y: 0 }}
-                          exit={{ y: "100%" }}
-                          transition={{ duration: 0.28, ease: EASE }}
+                          exit={reducedMotion ? undefined : { y: "100%" }}
+                          transition={{ duration: reducedMotion ? 0 : 0.24, ease: EASE }}
                         >
-                          <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-slate-200" />
+                          <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-neutral-200" />
                           <div className="mb-4 flex items-center justify-between">
-                            <h2 className="text-base font-semibold text-slate-900">
+                            <h2 className="text-base font-semibold text-content">
                               Filters
                             </h2>
                             <button
                               type="button"
                               onClick={() => setFiltersOpen(false)}
                               aria-label="Close filters"
-                              className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                              className="sm-icon-btn"
                             >
-                              <X className="h-5 w-5" />
+                              <X className="h-4.5 w-4.5" />
                             </button>
                           </div>
 
                           <div className="space-y-4">
                             <div>
-                              <p className="mb-1.5 text-sm font-medium text-slate-700">
+                              <p className="mb-1.5 text-xs font-medium text-neutral-700">
                                 Supplier
                               </p>
                               {supplierSelect}
                             </div>
                             <div>
-                              <p className="mb-1.5 text-sm font-medium text-slate-700">
+                              <p className="mb-1.5 text-xs font-medium text-neutral-700">
                                 Order Status
                               </p>
                               {statusSelect}

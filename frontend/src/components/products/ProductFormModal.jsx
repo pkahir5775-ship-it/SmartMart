@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import { Modal } from "../common/Modal";
 import { Input } from "../common/Input";
+import { NoticeBanner } from "../common/NoticeBanner";
 import { Select } from "../common/Select";
 import { Button } from "../common/Button";
 
@@ -236,13 +237,11 @@ const ProductFormBody = ({
   return (
     <>
       {serverError && (
-        <div
-          className="mb-4 flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-700"
-          role="alert"
-        >
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-          <span>{serverError}</span>
-        </div>
+        <NoticeBanner
+          tone="error"
+          message={serverError}
+          className="mb-4"
+        />
       )}
 
       <form onSubmit={handleSubmit} noValidate className="space-y-4">
@@ -355,15 +354,15 @@ const ProductFormBody = ({
           </div>
         </div>
 
-        <div className="space-y-3 rounded-xl border border-dashed border-slate-300 bg-slate-50/70 p-4">
+        <div className="space-y-3 rounded-card border border-dashed border-outline bg-surface-muted/70 p-4">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <p className="text-sm font-semibold text-slate-800">Upload product image</p>
-              <p className="mt-1 text-xs text-slate-500">
+              <p className="text-sm font-semibold text-content">Upload product image</p>
+              <p className="mt-1 text-xs text-content-muted">
                 JPEG, PNG, or WebP · maximum 5 MB
               </p>
             </div>
-            <label className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-indigo-200 bg-white px-3 py-2 text-sm font-medium text-indigo-700 transition hover:bg-indigo-50">
+            <label className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-control border border-primary-200 bg-surface px-3 py-2 text-sm font-medium text-primary-700 transition hover:bg-primary-50">
               <ImagePlus className="h-4 w-4" />
               Choose image
               <input
@@ -377,19 +376,19 @@ const ProductFormBody = ({
             </label>
           </div>
           {imageError && (
-            <p className="flex items-start gap-2 text-sm text-rose-700" role="alert">
+            <p className="flex items-start gap-2 text-sm text-danger-700" role="alert">
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
               {imageError}
             </p>
           )}
           {selectedImageFile && submitting && (
             <div>
-              <div className="mb-1 flex justify-between text-xs text-slate-600">
+              <div className="mb-1 flex justify-between text-xs text-content-muted">
                 <span>Uploading image…</span>
                 <span>{uploadProgress}%</span>
               </div>
               <div
-                className="h-2 overflow-hidden rounded-full bg-slate-200"
+                className="h-2 overflow-hidden rounded-full bg-surface-muted"
                 role="progressbar"
                 aria-label="Image upload progress"
                 aria-valuemin={0}
@@ -397,7 +396,7 @@ const ProductFormBody = ({
                 aria-valuenow={uploadProgress}
               >
                 <div
-                  className="h-full rounded-full bg-indigo-600 transition-[width]"
+                  className="h-full rounded-full bg-primary-600 transition-[width]"
                   style={{ width: `${uploadProgress}%` }}
                 />
               </div>
@@ -406,20 +405,20 @@ const ProductFormBody = ({
         </div>
 
         {(localImagePreview || (form.imageUrl.trim() && !errors.imageUrl)) && (
-          <div className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-white p-3">
+          <div className="flex flex-wrap items-center gap-3 rounded-card border border-outline bg-surface p-3">
             {!imagePreviewError ? (
               <img
                 src={localImagePreview || form.imageUrl.trim()}
                 alt="Product preview"
                 onError={() => setImagePreviewError(true)}
-                className="h-12 w-12 rounded-lg border border-slate-200 object-cover"
+                className="h-12 w-12 rounded-control border border-outline object-cover"
               />
             ) : (
-              <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-slate-200 text-slate-500">
+              <div className="flex h-12 w-12 items-center justify-center rounded-control bg-surface-muted text-content-muted">
                 <ImageIcon className="h-5 w-5" />
               </div>
             )}
-            <p className="min-w-0 flex-1 text-xs text-slate-500">
+            <p className="min-w-0 flex-1 text-xs text-content-muted">
               {imagePreviewError
                 ? "Could not preview this image."
                 : selectedImageFile
@@ -442,7 +441,7 @@ const ProductFormBody = ({
         <div className="space-y-1.5">
           <label
             htmlFor="productDescription"
-            className="block text-sm font-medium text-slate-700"
+            className="block text-xs font-medium text-neutral-700"
           >
             Description
           </label>
@@ -452,16 +451,16 @@ const ProductFormBody = ({
             placeholder="Optional product notes or pack details"
             value={form.description}
             onChange={setField("description")}
-            className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+            className="sm-input min-h-18 py-2"
           />
         </div>
 
-        <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-700">
+        <label className="flex cursor-pointer items-center gap-2.5 rounded-control border border-outline bg-surface-muted/70 px-3.5 py-2.5 text-sm text-content">
           <input
             type="checkbox"
             checked={form.isActive}
             onChange={setField("isActive")}
-            className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+            className="h-4 w-4 rounded border-outline accent-primary-600"
           />
           <span>Active product (available for catalog &amp; billing)</span>
         </label>

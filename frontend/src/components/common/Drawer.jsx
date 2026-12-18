@@ -1,11 +1,12 @@
 import { useId, useRef } from "react";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { X } from "lucide-react";
 import { useDialogFocus } from "./useDialogFocus";
 
 export const Drawer = ({ isOpen, onClose, title, children }) => {
   const dialogRef = useRef(null);
   const titleId = useId();
+  const reducedMotion = useReducedMotion();
   useDialogFocus(isOpen, dialogRef, onClose);
 
   return (
@@ -13,19 +14,24 @@ export const Drawer = ({ isOpen, onClose, title, children }) => {
       {isOpen && (
         <div className="fixed inset-0 z-50 flex">
           <motion.div
-            initial={{ opacity: 0 }}
+            initial={reducedMotion ? false : { opacity: 0 }}
             animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
+            exit={reducedMotion ? undefined : { opacity: 0 }}
+            transition={{ duration: reducedMotion ? 0 : 0.18 }}
             onClick={onClose}
-            className="fixed inset-0 bg-neutral-900/40 backdrop-blur-xs"
+            className="fixed inset-0 bg-neutral-900/40 backdrop-blur-[2px]"
             aria-hidden="true"
           />
           <motion.aside
             ref={dialogRef}
-            initial={{ x: "-100%" }}
+            initial={reducedMotion ? false : { x: "-100%" }}
             animate={{ x: 0 }}
-            exit={{ x: "-100%" }}
-            transition={{ type: "spring", stiffness: 320, damping: 32 }}
+            exit={reducedMotion ? undefined : { x: "-100%" }}
+            transition={
+              reducedMotion
+                ? { duration: 0 }
+                : { type: "spring", stiffness: 340, damping: 34 }
+            }
             role="dialog"
             aria-modal="true"
             aria-labelledby={titleId}
@@ -37,10 +43,10 @@ export const Drawer = ({ isOpen, onClose, title, children }) => {
               <button
                 type="button"
                 onClick={onClose}
-                className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-control text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-control text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
                 aria-label="Close drawer"
               >
-                <X className="h-5 w-5" />
+                <X className="h-4.5 w-4.5" />
               </button>
             </div>
             <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3">{children}</div>

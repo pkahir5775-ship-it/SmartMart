@@ -144,7 +144,7 @@ export const NotificationsPage = () => {
           <ErrorState message={pageError || error} onRetry={refresh} />
         )}
         {actionError && (
-          <p role="alert" className="text-sm text-rose-600">{actionError}</p>
+          <p role="alert" className="text-sm font-medium text-danger-700">{actionError}</p>
         )}
         {displayedNotifications.length === 0 && !isLoading && !pageLoading ? (
           <EmptyState
@@ -161,22 +161,22 @@ export const NotificationsPage = () => {
             {displayedNotifications.map((item) => (
               <article
                 key={item._id}
-                className={`rounded-2xl border p-4 shadow-sm sm:p-5 ${
+                className={`rounded-card border p-4 shadow-card transition-colors sm:p-5 ${
                   item.isRead
-                    ? "border-slate-200 bg-white"
-                    : "border-indigo-200 bg-indigo-50/50"
+                    ? "border-outline bg-surface"
+                    : "border-primary-200 bg-primary-50/45"
                 }`}
               >
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
                       {!item.isRead && (
-                        <span className="h-2 w-2 shrink-0 rounded-full bg-indigo-600" />
+                        <span className="h-2 w-2 shrink-0 rounded-full bg-primary-600" />
                       )}
                       <button
                         type="button"
                         onClick={() => handleOpen(item)}
-                        className="text-left text-sm font-semibold text-slate-900 hover:text-indigo-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                        className="text-left text-sm font-semibold text-content hover:text-primary-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
                       >
                         {item.title}
                       </button>
@@ -184,10 +184,10 @@ export const NotificationsPage = () => {
                     <button
                       type="button"
                       onClick={() => handleOpen(item)}
-                      className="mt-1 block w-full text-left text-sm leading-6 text-slate-600 hover:text-slate-800"
+                      className="mt-1 block w-full text-left text-sm leading-6 text-neutral-600 hover:text-content"
                     >
                       {item.message}
-                      <span className="mt-2 block text-xs text-slate-400">
+                      <span className="mt-2 block text-xs text-content-muted">
                         {formatDate(item.createdAt)}
                       </span>
                     </button>

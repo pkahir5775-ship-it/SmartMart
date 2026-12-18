@@ -1,9 +1,10 @@
 import { useState } from "react";
-import { AlertCircle, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { Modal } from "../common/Modal";
 import { Input } from "../common/Input";
 import { Badge } from "../common/Badge";
 import { Button } from "../common/Button";
+import { NoticeBanner } from "../common/NoticeBanner";
 
 const getInitialLines = (po) =>
   (po.items || [])
@@ -123,15 +124,15 @@ const GrnReceiveBody = ({ po, onClose, onSubmit, submitting }) => {
 
   return (
     <form onSubmit={handleSubmit} noValidate className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-sm">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-card border border-outline bg-surface-muted/70 p-3.5 text-sm">
         <div>
-          <p className="font-mono font-bold text-slate-900">{po.poNumber}</p>
-          <p className="text-xs text-slate-500">
+          <p className="font-mono font-bold text-content">{po.poNumber}</p>
+          <p className="text-xs text-content-muted">
             Supplier: {po.supplierId?.name || "—"}
           </p>
         </div>
         <div className="text-right">
-          <p className="text-[11px] uppercase tracking-wide text-slate-400">
+          <p className="text-[11px] uppercase tracking-wide text-content-muted">
             Projected PO Status
           </p>
           <Badge tone={willBeFull ? "success" : "warning"}>{projectedStatus}</Badge>
@@ -139,30 +140,24 @@ const GrnReceiveBody = ({ po, onClose, onSubmit, submitting }) => {
       </div>
 
       {error && (
-        <div
-          className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-700"
-          role="alert"
-        >
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-          <span>{error}</span>
-        </div>
+        <NoticeBanner tone="error" message={error} />
       )}
 
       <div className="space-y-3">
         {lines.map((line, index) => (
           <div
             key={line.productId}
-            className="rounded-xl border border-slate-200 bg-white p-3.5"
+            className="rounded-card border border-outline bg-surface p-3.5"
           >
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <div>
-                <p className="text-sm font-semibold text-slate-900">
+                <p className="text-sm font-semibold text-content">
                   {line.productName}
                 </p>
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-content-muted">
                   SKU: {line.sku} • Ordered: {line.orderedQuantity} • Previously
                   Received: {line.previouslyReceived} •{" "}
-                  <span className="font-semibold text-indigo-700">
+                  <span className="font-semibold text-primary-700">
                     Remaining: {line.remainingQuantity}
                   </span>
                 </p>
@@ -221,7 +216,7 @@ const GrnReceiveBody = ({ po, onClose, onSubmit, submitting }) => {
       </div>
 
       <div className="space-y-1.5">
-        <label htmlFor="grnNotes" className="block text-sm font-medium text-slate-700">
+        <label htmlFor="grnNotes" className="block text-xs font-medium text-neutral-700">
           Receiving Notes (Optional)
         </label>
         <textarea
@@ -230,7 +225,7 @@ const GrnReceiveBody = ({ po, onClose, onSubmit, submitting }) => {
           placeholder="Challan/invoice number, package condition, or remarks..."
           value={notes}
           onChange={(e) => setNotes(e.target.value)}
-          className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+          className="sm-input min-h-18 py-2"
         />
       </div>
 

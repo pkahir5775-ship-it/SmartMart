@@ -1,11 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { motion, useReducedMotion } from "motion/react";
 import {
   AlertTriangle,
   ArrowRight,
   Boxes,
-  CalendarClock,
   IndianRupee,
   Package,
   Receipt,
@@ -26,6 +24,11 @@ import { PageTransition } from "../../components/motion/PageTransition";
 import { PageHeader } from "../../components/common/PageHeader";
 import { Badge } from "../../components/common/Badge";
 import { SalesTrendChart } from "../../components/analytics/SalesTrendChart";
+import { DashboardStatCard } from "../../components/dashboard/DashboardStatCard";
+import {
+  NearExpiryCard,
+  SectionHeading
+} from "../../components/dashboard/DashboardSectionPrimitives";
 import { LowStockOverview } from "../../components/dashboard/LowStockOverview";
 import { PoStatusBadge } from "../../components/purchases/PoStatusBadge";
 import { EmptyState } from "../../components/common/EmptyState";
@@ -50,14 +53,6 @@ const getLast30Days = () => {
   return { dateFrom: toDateString(start), dateTo: toDateString(end) };
 };
 
-const ICON_TONES = {
-  primary: "bg-primary-50 text-primary-700 ring-1 ring-primary-100",
-  success: "bg-success-50 text-success-700 ring-1 ring-success-200/70",
-  warning: "bg-warning-50 text-warning-700 ring-1 ring-warning-200/70",
-  danger: "bg-danger-50 text-danger-700 ring-1 ring-danger-200/70",
-  neutral: "bg-neutral-100 text-neutral-700 ring-1 ring-neutral-200/70"
-};
-
 const MANAGER_SHORTCUTS = [
   { to: "/pos", label: "POS Terminal", icon: ShoppingCart },
   { to: "/inventory", label: "Inventory & Batches", icon: Boxes },
@@ -65,90 +60,6 @@ const MANAGER_SHORTCUTS = [
   { to: "/stock-valuation", label: "Stock Valuation", icon: Scale },
   { to: "/gst-report", label: "GST Report", icon: Receipt }
 ];
-
-const MetricCard = ({ title, value, subtitle, icon: Icon, tone = "primary", delay = 0 }) => {
-  const reducedMotion = useReducedMotion();
-
-  return (
-    <motion.article
-      initial={reducedMotion ? false : { opacity: 0, y: 8 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{
-        duration: reducedMotion ? 0 : 0.22,
-        delay: reducedMotion ? 0 : delay,
-        ease: [0.22, 1, 0.36, 1]
-      }}
-      whileHover={reducedMotion ? undefined : { y: -2 }}
-      className="flex h-full min-w-0 flex-col justify-between rounded-card border border-outline bg-surface p-4 shadow-card transition-shadow duration-150 hover:border-primary-200/80 hover:shadow-md"
-    >
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h3 className="text-[11px] font-semibold uppercase tracking-wide text-content-muted">
-            {title}
-          </h3>
-          <p className="mt-2 break-words text-xl font-semibold tracking-tight text-content tabular-nums sm:text-2xl">
-            {value}
-          </p>
-        </div>
-        {Icon && (
-          <span
-            className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-control ${
-              ICON_TONES[tone] || ICON_TONES.primary
-            }`}
-          >
-            <Icon className="h-5 w-5" aria-hidden="true" />
-          </span>
-        )}
-      </div>
-      {subtitle && (
-        <p className="mt-2.5 text-xs leading-5 text-content-muted">{subtitle}</p>
-      )}
-    </motion.article>
-  );
-};
-
-const SectionHeading = ({ id, title, description, badge }) => (
-  <div className="flex flex-wrap items-start justify-between gap-3">
-    <div>
-      <h2 id={id} className="text-base font-semibold text-content">{title}</h2>
-      {description && (
-        <p className="mt-0.5 text-xs leading-5 text-content-muted">{description}</p>
-      )}
-    </div>
-    {badge}
-  </div>
-);
-
-const NearExpiryCard = ({ count }) => (
-  <Link
-    to="/inventory?filter=near-expiry"
-    aria-label="View all near-expiry batches"
-    className="group block min-w-0 rounded-card focus:outline-none focus-visible:ring-2 focus-visible:ring-warning-700 focus-visible:ring-offset-2"
-  >
-    <div className="flex h-full min-h-32 flex-col justify-between rounded-card border border-warning-200 bg-surface p-4 shadow-card transition-all duration-150 group-hover:-translate-y-0.5 group-hover:border-warning-700/40 group-hover:bg-warning-50/40 group-hover:shadow-md">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h3 className="text-[11px] font-semibold uppercase tracking-wide text-content-muted">
-            Near Expiry Products
-          </h3>
-          <p className="mt-2 text-2xl font-semibold tracking-tight text-content tabular-nums">
-            {count}
-          </p>
-          <p className="mt-1 text-xs leading-5 text-content-muted">
-            In-stock batches within the configured expiry window.
-          </p>
-        </div>
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-control bg-warning-50 text-warning-700 ring-1 ring-warning-200/70">
-          <CalendarClock className="h-5 w-5" aria-hidden="true" />
-        </span>
-      </div>
-      <span className="mt-4 inline-flex min-h-9 items-center justify-between gap-2 border-t border-warning-200/80 pt-3 text-sm font-semibold text-warning-800">
-        View All
-        <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
-      </span>
-    </div>
-  </Link>
-);
 
 export const StoreManagerDashboardPage = () => {
   const user = useAuthStore((state) => state.user);
@@ -416,7 +327,7 @@ export const StoreManagerDashboardPage = () => {
             <>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
                 {salesMetrics.map((metric, idx) => (
-                  <MetricCard key={metric.title} {...metric} delay={idx * 0.03} />
+                  <DashboardStatCard key={metric.title} {...metric} delay={idx * 0.03} />
                 ))}
               </div>
               <SalesTrendChart
@@ -449,7 +360,7 @@ export const StoreManagerDashboardPage = () => {
           ) : (
             <>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                <MetricCard
+                <DashboardStatCard
                   title="Total Products"
                   value={String(inventoryStats.totalProducts)}
                   subtitle={`${inventoryStats.totalStockUnits ?? 0} total units`}
@@ -457,7 +368,7 @@ export const StoreManagerDashboardPage = () => {
                   tone="success"
                   delay={0}
                 />
-                <MetricCard
+                <DashboardStatCard
                   title="Low / Out of Stock"
                   value={String(lowAndOutCount)}
                   subtitle={`${inventoryStats.outOfStockCount} out of stock; needs attention`}

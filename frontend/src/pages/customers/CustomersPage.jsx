@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { AnimatePresence, motion } from "motion/react";
-import { CheckCircle2, Edit2, Eye, Plus, Power, Search, Trash2, UserRound } from "lucide-react";
+import { Edit2, Eye, Plus, Power, Search, Trash2, UserRound } from "lucide-react";
 import {
   createCustomer,
   deleteCustomer,
@@ -13,7 +12,8 @@ import { Button } from "../../components/common/Button";
 import { ConfirmDialog } from "../../components/common/ConfirmDialog";
 import { EmptyState } from "../../components/common/EmptyState";
 import { ErrorState } from "../../components/common/ErrorState";
-import { LoadingState } from "../../components/common/LoadingState";
+import { LoadingState, TableSkeleton } from "../../components/common/LoadingState";
+import { NoticeBanner } from "../../components/common/NoticeBanner";
 import { PageBanner } from "../../components/common/PageHeader";
 import { Pagination } from "../../components/common/Pagination";
 import { Select } from "../../components/common/Select";
@@ -154,33 +154,16 @@ export const CustomersPage = () => {
           }
         />
 
-        <AnimatePresence initial={false}>
-          {notice && (
-            <motion.div
-              key="customer-notice"
-              initial={{ opacity: 0, y: -8 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
-              className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800"
-              role="status"
-            >
-              <CheckCircle2 className="h-4 w-4 shrink-0" />
-              <span className="flex-1">{notice}</span>
-              <button
-                type="button"
-                onClick={() => setNotice("")}
-                className="rounded px-2 py-1 text-xs font-semibold hover:bg-white"
-              >
-                Dismiss
-              </button>
-            </motion.div>
-          )}
-        </AnimatePresence>
+        <NoticeBanner
+          message={notice}
+          tone="success"
+          onDismiss={() => setNotice("")}
+        />
 
         <AnimatedCard>
-          <div className="mb-5 flex flex-col gap-3 rounded-2xl border border-slate-200/70 bg-slate-50/70 p-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="sm-filter-bar mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="group relative flex-1 sm:max-w-md">
-              <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400 group-focus-within:text-indigo-600" />
+              <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-neutral-400 transition-colors group-focus-within:text-primary-600" />
               <input
                 type="search"
                 value={search}
@@ -192,7 +175,7 @@ export const CustomersPage = () => {
                 maxLength={80}
                 placeholder="Search customer name or mobile..."
                 aria-label="Search customers by name or mobile"
-                className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pr-3.5 pl-10 text-sm text-slate-900 shadow-sm placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-4 focus:ring-indigo-500/10"
+                className="sm-input pl-10"
               />
             </div>
             <div className="w-full sm:w-48">
@@ -214,7 +197,14 @@ export const CustomersPage = () => {
           </div>
 
           {loading ? (
-            <LoadingState label="Loading customers..." />
+            <>
+              <div className="hidden lg:block">
+                <TableSkeleton rows={6} columns={6} />
+              </div>
+              <div className="lg:hidden">
+                <LoadingState label="Loading customers..." />
+              </div>
+            </>
           ) : error ? (
             <ErrorState
               message={error}
@@ -236,45 +226,45 @@ export const CustomersPage = () => {
             />
           ) : (
             <>
-              <div className="no-scrollbar hidden overflow-x-auto rounded-2xl border border-slate-200/80 bg-white shadow-xs lg:block">
+              <div className="sm-table-wrap hidden lg:block">
                 <table
-                  className="w-full text-left text-sm"
+                  className="sm-table"
                   data-pagination-content="customers"
                 >
-                  <thead className="border-b border-slate-200/80 bg-slate-50/80 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                  <thead>
                     <tr>
-                      <th className="px-4 py-3">Customer</th>
-                      <th className="px-3 py-3">Mobile</th>
-                      <th className="px-3 py-3">Email</th>
-                      <th className="px-3 py-3">Points</th>
-                      <th className="px-3 py-3">Status</th>
-                      <th className="px-4 py-3 text-right">Actions</th>
+                      <th className="pl-5">Customer</th>
+                      <th>Mobile</th>
+                      <th>Email</th>
+                      <th>Points</th>
+                      <th>Status</th>
+                      <th className="pr-5 text-right">Actions</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100">
+                  <tbody>
                     {customers.map((customer) => (
-                      <tr key={customer._id} className="hover:bg-indigo-50/40">
-                        <td className="px-4 py-3.5">
-                          <p className="font-semibold text-slate-900">{customer.name}</p>
-                          <p className="mt-0.5 max-w-xs truncate text-xs text-slate-500">
+                      <tr key={customer._id}>
+                        <td className="pl-5">
+                          <p className="font-semibold text-content">{customer.name}</p>
+                          <p className="mt-0.5 max-w-xs truncate text-xs text-content-muted">
                             {customer.address || "No address"}
                           </p>
                         </td>
-                        <td className="px-3 py-3.5 font-mono text-xs text-slate-700">
+                        <td className="font-mono text-xs text-neutral-700">
                           {customer.mobile}
                         </td>
-                        <td className="px-3 py-3.5 text-slate-600">
+                        <td className="text-neutral-600">
                           {customer.email || "—"}
                         </td>
-                        <td className="px-3 py-3.5 font-medium text-amber-700">
+                        <td className="font-semibold text-warning-700 tabular-nums">
                           {Number(customer.loyaltyPointsBalance) || 0}
                         </td>
-                        <td className="px-3 py-3.5">
+                        <td>
                           <Badge tone={customer.isActive ? "success" : "neutral"}>
                             {customer.isActive ? "Active" : "Archived"}
                           </Badge>
                         </td>
-                        <td className="px-4 py-3.5 text-right">
+                        <td className="pr-5 text-right">
                           <CustomerActions
                             customer={customer}
                             onHistory={() => setHistoryCustomerId(customer._id)}
@@ -298,17 +288,17 @@ export const CustomersPage = () => {
                 {customers.map((customer) => (
                   <article
                     key={customer._id}
-                    className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"
+                    className="sm-mobile-card min-w-0"
                   >
                     <div className="flex items-start gap-3">
-                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
+                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-control bg-primary-50 text-primary-700 ring-1 ring-primary-100">
                         <UserRound className="h-5 w-5" />
                       </span>
                       <div className="min-w-0 flex-1">
-                        <p className="truncate font-semibold text-slate-900">
+                        <p className="truncate font-semibold text-content">
                           {customer.name}
                         </p>
-                        <p className="mt-0.5 font-mono text-xs text-slate-600">
+                        <p className="mt-0.5 font-mono text-xs text-neutral-600">
                           {customer.mobile}
                         </p>
                       </div>
@@ -316,13 +306,13 @@ export const CustomersPage = () => {
                         {customer.isActive ? "Active" : "Archived"}
                       </Badge>
                     </div>
-                    <p className="mt-3 truncate text-xs text-slate-500">
+                    <p className="mt-3 truncate text-xs text-content-muted">
                       {customer.email || customer.address || "No optional details"}
                     </p>
-                    <p className="mt-2 text-xs font-medium text-amber-700">
+                    <p className="mt-2 text-xs font-medium text-warning-700 tabular-nums">
                       {Number(customer.loyaltyPointsBalance) || 0} loyalty points
                     </p>
-                    <div className="mt-3 grid grid-cols-3 gap-2 border-t border-slate-100 pt-3">
+                    <div className="mt-3 grid grid-cols-3 gap-2 border-t border-neutral-100 pt-3">
                       <Button
                         variant="outline"
                         size="sm"
@@ -352,19 +342,17 @@ export const CustomersPage = () => {
                 ))}
               </div>
 
-              <div className="mt-5 border-t border-slate-100 pt-4">
-                <Pagination
-                  page={pagination.page}
-                  totalPages={pagination.totalPages}
-                  total={pagination.total}
-                  onPageChange={(nextPage) => {
-                    setLoading(true);
-                    setPage(nextPage);
-                  }}
-                  scopeId="customers"
-                  scrollKey={JSON.stringify([search, status])}
-                />
-              </div>
+              <Pagination
+                page={pagination.page}
+                totalPages={pagination.totalPages}
+                total={pagination.total}
+                onPageChange={(nextPage) => {
+                  setLoading(true);
+                  setPage(nextPage);
+                }}
+                scopeId="customers"
+                scrollKey={JSON.stringify([search, status])}
+              />
             </>
           )}
         </AnimatedCard>
@@ -401,11 +389,11 @@ export const CustomersPage = () => {
 };
 
 const CustomerActions = ({ customer, onHistory, onEdit, onStatus }) => (
-  <div className="inline-flex items-center gap-1">
+  <div className="inline-flex items-center gap-0.5">
     <button
       type="button"
       onClick={onHistory}
-      className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-indigo-600"
+      className="sm-icon-btn hover:bg-primary-50 hover:text-primary-700"
       aria-label={`View purchase history for ${customer.name}`}
       title="Purchase history"
     >
@@ -414,7 +402,7 @@ const CustomerActions = ({ customer, onHistory, onEdit, onStatus }) => (
     <button
       type="button"
       onClick={onEdit}
-      className="rounded-lg p-2 text-slate-500 hover:bg-indigo-50 hover:text-indigo-600"
+      className="sm-icon-btn hover:bg-primary-50 hover:text-primary-700"
       aria-label={`Edit ${customer.name}`}
       title="Edit customer"
     >
@@ -423,10 +411,10 @@ const CustomerActions = ({ customer, onHistory, onEdit, onStatus }) => (
     <button
       type="button"
       onClick={onStatus}
-      className={`rounded-lg p-2 ${
+      className={`sm-icon-btn ${
         customer.isActive
-          ? "text-rose-500 hover:bg-rose-50"
-          : "text-emerald-600 hover:bg-emerald-50"
+          ? "text-danger-600 hover:bg-danger-50 hover:text-danger-700"
+          : "text-success-600 hover:bg-success-50 hover:text-success-700"
       }`}
       aria-label={customer.isActive ? `Delete ${customer.name}` : `Reactivate ${customer.name}`}
       title={customer.isActive ? "Archive customer" : "Reactivate customer"}

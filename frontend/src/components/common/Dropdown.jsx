@@ -7,7 +7,7 @@ import {
   useRef,
   useState
 } from "react";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 
 export const Dropdown = ({
   trigger,
@@ -20,6 +20,7 @@ export const Dropdown = ({
   const containerRef = useRef(null);
   const triggerId = useId();
   const contentId = useId();
+  const reducedMotion = useReducedMotion();
   const renderedTrigger = typeof trigger === "function" ? trigger(open) : trigger;
 
   useEffect(() => {
@@ -82,10 +83,10 @@ export const Dropdown = ({
       <AnimatePresence>
         {open && (
           <motion.div
-            initial={{ opacity: 0, y: 6, scale: 0.97 }}
+            initial={reducedMotion ? false : { opacity: 0, y: 6, scale: 0.97 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 6, scale: 0.97 }}
-            transition={{ duration: 0.15, ease: "easeOut" }}
+            exit={reducedMotion ? undefined : { opacity: 0, y: 6, scale: 0.97 }}
+            transition={{ duration: reducedMotion ? 0 : 0.15, ease: "easeOut" }}
             id={contentId}
             aria-labelledby={triggerId}
             className={`absolute z-50 mt-2 max-h-[min(80dvh,32rem)] max-w-[calc(100vw-1rem)] overflow-y-auto ${widthClass} ${

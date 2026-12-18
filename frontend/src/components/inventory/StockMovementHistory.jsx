@@ -1,12 +1,11 @@
 import { useEffect, useState } from "react";
-import { motion } from "motion/react";
 import { Search } from "lucide-react";
 import { getStockMovements } from "../../api/inventory.api";
 import { useDebounce } from "../../hooks/useDebounce";
 import { formatDate } from "../../utils/formatDate";
 import { Badge } from "../common/Badge";
 import { Select } from "../common/Select";
-import { LoadingState } from "../common/LoadingState";
+import { LoadingState, TableSkeleton } from "../common/LoadingState";
 import { EmptyState } from "../common/EmptyState";
 import { ErrorState } from "../common/ErrorState";
 import { Pagination } from "../common/Pagination";
@@ -74,9 +73,9 @@ export const StockMovementHistory = ({ refreshKey = 0 }) => {
 
   return (
     <div>
-      <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="relative flex-1 sm:max-w-sm">
-          <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
+      <div className="sm-filter-bar mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="group relative flex-1 sm:max-w-sm">
+          <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-neutral-400 transition-colors group-focus-within:text-primary-600" />
           <input
             type="search"
             value={search}
@@ -85,7 +84,7 @@ export const StockMovementHistory = ({ refreshKey = 0 }) => {
               setPage(1);
             }}
             placeholder="Search by product, SKU, reason, or batch..."
-            className="w-full rounded-lg border border-slate-300 bg-white py-2.5 pr-3.5 pl-10 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+            className="sm-input pl-10"
           />
         </div>
 
@@ -103,7 +102,14 @@ export const StockMovementHistory = ({ refreshKey = 0 }) => {
       </div>
 
       {loading ? (
-        <LoadingState label="Loading movement history..." />
+        <>
+          <div className="hidden lg:block">
+            <TableSkeleton rows={6} columns={7} />
+          </div>
+          <div className="lg:hidden">
+            <LoadingState label="Loading movement history..." />
+          </div>
+        </>
       ) : error ? (
         <ErrorState message={error} />
       ) : movements.length === 0 ? (
@@ -115,70 +121,64 @@ export const StockMovementHistory = ({ refreshKey = 0 }) => {
         <>
           {/* Desktop Table */}
           <div
-            className="hidden overflow-x-auto lg:block"
+            className="sm-table-wrap hidden lg:block"
             data-pagination-content="stock-movements"
           >
-            <table className="w-full text-left text-sm">
+            <table className="sm-table">
               <thead>
-                <tr className="border-b border-slate-200 text-xs font-semibold uppercase tracking-wide text-slate-500">
-                  <th className="py-3 pr-4">Product</th>
-                  <th className="px-3 py-3">Type</th>
-                  <th className="px-3 py-3 text-right">Qty</th>
-                  <th className="px-3 py-3 text-center">Prev → New</th>
-                  <th className="px-3 py-3">Reason / Ref</th>
-                  <th className="px-3 py-3">User</th>
-                  <th className="py-3 pl-3 text-right">Date</th>
+                <tr>
+                  <th className="pl-5">Product</th>
+                  <th>Type</th>
+                  <th className="text-right">Qty</th>
+                  <th className="text-center">Prev → New</th>
+                  <th>Reason / Ref</th>
+                  <th>User</th>
+                  <th className="pr-5 text-right">Date</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
-                {movements.map((m, idx) => (
-                  <motion.tr
-                    key={m._id}
-                    initial={{ opacity: 0, y: 4 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.16, delay: 0.02 * idx }}
-                    className="hover:bg-slate-50"
-                  >
-                    <td className="py-3 pr-4">
-                      <p className="font-semibold text-slate-900">
+              <tbody>
+                {movements.map((m) => (
+                  <tr key={m._id}>
+                    <td className="pl-5">
+                      <p className="font-semibold text-content">
                         {m.productId?.name || "Unknown Product"}
                       </p>
-                      <p className="text-xs text-slate-400">
+                      <p className="text-xs text-content-muted">
                         {m.productId?.sku || "—"}
                         {m.batchNo ? ` • Batch ${m.batchNo}` : ""}
                       </p>
                     </td>
-                    <td className="px-3 py-3">
+                    <td>
                       <Badge tone={MOVEMENT_TONES[m.movementType] || "neutral"}>
                         {m.movementType.replaceAll("_", " ")}
                       </Badge>
                     </td>
-                    <td className="px-3 py-3 text-right font-bold">
+                    <td className="text-right font-semibold tabular-nums">
                       <span
                         className={
-                          m.quantityDelta >= 0 ? "text-emerald-700" : "text-rose-700"
+                          m.quantityDelta >= 0 ? "text-success-700" : "text-danger-700"
                         }
                       >
                         {m.quantityDelta >= 0 ? `+${m.quantityDelta}` : m.quantityDelta}
                       </span>
                     </td>
-                    <td className="px-3 py-3 text-center font-mono text-xs text-slate-600">
+                    <td className="text-center font-mono text-xs text-neutral-600 tabular-nums">
                       {m.previousStock} → {m.updatedStock}
                     </td>
-                    <td className="px-3 py-3 text-xs text-slate-600">
+                    <td className="text-xs text-neutral-600">
                       <p>{m.reason || "—"}</p>
-                      <p className="text-slate-400">
+                      <p className="text-content-muted">
                         {m.referenceType}
                         {m.referenceId ? ` #${m.referenceId}` : ""}
                       </p>
                     </td>
-                    <td className="px-3 py-3 text-xs text-slate-600">
+                    <td className="text-xs text-neutral-600">
                       {m.createdBy?.name || "System"}
                     </td>
-                    <td className="py-3 pl-3 text-right text-xs text-slate-500">
+                    <td className="pr-5 text-right text-xs text-content-muted">
                       {formatDate(m.createdAt)}
                     </td>
-                  </motion.tr>
+                  </tr>
                 ))}
               </tbody>
             </table>
@@ -192,35 +192,35 @@ export const StockMovementHistory = ({ refreshKey = 0 }) => {
             {movements.map((m) => (
               <div
                 key={m._id}
-                className="rounded-xl border border-slate-200 bg-slate-50/60 p-4 text-xs"
+                className="sm-mobile-card text-xs"
               >
                 <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <p className="text-sm font-semibold text-slate-900">
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold text-content">
                       {m.productId?.name || "Unknown Product"}
                     </p>
-                    <p className="text-slate-500">{m.productId?.sku}</p>
+                    <p className="text-content-muted">{m.productId?.sku}</p>
                   </div>
                   <Badge tone={MOVEMENT_TONES[m.movementType] || "neutral"}>
                     {m.movementType.replaceAll("_", " ")}
                   </Badge>
                 </div>
-                <div className="mt-2.5 flex items-center justify-between">
-                  <span className="font-mono text-slate-600">
+                <div className="mt-2.5 flex items-center justify-between rounded-control bg-surface-muted px-3 py-2">
+                  <span className="font-mono text-neutral-600 tabular-nums">
                     {m.previousStock} → {m.updatedStock}
                   </span>
                   <span
-                    className={`text-sm font-bold ${
-                      m.quantityDelta >= 0 ? "text-emerald-700" : "text-rose-700"
+                    className={`text-sm font-bold tabular-nums ${
+                      m.quantityDelta >= 0 ? "text-success-700" : "text-danger-700"
                     }`}
                   >
                     {m.quantityDelta >= 0 ? `+${m.quantityDelta}` : m.quantityDelta}
                   </span>
                 </div>
-                <p className="mt-1.5 text-slate-600">
+                <p className="mt-2 text-neutral-600">
                   {m.reason || "—"} • {m.referenceType}
                 </p>
-                <p className="mt-1 text-slate-400">
+                <p className="mt-1 text-content-muted">
                   {m.createdBy?.name || "System"} • {formatDate(m.createdAt)}
                 </p>
               </div>

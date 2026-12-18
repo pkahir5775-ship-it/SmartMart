@@ -43,7 +43,7 @@ export const SafeProductImage = ({
   src,
   alt = "",
   className = "h-12 w-12 rounded-lg object-cover",
-  fallbackClassName = "flex h-12 w-12 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600",
+  fallbackClassName = "flex h-12 w-12 items-center justify-center rounded-lg bg-primary-50 text-primary-600",
   iconClassName = "h-5 w-5"
 }) => (
   <ProductImageContent

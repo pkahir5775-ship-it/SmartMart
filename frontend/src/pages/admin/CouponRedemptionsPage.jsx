@@ -15,7 +15,12 @@ import { Badge } from "../../components/common/Badge";
 import { Button } from "../../components/common/Button";
 import { EmptyState } from "../../components/common/EmptyState";
 import { ErrorState } from "../../components/common/ErrorState";
-import { LoadingState } from "../../components/common/LoadingState";
+import {
+  DashboardSkeleton,
+  LoadingState,
+  TableSkeleton
+} from "../../components/common/LoadingState";
+import { Modal } from "../../components/common/Modal";
 import { PageBanner } from "../../components/common/PageHeader";
 import { PageTransition } from "../../components/motion/PageTransition";
 import { Pagination } from "../../components/common/Pagination";
@@ -24,8 +29,7 @@ import { formatCurrency } from "../../utils/formatCurrency";
 import { DASHBOARD_EVENTS } from "../../constants/dashboardEvents";
 import { useDashboardSync } from "../../providers/RealtimeContext";
 
-const INPUT_CLASS =
-  "h-11 w-full rounded-control border border-outline bg-surface px-3 text-sm text-content outline-none transition-colors hover:border-neutral-300 focus:border-primary-600 focus:ring-4 focus:ring-primary-600/10";
+const INPUT_CLASS = "sm-input";
 
 const localDateString = (date) => {
   const year = date.getFullYear();
@@ -244,10 +248,10 @@ export const CouponRedemptionsPage = () => {
           }
         />
 
-        <section className="rounded-card border border-outline bg-surface p-4 shadow-card sm:p-5">
+        <section className="sm-filter-bar">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <label>
-              <span className="mb-1.5 block text-xs font-medium text-slate-600">
+              <span className="mb-1.5 block text-xs font-medium text-content-muted">
                 Coupon code
               </span>
               <input
@@ -260,7 +264,7 @@ export const CouponRedemptionsPage = () => {
               />
             </label>
             <label>
-              <span className="mb-1.5 block text-xs font-medium text-slate-600">
+              <span className="mb-1.5 block text-xs font-medium text-content-muted">
                 Sale number
               </span>
               <input
@@ -273,7 +277,7 @@ export const CouponRedemptionsPage = () => {
               />
             </label>
             <label>
-              <span className="mb-1.5 block text-xs font-medium text-slate-600">
+              <span className="mb-1.5 block text-xs font-medium text-content-muted">
                 Cashier
               </span>
               <input
@@ -286,7 +290,7 @@ export const CouponRedemptionsPage = () => {
               />
             </label>
             <label>
-              <span className="mb-1.5 block text-xs font-medium text-slate-600">
+              <span className="mb-1.5 block text-xs font-medium text-content-muted">
                 Customer
               </span>
               <input
@@ -299,7 +303,7 @@ export const CouponRedemptionsPage = () => {
               />
             </label>
             <label>
-              <span className="mb-1.5 block text-xs font-medium text-slate-600">
+              <span className="mb-1.5 block text-xs font-medium text-content-muted">
                 From date
               </span>
               <input
@@ -317,7 +321,7 @@ export const CouponRedemptionsPage = () => {
               />
             </label>
             <label>
-              <span className="mb-1.5 block text-xs font-medium text-slate-600">
+              <span className="mb-1.5 block text-xs font-medium text-content-muted">
                 To date
               </span>
               <input
@@ -346,7 +350,7 @@ export const CouponRedemptionsPage = () => {
         {analyticsError ? (
           <ErrorState message={analyticsError} />
         ) : analyticsLoading ? (
-          <LoadingState label="Loading coupon analytics..." />
+          <DashboardSkeleton cards={3} />
         ) : analytics ? (
           <>
             <section className="grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4">
@@ -374,36 +378,36 @@ export const CouponRedemptionsPage = () => {
             </section>
 
             <section className="grid gap-4 lg:grid-cols-2">
-              <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-                <div className="border-b border-slate-100 px-4 py-3.5 sm:px-5">
-                  <h2 className="text-base font-semibold text-slate-900">
+              <div className="overflow-hidden rounded-card border border-outline bg-surface shadow-card">
+                <div className="border-b border-outline px-4 py-3.5 sm:px-5">
+                  <h2 className="text-base font-semibold text-content">
                     Most redeemed coupons
                   </h2>
                 </div>
                 {analytics.mostRedeemedCoupons.length === 0 ? (
-                  <p className="px-5 py-8 text-sm text-slate-500">
+                  <p className="px-5 py-8 text-sm text-content-muted">
                     No coupon redemptions in this date range.
                   </p>
                 ) : (
                   <div className="overflow-x-auto">
-                    <table className="w-full min-w-[460px] text-left text-sm">
-                      <thead className="bg-slate-50 text-xs text-slate-500">
+                    <table className="sm-table min-w-[420px]">
+                      <thead>
                         <tr>
-                          <th className="px-4 py-3">Coupon</th>
-                          <th className="px-4 py-3">Redemptions</th>
-                          <th className="px-4 py-3">Discount</th>
+                          <th>Coupon</th>
+                          <th className="text-right">Redemptions</th>
+                          <th className="text-right">Discount</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-slate-100">
+                      <tbody>
                         {analytics.mostRedeemedCoupons.map((coupon) => (
                           <tr key={coupon.couponId}>
-                            <td className="px-4 py-3 font-semibold text-slate-800">
+                            <td className="font-semibold text-content">
                               {coupon.couponCode}
                             </td>
-                            <td className="px-4 py-3 text-slate-600">
+                            <td className="text-right text-content-muted tabular-nums">
                               {coupon.redemptionCount}
                             </td>
-                            <td className="px-4 py-3 text-slate-600">
+                            <td className="text-right font-medium text-content tabular-nums">
                               {formatCurrency(coupon.totalDiscount)}
                             </td>
                           </tr>
@@ -414,12 +418,12 @@ export const CouponRedemptionsPage = () => {
                 )}
               </div>
 
-              <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
-                <h2 className="text-base font-semibold text-slate-900">
+              <div className="rounded-card border border-outline bg-surface p-4 shadow-card sm:p-5">
+                <h2 className="text-base font-semibold text-content">
                   Coupons with zero redemptions
                 </h2>
                 {analytics.zeroRedemptionCoupons.length === 0 ? (
-                  <p className="mt-3 text-sm text-slate-500">
+                  <p className="mt-3 text-sm text-content-muted">
                     Every coupon has been redeemed.
                   </p>
                 ) : (
@@ -434,39 +438,39 @@ export const CouponRedemptionsPage = () => {
               </div>
             </section>
 
-            <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-              <div className="border-b border-slate-100 px-4 py-3.5 sm:px-5">
-                <h2 className="text-base font-semibold text-slate-900">
+            <section className="overflow-hidden rounded-card border border-outline bg-surface shadow-card">
+              <div className="border-b border-outline px-4 py-3.5 sm:px-5">
+                <h2 className="text-base font-semibold text-content">
                   Coupon-wise performance
                 </h2>
-                <p className="mt-1 text-xs text-slate-500">
+                <p className="mt-1 text-xs text-content-muted">
                   Successful redemptions and actual discount totals for every coupon.
                 </p>
               </div>
               {analytics.couponStats.length === 0 ? (
-                <p className="px-5 py-8 text-sm text-slate-500">
+                <p className="px-5 py-8 text-sm text-content-muted">
                   No coupon records are available.
                 </p>
               ) : (
                 <div className="overflow-x-auto">
-                  <table className="w-full min-w-[520px] text-left text-sm">
-                    <thead className="bg-slate-50 text-xs text-slate-500">
+                  <table className="sm-table min-w-[480px]">
+                    <thead>
                       <tr>
-                        <th className="px-4 py-3">Coupon</th>
-                        <th className="px-4 py-3">Redemptions</th>
-                        <th className="px-4 py-3">Total discount</th>
+                        <th>Coupon</th>
+                        <th className="text-right">Redemptions</th>
+                        <th className="text-right">Total discount</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100">
+                    <tbody>
                       {analytics.couponStats.map((coupon) => (
                         <tr key={coupon.couponId}>
-                          <td className="px-4 py-3 font-semibold text-slate-800">
+                          <td className="font-semibold text-content">
                             {coupon.couponCode}
                           </td>
-                          <td className="px-4 py-3 text-slate-600">
+                          <td className="text-right text-content-muted tabular-nums">
                             {coupon.redemptionCount}
                           </td>
-                          <td className="px-4 py-3 text-slate-600">
+                          <td className="text-right font-medium text-content tabular-nums">
                             {formatCurrency(coupon.totalDiscount)}
                           </td>
                         </tr>
@@ -485,7 +489,7 @@ export const CouponRedemptionsPage = () => {
             onRetry={() => setRefreshKey((current) => current + 1)}
           />
         ) : historyLoading ? (
-          <LoadingState label="Loading coupon redemption history..." />
+          <TableSkeleton rows={6} columns={7} />
         ) : redemptions.length === 0 ? (
           <EmptyState
             title="No coupon redemptions found"
@@ -547,11 +551,11 @@ export const CouponRedemptionsPage = () => {
             </div>
 
             <div
-              className="divide-y divide-neutral-100 lg:hidden"
+              className="space-y-2.5 p-3 lg:hidden"
               data-pagination-content="coupon-redemptions"
             >
               {redemptions.map((redemption) => (
-                <article key={redemption._id} className="space-y-2 p-4">
+                <article key={redemption._id} className="sm-mobile-card space-y-2">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <p className="font-semibold text-content">{redemption.couponCode}</p>
@@ -561,7 +565,7 @@ export const CouponRedemptionsPage = () => {
                       -{formatCurrency(redemption.discountAmount)}
                     </span>
                   </div>
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-content-muted">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-outline pt-2 text-xs text-content-muted">
                     <span>
                       {redemption.customerName || "Walk-in Customer"} · {redemption.cashierName}
                     </span>
@@ -578,7 +582,7 @@ export const CouponRedemptionsPage = () => {
               ))}
             </div>
 
-            <div className="px-4 pb-4">
+            <div className="border-t border-outline px-4 py-3">
               <Pagination
                 page={pagination?.page || page}
                 totalPages={pagination?.totalPages || 1}
@@ -592,59 +596,35 @@ export const CouponRedemptionsPage = () => {
         )}
       </div>
 
-      {(detailLoading || detailError || selectedRedemption) && (
-        <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-neutral-900/40 p-0 backdrop-blur-xs sm:items-center sm:p-6"
-          role="presentation"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) closeDetails();
-          }}
-        >
-          <section
-            role="dialog"
-            aria-modal="true"
-            aria-label="Coupon redemption details"
-            className="max-h-[90dvh] w-full max-w-xl overflow-y-auto overscroll-contain rounded-t-2xl border border-outline bg-surface p-5 shadow-overlay sm:rounded-card sm:p-6"
-          >
-            <div className="mb-5 flex items-start justify-between gap-3">
-              <div>
-                <h2 className="text-lg font-bold text-slate-900">
-                  Redemption details
-                </h2>
-                {selectedRedemption && (
-                  <p className="mt-1 text-sm text-slate-500">
-                    {selectedRedemption.couponCode} · {selectedRedemption.saleNumber}
-                  </p>
-                )}
+      <Modal
+        isOpen={Boolean(detailLoading || detailError || selectedRedemption)}
+        onClose={closeDetails}
+        title="Redemption details"
+        subtitle={
+          selectedRedemption
+            ? `${selectedRedemption.couponCode} · ${selectedRedemption.saleNumber}`
+            : undefined
+        }
+        maxWidth="max-w-xl"
+        centered
+      >
+        {detailLoading ? (
+          <LoadingState label="Loading redemption details..." />
+        ) : detailError ? (
+          <ErrorState message={detailError} />
+        ) : selectedRedemption ? (
+          <dl className="grid grid-cols-1 gap-3 rounded-card border border-outline bg-surface-muted/70 p-4 text-sm sm:grid-cols-2">
+            {detailRows(selectedRedemption).map(([label, value]) => (
+              <div key={label}>
+                <dt className="text-xs text-content-muted">{label}</dt>
+                <dd className="mt-1 break-words font-medium text-content">
+                  {value}
+                </dd>
               </div>
-              <Button
-                variant="outline"
-                size="sm"
-                aria-label="Close details"
-                onClick={closeDetails}
-              >
-                <X className="h-4 w-4" />
-              </Button>
-            </div>
-            {detailLoading ? (
-              <LoadingState label="Loading redemption details..." />
-            ) : detailError ? (
-              <ErrorState message={detailError} />
-            ) : selectedRedemption ? (
-              <dl className="grid grid-cols-1 gap-3 rounded-xl bg-slate-50 p-4 text-sm sm:grid-cols-2">
-                {detailRows(selectedRedemption).map(([label, value]) => (
-                  <div key={label}>
-                    <dt className="text-xs text-slate-500">{label}</dt>
-                    <dd className="mt-1 break-words font-medium text-slate-800">
-                      {value}
-                    </dd>
-                  </div>
-                ))}
-              </dl>
-            ) : null}
-          </section>
-        </div>
-      )}
+            ))}
+          </dl>
+        ) : null}
+      </Modal>
     </PageTransition>
   );
 };

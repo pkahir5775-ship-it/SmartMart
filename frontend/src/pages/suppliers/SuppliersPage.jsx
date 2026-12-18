@@ -1,7 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { AnimatePresence, motion } from "motion/react";
 import {
-  CheckCircle2,
   Edit2,
   Eye,
   Plus,
@@ -22,10 +20,11 @@ import { PageBanner } from "../../components/common/PageHeader";
 import { Button } from "../../components/common/Button";
 import { Badge } from "../../components/common/Badge";
 import { Select } from "../../components/common/Select";
-import { LoadingState } from "../../components/common/LoadingState";
+import { LoadingState, TableSkeleton } from "../../components/common/LoadingState";
 import { EmptyState } from "../../components/common/EmptyState";
 import { ErrorState } from "../../components/common/ErrorState";
 import { ConfirmDialog } from "../../components/common/ConfirmDialog";
+import { NoticeBanner } from "../../components/common/NoticeBanner";
 import { Pagination } from "../../components/common/Pagination";
 import { SupplierFormModal } from "../../components/suppliers/SupplierFormModal";
 import { SupplierHistoryModal } from "../../components/suppliers/SupplierHistoryModal";
@@ -148,38 +147,17 @@ export const SuppliersPage = () => {
           }
         />
 
-        <AnimatePresence initial={false}>
-          {notice && (
-            <motion.div
-              key="notice"
-              initial={{ opacity: 0, y: -10, scale: 0.98 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: -10, scale: 0.98 }}
-              transition={{ duration: 0.22, ease: "easeOut" }}
-              className="flex items-center justify-between gap-3 rounded-2xl border border-emerald-200/70 bg-gradient-to-r from-emerald-50 to-teal-50 px-4 py-3 text-sm text-emerald-800 shadow-sm shadow-emerald-500/10"
-            >
-              <div className="flex min-w-0 items-center gap-3">
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-emerald-500 text-white shadow-md shadow-emerald-500/30">
-                  <CheckCircle2 className="h-4 w-4" />
-                </span>
-                <span className="font-medium break-words">{notice}</span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setNotice("")}
-                className="shrink-0 rounded-lg px-3 py-1.5 text-xs font-semibold text-emerald-700 transition-all hover:bg-white hover:shadow-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 active:scale-95"
-              >
-                Dismiss
-              </button>
-            </motion.div>
-          )}
-        </AnimatePresence>
+        <NoticeBanner
+          message={notice}
+          tone="success"
+          onDismiss={() => setNotice("")}
+        />
 
         <AnimatedCard>
           {/* Filter Bar */}
-          <div className="mb-6 flex flex-col gap-3 rounded-2xl border border-slate-200/70 bg-slate-50/70 p-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="sm-filter-bar mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="group relative flex-1 sm:max-w-md">
-              <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400 transition-colors group-focus-within:text-indigo-600" />
+              <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-neutral-400 transition-colors group-focus-within:text-primary-600" />
               <input
                 type="search"
                 value={search}
@@ -188,7 +166,7 @@ export const SuppliersPage = () => {
                   setPage(1);
                 }}
                 placeholder="Search supplier name, email, phone, GSTIN..."
-                className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pr-3.5 pl-10 text-sm text-slate-900 shadow-sm transition-all duration-200 placeholder:text-slate-400 hover:border-slate-300 focus:border-indigo-500 focus:shadow-md focus:shadow-indigo-500/10 focus:outline-none focus:ring-4 focus:ring-indigo-500/10"
+                className="sm-input pl-10"
               />
             </div>
 
@@ -210,7 +188,14 @@ export const SuppliersPage = () => {
           </div>
 
           {loading ? (
-            <LoadingState label="Loading suppliers..." />
+            <>
+              <div className="hidden lg:block">
+                <TableSkeleton rows={6} columns={7} />
+              </div>
+              <div className="lg:hidden">
+                <LoadingState label="Loading suppliers..." />
+              </div>
+            </>
           ) : error ? (
             <ErrorState
               message={error}
@@ -236,106 +221,90 @@ export const SuppliersPage = () => {
           ) : (
             <>
               {/* Desktop Table */}
-              <div className="hidden overflow-x-auto rounded-2xl border border-slate-200/80 bg-white shadow-sm lg:block">
+              <div className="sm-table-wrap hidden lg:block">
                 <table
-                  className="w-full text-left text-sm"
+                  className="sm-table"
                   data-pagination-content="suppliers"
                 >
                   <thead>
-                    <tr className="border-b border-slate-200/80 bg-gradient-to-r from-slate-50 via-indigo-50/40 to-slate-50 text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
-                      <th className="py-3.5 pr-4 pl-5">Supplier</th>
-                      <th className="px-3 py-3.5">Contact Person</th>
-                      <th className="px-3 py-3.5">Email</th>
-                      <th className="px-3 py-3.5">Phone</th>
-                      <th className="px-3 py-3.5">GSTIN</th>
-                      <th className="px-3 py-3.5 text-center">Status</th>
-                      <th className="py-3.5 pr-5 pl-3 text-right">Actions</th>
+                    <tr>
+                      <th className="pl-5">Supplier</th>
+                      <th>Contact Person</th>
+                      <th>Email</th>
+                      <th>Phone</th>
+                      <th>GSTIN</th>
+                      <th className="text-center">Status</th>
+                      <th className="pr-5 text-right">Actions</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {suppliers.map((sup, idx) => (
-                      <motion.tr
-                        key={sup._id}
-                        initial={{ opacity: 0, y: 8 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{
-                          duration: 0.25,
-                          delay: 0.035 * idx,
-                          ease: "easeOut",
-                        }}
-                        className="group transition-colors duration-200 hover:bg-indigo-50/40"
-                      >
-                        <td className="py-4 pr-4 pl-5">
-                          <div className="flex items-center gap-3.5">
-                            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-50 to-violet-100 text-indigo-600 ring-1 ring-inset ring-indigo-100 transition-all duration-300 group-hover:scale-110 group-hover:from-indigo-600 group-hover:to-violet-600 group-hover:text-white group-hover:shadow-md group-hover:shadow-indigo-500/30">
+                  <tbody>
+                    {suppliers.map((sup) => (
+                      <tr key={sup._id}>
+                        <td className="pl-5">
+                          <div className="flex items-center gap-3">
+                            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-control bg-primary-50 text-primary-700 ring-1 ring-inset ring-primary-100">
                               <Truck className="h-[18px] w-[18px]" />
                             </div>
-                            <div>
-                              <p className="font-semibold text-slate-900 transition-colors group-hover:text-indigo-700">
+                            <div className="min-w-0">
+                              <p className="font-semibold text-content">
                                 {sup.name}
                               </p>
-                              <p className="mt-0.5 text-xs text-slate-400">
+                              <p className="mt-0.5 text-xs text-content-muted">
                                 {sup.companyName || sup.city || "—"}
                               </p>
                             </div>
                           </div>
                         </td>
-                        <td className="px-3 py-4 font-medium text-slate-700">
+                        <td className="font-medium text-neutral-700">
                           {sup.contactPerson}
                         </td>
-                        <td className="px-3 py-4 text-slate-600">
+                        <td className="text-neutral-600">
                           {sup.email}
                         </td>
-                        <td className="px-3 py-4 font-mono text-xs whitespace-nowrap text-slate-700">
+                        <td className="font-mono text-xs whitespace-nowrap text-neutral-700">
                           {sup.phone}
                         </td>
-                        <td className="px-3 py-4">
+                        <td>
                           {sup.gstin ? (
-                            <span className="rounded-lg bg-slate-100 px-2 py-1 font-mono text-xs text-slate-700 ring-1 ring-inset ring-slate-200/70 transition-colors group-hover:bg-white">
+                            <span className="rounded-md bg-neutral-100 px-2 py-1 font-mono text-xs text-neutral-700 ring-1 ring-inset ring-outline">
                               {sup.gstin}
                             </span>
                           ) : (
-                            <span className="text-slate-400">—</span>
+                            <span className="text-neutral-400">—</span>
                           )}
                         </td>
-                        <td className="px-3 py-4 text-center">
+                        <td className="text-center">
                           <Badge tone={sup.isActive ? "success" : "neutral"}>
                             {sup.isActive ? "Active" : "Inactive"}
                           </Badge>
                         </td>
-                        <td className="py-4 pr-5 pl-3 text-right">
-                          <div className="inline-flex items-center gap-0.5 rounded-xl border border-slate-200/70 bg-white p-1 shadow-sm transition-shadow group-hover:shadow-md">
-                            <motion.button
+                        <td className="pr-5 text-right">
+                          <div className="inline-flex items-center gap-0.5">
+                            <button
                               type="button"
-                              whileHover={{ y: -2 }}
-                              whileTap={{ scale: 0.88 }}
                               onClick={() => setHistorySupplierId(sup._id)}
-                              className="rounded-lg p-2 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                              className="sm-icon-btn"
                               title="View details & purchase history"
                               aria-label="View details and purchase history"
                             >
                               <Eye className="h-4 w-4" />
-                            </motion.button>
-                            <motion.button
+                            </button>
+                            <button
                               type="button"
-                              whileHover={{ y: -2 }}
-                              whileTap={{ scale: 0.88 }}
                               onClick={() => {
                                 setEditingSupplier(sup);
                                 setFormOpen(true);
                               }}
-                              className="rounded-lg p-2 text-slate-500 transition-colors hover:bg-indigo-50 hover:text-indigo-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                              className="sm-icon-btn hover:bg-primary-50 hover:text-primary-700"
                               title="Edit supplier"
                               aria-label="Edit supplier"
                             >
                               <Edit2 className="h-4 w-4" />
-                            </motion.button>
-                            <motion.button
+                            </button>
+                            <button
                               type="button"
-                              whileHover={{ y: -2 }}
-                              whileTap={{ scale: 0.88 }}
                               onClick={() => setConfirmSupplier(sup)}
-                              className="rounded-lg p-2 text-slate-500 transition-colors hover:bg-amber-50 hover:text-amber-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
+                              className="sm-icon-btn hover:bg-warning-50 hover:text-warning-700"
                               title={sup.isActive ? "Deactivate" : "Reactivate"}
                               aria-label={
                                 sup.isActive
@@ -344,10 +313,10 @@ export const SuppliersPage = () => {
                               }
                             >
                               <Power className="h-4 w-4" />
-                            </motion.button>
+                            </button>
                           </div>
                         </td>
-                      </motion.tr>
+                      </tr>
                     ))}
                   </tbody>
                 </table>
@@ -355,36 +324,24 @@ export const SuppliersPage = () => {
 
               {/* Mobile & Tablet Cards */}
               <div
-                className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:hidden"
+                className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:hidden"
                 data-pagination-content="suppliers"
               >
-                {suppliers.map((sup, idx) => (
-                  <motion.div
+                {suppliers.map((sup) => (
+                  <div
                     key={sup._id}
-                    initial={{ opacity: 0, y: 12 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    whileTap={{ scale: 0.99 }}
-                    transition={{
-                      duration: 0.25,
-                      delay: 0.035 * idx,
-                      ease: "easeOut",
-                    }}
-                    className="relative flex min-w-0 flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm transition-shadow hover:shadow-lg hover:shadow-indigo-500/10"
+                    className="sm-mobile-card flex min-w-0 flex-col"
                   >
-                    <div
-                      aria-hidden="true"
-                      className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-indigo-500 via-violet-500 to-fuchsia-400"
-                    />
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex min-w-0 items-center gap-3">
-                        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-600 to-violet-600 text-white shadow-md shadow-indigo-500/25">
+                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-control bg-primary-50 text-primary-700 ring-1 ring-primary-100">
                           <Truck className="h-5 w-5" />
                         </div>
                         <div className="min-w-0">
-                          <p className="truncate font-semibold text-slate-900">
+                          <p className="truncate font-semibold text-content">
                             {sup.name}
                           </p>
-                          <p className="truncate text-xs text-slate-500">
+                          <p className="truncate text-xs text-content-muted">
                             {sup.contactPerson}
                           </p>
                         </div>
@@ -393,7 +350,7 @@ export const SuppliersPage = () => {
                         {sup.isActive ? "Active" : "Inactive"}
                       </Badge>
                     </div>
-                    <div className="mt-3 space-y-1.5 rounded-xl bg-gradient-to-r from-slate-50 to-indigo-50/70 px-3 py-2.5 text-xs text-slate-600">
+                    <div className="mt-3 space-y-1 rounded-control bg-surface-muted px-3 py-2.5 text-xs text-neutral-600">
                       <p className="break-all">{sup.email}</p>
                       <p className="font-mono">{sup.phone}</p>
                       {sup.gstin && (
@@ -402,8 +359,8 @@ export const SuppliersPage = () => {
                         </p>
                       )}
                     </div>
-                    <div className="mt-auto pt-4">
-                      <div className="grid grid-cols-3 gap-2 border-t border-slate-100 pt-3">
+                    <div className="mt-auto pt-3">
+                      <div className="grid grid-cols-3 gap-2 border-t border-neutral-100 pt-3">
                         <Button
                           variant="outline"
                           size="sm"
@@ -430,20 +387,18 @@ export const SuppliersPage = () => {
                         </Button>
                       </div>
                     </div>
-                  </motion.div>
+                  </div>
                 ))}
               </div>
 
-              <div className="mt-6 border-t border-slate-100 pt-4">
-                <Pagination
-                  page={pagination.page}
-                  totalPages={pagination.totalPages}
-                  total={pagination.total}
-                  onPageChange={setPage}
-                  scopeId="suppliers"
-                  scrollKey={JSON.stringify([search, statusFilter])}
-                />
-              </div>
+              <Pagination
+                page={pagination.page}
+                totalPages={pagination.totalPages}
+                total={pagination.total}
+                onPageChange={setPage}
+                scopeId="suppliers"
+                scrollKey={JSON.stringify([search, statusFilter])}
+              />
             </>
           )}
         </AnimatedCard>

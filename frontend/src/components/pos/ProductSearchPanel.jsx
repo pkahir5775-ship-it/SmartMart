@@ -1,11 +1,10 @@
 import { Barcode, Plus, RotateCw, Search } from "lucide-react";
-import { AnimatePresence, motion } from "motion/react";
+import { motion, useReducedMotion } from "motion/react";
 import { formatCurrency } from "../../utils/formatCurrency";
 import { Button } from "../common/Button";
 import { EmptyState } from "../common/EmptyState";
 import { ErrorState } from "../common/ErrorState";
 import { Input } from "../common/Input";
-import { LoadingState } from "../common/LoadingState";
 import { Pagination } from "../common/Pagination";
 import { Select } from "../common/Select";
 import { SafeProductImage } from "../products/SafeProductImage";
@@ -15,18 +14,37 @@ const formatStock = (stock) =>
     Number(stock) || 0
   );
 
-const ProductCard = ({ product, cartQuantity, onAdd, disabled }) => {
+const ProductSkeletonCard = () => (
+  <div
+    aria-hidden="true"
+    className="flex h-56 min-w-0 flex-col justify-between rounded-card border border-outline bg-surface p-3.5 shadow-card sm:p-4 animate-pulse motion-reduce:animate-none"
+  >
+    <div className="flex h-[5.25rem] items-start gap-3">
+      <div className="h-13 w-13 shrink-0 rounded-control bg-neutral-100" />
+      <div className="flex-1 space-y-2">
+        <div className="h-4 w-4/5 rounded bg-neutral-200/80" />
+        <div className="h-3 w-3/5 rounded bg-neutral-100" />
+        <div className="h-3 w-1/2 rounded bg-neutral-100" />
+      </div>
+    </div>
+    <div className="space-y-2.5 pt-3">
+      <div className="h-5 w-24 rounded bg-neutral-200/80" />
+      <div className="h-3 w-32 rounded bg-neutral-100" />
+      <div className="h-9 w-full rounded-control bg-neutral-100" />
+    </div>
+  </div>
+);
+
+const ProductCard = ({ product, cartQuantity, onAdd, disabled, reducedMotion }) => {
   const availableStock = product.availableStock ?? product.totalStock;
   const outOfStock = Math.floor(Number(availableStock) || 0) < 1;
 
   return (
     <motion.article
-      layout
-      initial={{ opacity: 0, y: 6 }}
+      initial={reducedMotion ? false : { opacity: 0, y: 4 }}
       animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: -4 }}
-      transition={{ duration: 0.16, ease: "easeOut" }}
-      className="group flex h-56 min-w-0 flex-col overflow-hidden rounded-card border border-outline bg-surface p-3.5 shadow-card transition-[border-color,background-color,box-shadow,transform] duration-150 hover:-translate-y-0.5 hover:border-primary-200 hover:bg-primary-50/20 hover:shadow-md active:translate-y-0 active:scale-[0.99] motion-reduce:transform-none sm:p-4"
+      transition={{ duration: reducedMotion ? 0 : 0.14, ease: "easeOut" }}
+      className="group flex h-56 min-w-0 flex-col overflow-hidden rounded-card border border-outline bg-surface p-3.5 shadow-card transition-[border-color,background-color,box-shadow,transform] duration-150 hover:-translate-y-0.5 hover:border-primary-200 hover:bg-primary-50/20 hover:shadow-[var(--shadow-card-hover)] active:translate-y-0 active:scale-[0.99] motion-reduce:transform-none sm:p-4"
     >
       <div className="flex h-[5.25rem] min-w-0 items-start gap-3">
         <SafeProductImage
@@ -110,6 +128,7 @@ export const ProductSearchPanel = ({
   onRetryCategories,
   onClearFilters,
 }) => {
+  const reducedMotion = useReducedMotion();
   const cartQuantities = new Map(
     cartItems.map((item) => [item.productId, item.quantity])
   );
@@ -193,74 +212,50 @@ export const ProductSearchPanel = ({
         aria-label="Product search results"
         tabIndex={0}
       >
-        <AnimatePresence initial={false} mode="wait">
-          {loading ? (
-            <motion.div
-              key="loading"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.14 }}
-              className="flex min-h-full items-center justify-center"
-            >
-              <LoadingState label="Loading products…" />
-            </motion.div>
-          ) : error ? (
-            <motion.div
-              key="error"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.14 }}
-              className="flex min-h-full items-center justify-center px-3"
-            >
-              <ErrorState message={error} onRetry={onRetry} />
-            </motion.div>
-          ) : products.length === 0 ? (
-            <motion.div
-              key="empty"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.14 }}
-              className="flex min-h-full items-center justify-center px-3"
-            >
-              <EmptyState
-                title={
-                  search || categoryFilter
-                    ? "No matching products"
-                    : "No products available"
-                }
-                description={
-                  search || categoryFilter
-                    ? "Try another search or choose a different category."
-                    : "Active products will appear here when available."
-                }
+        {loading ? (
+          <div className="space-y-3" role="status" aria-live="polite" aria-busy="true">
+            <p className="text-xs font-medium text-content-muted">
+              Loading products…
+            </p>
+            <div className="grid grid-cols-1 gap-3 pb-1 sm:grid-cols-2 xl:grid-cols-3">
+              {Array.from({ length: 6 }).map((_, idx) => (
+                <ProductSkeletonCard key={idx} />
+              ))}
+            </div>
+          </div>
+        ) : error ? (
+          <div className="flex min-h-full items-center justify-center px-3">
+            <ErrorState message={error} onRetry={onRetry} />
+          </div>
+        ) : products.length === 0 ? (
+          <div className="flex min-h-full items-center justify-center px-3">
+            <EmptyState
+              title={
+                search || categoryFilter
+                  ? "No matching products"
+                  : "No products available"
+              }
+              description={
+                search || categoryFilter
+                  ? "Try another search or choose a different category."
+                  : "Active products will appear here when available."
+              }
+            />
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 gap-3 pb-1 sm:grid-cols-2 xl:grid-cols-3">
+            {products.map((product) => (
+              <ProductCard
+                key={product._id}
+                product={product}
+                cartQuantity={cartQuantities.get(product._id) || 0}
+                onAdd={onAdd}
+                disabled={disabled}
+                reducedMotion={reducedMotion}
               />
-            </motion.div>
-          ) : (
-            <motion.div
-              key="results"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.14 }}
-              className="grid grid-cols-1 gap-3 pb-1 sm:grid-cols-2 xl:grid-cols-3"
-            >
-              <AnimatePresence initial={false} mode="popLayout">
-                {products.map((product) => (
-                  <ProductCard
-                    key={product._id}
-                    product={product}
-                    cartQuantity={cartQuantities.get(product._id) || 0}
-                    onAdd={onAdd}
-                    disabled={disabled}
-                  />
-                ))}
-              </AnimatePresence>
-            </motion.div>
-          )}
-        </AnimatePresence>
+            ))}
+          </div>
+        )}
       </div>
 
       <div className="flex shrink-0 items-center justify-center">

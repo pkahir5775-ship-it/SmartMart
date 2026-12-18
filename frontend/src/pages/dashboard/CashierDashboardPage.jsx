@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { motion, useReducedMotion } from "motion/react";
 import {
   ArrowRight,
   Clock,
@@ -18,6 +17,8 @@ import { getSalesReturns } from "../../api/salesReturns.api";
 import { PageTransition } from "../../components/motion/PageTransition";
 import { PageHeader } from "../../components/common/PageHeader";
 import { Badge } from "../../components/common/Badge";
+import { DashboardStatCard } from "../../components/dashboard/DashboardStatCard";
+import { SectionHeading } from "../../components/dashboard/DashboardSectionPrimitives";
 import { EmptyState } from "../../components/common/EmptyState";
 import { ErrorState } from "../../components/common/ErrorState";
 import { DashboardSkeleton, LoadingState } from "../../components/common/LoadingState";
@@ -72,59 +73,6 @@ const COUNTER_SHORTCUTS = [
     tone: "neutral"
   }
 ];
-
-const MetricCard = ({ title, value, subtitle, icon: Icon, tone = "primary", delay = 0 }) => {
-  const reducedMotion = useReducedMotion();
-
-  return (
-    <motion.article
-      initial={reducedMotion ? false : { opacity: 0, y: 8 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{
-        duration: reducedMotion ? 0 : 0.22,
-        delay: reducedMotion ? 0 : delay,
-        ease: [0.22, 1, 0.36, 1]
-      }}
-      whileHover={reducedMotion ? undefined : { y: -2 }}
-      className="flex h-full min-w-0 flex-col justify-between rounded-card border border-outline bg-surface p-4 shadow-card transition-shadow duration-150 hover:border-primary-200/80 hover:shadow-md"
-    >
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h3 className="text-[11px] font-semibold uppercase tracking-wide text-content-muted">
-            {title}
-          </h3>
-          <p className="mt-2 break-words text-xl font-semibold tracking-tight text-content tabular-nums sm:text-2xl">
-            {value}
-          </p>
-        </div>
-        {Icon && (
-          <span
-            className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-control ${
-              ICON_TONES[tone] || ICON_TONES.primary
-            }`}
-          >
-            <Icon className="h-5 w-5" aria-hidden="true" />
-          </span>
-        )}
-      </div>
-      {subtitle && (
-        <p className="mt-2.5 text-xs leading-5 text-content-muted">{subtitle}</p>
-      )}
-    </motion.article>
-  );
-};
-
-const SectionHeading = ({ id, title, description, badge }) => (
-  <div className="flex flex-wrap items-start justify-between gap-3">
-    <div>
-      <h2 id={id} className="text-base font-semibold text-content">{title}</h2>
-      {description && (
-        <p className="mt-0.5 text-xs leading-5 text-content-muted">{description}</p>
-      )}
-    </div>
-    {badge}
-  </div>
-);
 
 export const CashierDashboardPage = () => {
   const user = useAuthStore((state) => state.user);
@@ -349,7 +297,7 @@ export const CashierDashboardPage = () => {
             <DashboardSkeleton cards={4} />
           ) : (
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-              <MetricCard
+              <DashboardStatCard
                 title="Today's Bills"
                 value={String(dashboardData.todaySalesCount)}
                 subtitle={`${formatCurrency(dashboardData.todaySalesAmount)} billed today`}
@@ -357,7 +305,7 @@ export const CashierDashboardPage = () => {
                 tone="primary"
                 delay={0}
               />
-              <MetricCard
+              <DashboardStatCard
                 title="Held Bills"
                 value={String(dashboardData.heldBills.length)}
                 subtitle={
@@ -369,7 +317,7 @@ export const CashierDashboardPage = () => {
                 tone={dashboardData.heldBills.length > 0 ? "warning" : "neutral"}
                 delay={0.04}
               />
-              <MetricCard
+              <DashboardStatCard
                 title="Today's Returns"
                 value={String(dashboardData.todayReturnsCount)}
                 subtitle={`${formatCurrency(dashboardData.todayRefundAmount)} refund value`}
@@ -377,7 +325,7 @@ export const CashierDashboardPage = () => {
                 tone={dashboardData.todayReturnsCount > 0 ? "warning" : "success"}
                 delay={0.08}
               />
-              <MetricCard
+              <DashboardStatCard
                 title="Active Catalog SKUs"
                 value={String(dashboardData.catalogSummary?.totalProducts ?? 0)}
                 subtitle={`${dashboardData.catalogSummary?.totalStockUnits ?? 0} sellable units in store`}

@@ -1,15 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { AnimatePresence, MotionConfig, motion } from "motion/react";
+import { AnimatePresence, MotionConfig, motion, useReducedMotion } from "motion/react";
 import {
-  AlertCircle,
-  CheckCircle2,
-  Info,
   Menu,
   PauseCircle,
   Search,
   ShoppingCart,
-  X,
 } from "lucide-react";
 import {
   createHeldBill,
@@ -32,6 +28,7 @@ import { ProductSearchPanel } from "../../components/pos/ProductSearchPanel";
 import { Badge } from "../../components/common/Badge";
 import { Button } from "../../components/common/Button";
 import { Modal } from "../../components/common/Modal";
+import { NoticeBanner } from "../../components/common/NoticeBanner";
 import { ROLES } from "../../constants/roles";
 import { PageTransition } from "../../components/motion/PageTransition";
 import { useDebounce } from "../../hooks/useDebounce";
@@ -82,26 +79,8 @@ const HIDE_SCROLLBARS =
 const CARD_SURFACE =
   "rounded-card border border-outline bg-surface shadow-card";
 
-// Notice styles per tone, with the icon that goes with each
-const NOTICE_STYLES = {
-  error: {
-    wrapper: "border-danger-200 bg-danger-50 text-danger-800",
-    icon: "bg-danger-600 text-white",
-    Icon: AlertCircle,
-  },
-  info: {
-    wrapper: "border-primary-200 bg-primary-50 text-primary-800",
-    icon: "bg-primary-600 text-white",
-    Icon: Info,
-  },
-  success: {
-    wrapper: "border-success-200 bg-success-50 text-success-800",
-    icon: "bg-success-700 text-white",
-    Icon: CheckCircle2,
-  },
-};
-
 export const POSPage = () => {
+  const reducedMotion = useReducedMotion();
   const location = useLocation();
   const navigate = useNavigate();
   const setMobileNavOpen = useUiStore((state) => state.setMobileNavOpen);
@@ -625,10 +604,6 @@ export const POSPage = () => {
   // UI-only derived values
   const checkoutBlocked =
     cartActionsDisabled || !cartReady || cartValidationIssues.length > 0;
-  const noticeStyle = notice
-    ? NOTICE_STYLES[notice.tone] || NOTICE_STYLES.success
-    : null;
-  const NoticeIcon = noticeStyle?.Icon;
 
   return (
     <PageTransition>
@@ -638,7 +613,7 @@ export const POSPage = () => {
         >
           {/* Billing toolbar: scan first, then quick actions */}
           <motion.header
-            {...revealMotion(0)}
+            {...(reducedMotion ? {} : revealMotion(0))}
             className={`shrink-0 p-2.5 sm:p-3 ${CARD_SURFACE}`}
           >
             <div className="flex flex-wrap items-center gap-2 sm:gap-2.5 lg:flex-nowrap lg:gap-3">
@@ -652,7 +627,7 @@ export const POSPage = () => {
               </button>
 
               {/* Scanner: takes all spare width so it is always the main target */}
-              <div className="min-w-[min(100%,14rem)] flex-1 basis-[calc(100%-3rem)] md:basis-0 lg:min-w-[18rem]">
+              <div className="min-w-[min(100%,14rem)] flex-1 basis-[calc(100%-3.5rem)] md:basis-0 lg:min-w-[18rem]">
                 <BarcodeScannerInput
                   onScan={handleScan}
                   disabled={cartActionsDisabled}
@@ -661,13 +636,13 @@ export const POSPage = () => {
               </div>
 
               {/* Quick actions */}
-              <div className="flex w-full shrink-0 items-center gap-2 md:basis-full lg:w-auto lg:basis-auto">
+              <div className="flex w-full shrink-0 flex-wrap items-center gap-2 sm:flex-nowrap md:basis-full lg:w-auto lg:basis-auto">
                 {!cartActionsDisabled && (
                   <CameraBarcodeScanner onScan={handleScan} compact />
                 )}
 
                 <motion.div
-                  {...pressMotion(cartActionsDisabled)}
+                  {...(reducedMotion ? {} : pressMotion(cartActionsDisabled))}
                   className="inline-flex min-w-0 flex-1 sm:flex-none"
                 >
                   <Button
@@ -675,15 +650,15 @@ export const POSPage = () => {
                     onClick={handleOpenFindProducts}
                     disabled={cartActionsDisabled}
                     aria-label="Find products"
-                    className="h-10 w-full shrink-0 gap-2 px-3.5 sm:w-auto sm:px-4"
+                    className="h-10 w-full shrink-0 gap-2 px-3 sm:w-auto sm:px-4"
                   >
                     <Search className="h-4 w-4" aria-hidden="true" />
-                    <span>Find Products</span>
+                    <span className="truncate">Find Products</span>
                   </Button>
                 </motion.div>
 
                 <motion.div
-                  {...pressMotion(!cartOwnerMatches || holdingBill)}
+                  {...(reducedMotion ? {} : pressMotion(!cartOwnerMatches || holdingBill))}
                   className="inline-flex"
                 >
                   <Button
@@ -692,7 +667,7 @@ export const POSPage = () => {
                     onClick={handleOpenHeldBills}
                     disabled={!cartOwnerMatches || holdingBill}
                     aria-label={`Held Bills ${heldBillsForOwner.length}`}
-                    className="h-10 shrink-0 gap-2 border-outline bg-surface px-3 hover:bg-neutral-50 sm:px-4"
+                    className="h-10 shrink-0 gap-2 border-outline bg-surface px-2.5 hover:bg-neutral-50 sm:px-4"
                   >
                     <PauseCircle
                       className="h-4 w-4 text-primary-700"
@@ -712,9 +687,9 @@ export const POSPage = () => {
 
                 <motion.div
                   key={cartCount}
-                  initial={{ scale: 1.12 }}
+                  initial={reducedMotion ? false : { scale: 1.08 }}
                   animate={{ scale: 1 }}
-                  transition={{ type: "spring", stiffness: 450, damping: 18 }}
+                  transition={{ duration: reducedMotion ? 0 : 0.18, ease: "easeOut" }}
                   className="inline-flex h-10 shrink-0 items-center rounded-control border border-outline bg-neutral-50 px-1"
                 >
                   <Badge tone="info">
@@ -728,50 +703,18 @@ export const POSPage = () => {
           </motion.header>
 
           {/* Notification */}
-          <AnimatePresence initial={false}>
-            {notice && (
-              <motion.div
-                key="notice"
-                initial={{ opacity: 0, y: -10, scale: 0.98 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, y: -10, scale: 0.98 }}
-                transition={{ duration: 0.2, ease: "easeOut" }}
-                role={notice.tone === "error" ? "alert" : "status"}
-                className={`flex shrink-0 items-center justify-between gap-3 rounded-card border px-3 py-2 text-sm shadow-xs max-lg:sticky max-lg:top-[var(--pos-sticky-top,0.5rem)] max-lg:z-30 sm:py-2.5 ${noticeStyle.wrapper}`}
-              >
-                <span className="flex max-h-20 min-w-0 items-center gap-2.5 overflow-y-auto font-medium break-words sm:gap-3">
-                  <motion.span
-                    initial={{ scale: 0, rotate: -45 }}
-                    animate={{ scale: 1, rotate: 0 }}
-                    transition={{
-                      type: "spring",
-                      stiffness: 400,
-                      damping: 18,
-                    }}
-                    className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-control sm:h-8 sm:w-8 ${noticeStyle.icon}`}
-                  >
-                    <NoticeIcon className="h-4 w-4" aria-hidden="true" />
-                  </motion.span>
-                  {notice.message}
-                </span>
-                <motion.button
-                  {...pressMotion(false)}
-                  type="button"
-                  className="shrink-0 rounded-control p-1.5 transition-colors hover:bg-white/80 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
-                  onClick={() => setNotice(null)}
-                  aria-label="Dismiss notification"
-                >
-                  <X className="h-4 w-4" />
-                </motion.button>
-              </motion.div>
-            )}
-          </AnimatePresence>
+          <NoticeBanner
+            message={notice?.message}
+            tone={notice?.tone || "success"}
+            onDismiss={() => setNotice(null)}
+            className="shrink-0 max-lg:sticky max-lg:top-[var(--pos-sticky-top,0.5rem)] max-lg:z-30"
+          />
 
           {cartOwnerMatches &&
             cartNeedsRevalidation &&
             notice?.tone !== "error" && (
               <motion.p
-                initial={{ opacity: 0, y: -6 }}
+                initial={reducedMotion ? false : { opacity: 0, y: -6 }}
                 animate={{ opacity: 1, y: 0 }}
                 className="flex shrink-0 items-center gap-2.5 rounded-card border border-primary-200 bg-primary-50 px-3 py-2.5 text-sm font-medium text-primary-800"
                 role="status"
@@ -785,7 +728,7 @@ export const POSPage = () => {
             )}
 
           <motion.section
-            {...revealMotion(0.16)}
+            {...(reducedMotion ? {} : revealMotion(0.08))}
             aria-label="Current cart and checkout"
             className="min-w-0 flex-1"
           >
@@ -810,41 +753,41 @@ export const POSPage = () => {
           {/* Checkout bar for mobile and tablet: items, total and one clear action */}
           <AnimatePresence>
             {cartItems.length > 0 && (
-              <motion.div
-                key="checkout-bar"
-                initial={{ opacity: 0, y: 24 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: 24 }}
-                transition={{ duration: 0.22, ease: "easeOut" }}
-                className="sticky bottom-0 z-20 flex items-center justify-between gap-3 rounded-panel border border-outline bg-surface/95 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-overlay backdrop-blur lg:hidden"
-              >
-                <div className="flex min-w-0 items-center gap-3">
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-control bg-primary-50 text-primary-700">
-                    <ShoppingCart className="h-5 w-5" aria-hidden="true" />
-                  </span>
-                  <div className="min-w-0 leading-tight">
-                    <p className="text-xs font-medium text-content-muted tabular-nums">
-                      {cartCount} in cart
-                    </p>
-                    <p className="truncate text-base font-semibold text-content tabular-nums">
-                      {formatCurrency(totals.total)}
-                    </p>
-                  </div>
-                </div>
                 <motion.div
-                  {...pressMotion(checkoutBlocked)}
-                  className="inline-flex shrink-0"
+                  key="checkout-bar"
+                  initial={reducedMotion ? false : { opacity: 0, y: 24 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={reducedMotion ? undefined : { opacity: 0, y: 24 }}
+                  transition={{ duration: reducedMotion ? 0 : 0.22, ease: "easeOut" }}
+                  className="sticky bottom-0 z-20 flex items-center justify-between gap-3 rounded-panel border border-outline bg-surface/95 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-overlay backdrop-blur lg:hidden"
                 >
-                  <Button
-                    size="sm"
-                    onClick={handleProceedToCheckout}
-                    disabled={checkoutBlocked}
-                    className="h-11 px-6"
+                  <div className="flex min-w-0 items-center gap-3">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-control bg-primary-50 text-primary-700">
+                      <ShoppingCart className="h-5 w-5" aria-hidden="true" />
+                    </span>
+                    <div className="min-w-0 leading-tight">
+                      <p className="text-xs font-medium text-content-muted tabular-nums">
+                        {cartCount} in cart
+                      </p>
+                      <p className="truncate text-base font-semibold text-content tabular-nums">
+                        {formatCurrency(totals.total)}
+                      </p>
+                    </div>
+                  </div>
+                  <motion.div
+                    {...(reducedMotion ? {} : pressMotion(checkoutBlocked))}
+                    className="inline-flex shrink-0"
                   >
-                    Checkout
-                  </Button>
+                    <Button
+                      size="sm"
+                      onClick={handleProceedToCheckout}
+                      disabled={checkoutBlocked}
+                      className="h-11 px-6"
+                    >
+                      Checkout
+                    </Button>
+                  </motion.div>
                 </motion.div>
-              </motion.div>
             )}
           </AnimatePresence>
         </div>

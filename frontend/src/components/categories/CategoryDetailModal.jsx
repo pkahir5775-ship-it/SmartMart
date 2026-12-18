@@ -18,18 +18,18 @@ export const CategoryDetailModal = ({ category, onClose }) => {
               <img
                 src={category.imageUrl}
                 alt={category.name}
-                className="h-14 w-14 rounded-xl border border-slate-200 object-cover"
+                className="h-14 w-14 rounded-card border border-outline object-cover"
               />
             ) : (
-              <div className="flex h-14 w-14 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
+              <div className="flex h-14 w-14 items-center justify-center rounded-card bg-primary-50 text-primary-600">
                 <FolderTree className="h-6 w-6" />
               </div>
             )}
             <div className="min-w-0">
-              <h4 className="truncate text-base font-bold text-slate-900">
+              <h4 className="truncate text-base font-bold text-content">
                 {category.name}
               </h4>
-              <p className="text-xs text-slate-500">Slug: {category.slug}</p>
+              <p className="text-xs text-content-muted">Slug: {category.slug}</p>
               <div className="mt-1.5">
                 <Badge tone={category.isActive ? "success" : "neutral"}>
                   {category.isActive ? "Active" : "Inactive"}
@@ -38,25 +38,25 @@ export const CategoryDetailModal = ({ category, onClose }) => {
             </div>
           </div>
 
-          <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 text-sm">
-            <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
+          <div className="rounded-card border border-outline bg-surface-muted/70 p-3.5 text-sm">
+            <p className="text-xs font-semibold uppercase tracking-wide text-content-muted">
               Description
             </p>
-            <p className="mt-1 text-slate-700">
+            <p className="mt-1 text-content">
               {category.description || "No description provided."}
             </p>
           </div>
 
           <div className="grid grid-cols-2 gap-3 text-sm">
-            <div className="rounded-xl border border-slate-200 p-3">
-              <p className="text-xs text-slate-500">Linked Products</p>
-              <p className="mt-1 text-base font-bold text-slate-900">
+            <div className="rounded-card border border-outline p-3">
+              <p className="text-xs text-content-muted">Linked Products</p>
+              <p className="mt-1 text-base font-bold text-content tabular-nums">
                 {category.productCount ?? 0}
               </p>
             </div>
-            <div className="rounded-xl border border-slate-200 p-3">
-              <p className="text-xs text-slate-500">Created On</p>
-              <p className="mt-1 text-sm font-semibold text-slate-800">
+            <div className="rounded-card border border-outline p-3">
+              <p className="text-xs text-content-muted">Created On</p>
+              <p className="mt-1 text-sm font-semibold text-content">
                 {formatDate(category.createdAt)}
               </p>
             </div>

@@ -34,8 +34,7 @@ import {
   Trash2,
   TrendingDown,
   TrendingUp,
-  Wallet,
-  X
+  Wallet
 } from "lucide-react";
 import { useDashboardSync } from "../../providers/RealtimeContext";
 import { DASHBOARD_EVENTS } from "../../constants/dashboardEvents";
@@ -51,7 +50,12 @@ import { Button } from "../../components/common/Button";
 import { ConfirmDialog } from "../../components/common/ConfirmDialog";
 import { EmptyState } from "../../components/common/EmptyState";
 import { ErrorState } from "../../components/common/ErrorState";
+import {
+  DashboardSkeleton,
+  TableSkeleton
+} from "../../components/common/LoadingState";
 import { Modal } from "../../components/common/Modal";
+import { NoticeBanner } from "../../components/common/NoticeBanner";
 import { PageHeader } from "../../components/common/PageHeader";
 import { PageTransition } from "../../components/motion/PageTransition";
 import { Pagination } from "../../components/common/Pagination";
@@ -84,8 +88,7 @@ const PAYMENT_METHODS = [
   ["other", "Other"]
 ];
 
-const inputClass =
-  "h-10 w-full rounded-control border border-outline bg-surface px-3 text-sm text-content outline-none transition-colors focus:border-primary-600 focus:ring-4 focus:ring-primary-600/10";
+const inputClass = "sm-input";
 
 const todayDate = () => getIndiaTodayDate();
 
@@ -158,12 +161,12 @@ const SummaryCard = ({ icon: Icon, title, description, value, tone = "indigo" })
   const isProfit = title === "Gross Profit" || title === "Net Profit / Loss";
   const isLoss = isProfit && typeof value === "number" && value < 0;
   const tones = {
-    indigo: "bg-indigo-50 text-indigo-700 ring-indigo-100",
-    violet: "bg-violet-50 text-violet-700 ring-violet-100",
-    emerald: "bg-emerald-50 text-emerald-700 ring-emerald-100",
-    rose: "bg-rose-50 text-rose-700 ring-rose-100",
-    amber: "bg-amber-50 text-amber-700 ring-amber-100",
-    blue: "bg-sky-50 text-sky-700 ring-sky-100"
+    indigo: "bg-primary-50 text-primary-700 ring-primary-200/80",
+    violet: "bg-violet-50 text-violet-700 ring-violet-200/80",
+    emerald: "bg-success-50 text-success-700 ring-success-200/80",
+    rose: "bg-danger-50 text-danger-700 ring-danger-200/80",
+    amber: "bg-warning-50 text-warning-700 ring-warning-200/80",
+    blue: "bg-sky-50 text-sky-700 ring-sky-200/80"
   };
 
   useEffect(() => {
@@ -188,7 +191,7 @@ const SummaryCard = ({ icon: Icon, title, description, value, tone = "indigo" })
       animate={{ opacity: 1, y: 0 }}
       whileHover={reducedMotion ? undefined : { y: -2 }}
       transition={{ duration: reducedMotion ? 0 : 0.22 }}
-      className="flex min-h-36 min-w-0 flex-col justify-between rounded-2xl border border-outline bg-surface p-4 shadow-card transition-shadow hover:shadow-overlay sm:p-5"
+      className="flex min-h-36 min-w-0 flex-col justify-between rounded-card border border-outline bg-surface p-4 shadow-card transition-shadow hover:shadow-[var(--shadow-card-hover)] sm:p-5"
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
@@ -221,7 +224,7 @@ const SummaryCard = ({ icon: Icon, title, description, value, tone = "indigo" })
 };
 
 const ChartPanel = ({ title, subtitle, children }) => (
-  <section className="min-w-0 overflow-hidden rounded-2xl border border-outline bg-surface p-4 shadow-card sm:p-5">
+  <section className="min-w-0 overflow-hidden rounded-card border border-outline bg-surface p-4 shadow-card sm:p-5">
     <div className="mb-4">
       <h2 className="text-sm font-semibold text-content sm:text-base">{title}</h2>
       <p className="mt-1 text-xs text-content-muted">{subtitle}</p>
@@ -377,15 +380,14 @@ const ExpenseDialog = ({
   );
 };
 
-const ExpenseRow = ({ expense, onEdit, onDelete }) => (
+const ExpenseRow = ({ expense, onEdit, onDelete, reducedMotion }) => (
   <motion.tr
-    initial={{ opacity: 0 }}
+    initial={reducedMotion ? false : { opacity: 0 }}
     animate={{ opacity: 1 }}
-    exit={{ opacity: 0 }}
-    transition={{ duration: 0.16 }}
-    className="border-b border-outline/70 transition-colors hover:bg-surface-muted/70"
+    exit={reducedMotion ? undefined : { opacity: 0 }}
+    transition={{ duration: reducedMotion ? 0 : 0.16 }}
   >
-    <td className="px-4 py-3">
+    <td>
       <p className="font-medium text-content">{expense.title}</p>
       {expense.description && (
         <p className="mt-0.5 max-w-xs truncate text-xs text-content-muted">
@@ -393,40 +395,39 @@ const ExpenseRow = ({ expense, onEdit, onDelete }) => (
         </p>
       )}
     </td>
-    <td className="px-4 py-3 text-content-muted">{expense.category}</td>
-    <td className="px-4 py-3 text-content-muted">{formatExpenseDate(expense.expenseDate)}</td>
-    <td className="px-4 py-3 text-right font-semibold tabular-nums text-content">
+    <td className="text-content-muted">{expense.category}</td>
+    <td className="whitespace-nowrap text-content-muted">
+      {formatExpenseDate(expense.expenseDate)}
+    </td>
+    <td className="text-right font-semibold whitespace-nowrap tabular-nums text-content">
       {formatCurrency(expense.amount)}
     </td>
-    <td className="px-4 py-3 text-content-muted">
-      {expense.paidTo || "—"}
-    </td>
-    <td className="px-4 py-3">
-      <div className="flex justify-end gap-1">
-        <Button
-          variant="outline"
-          size="sm"
-          className="h-8 w-8 px-0"
+    <td className="text-content-muted">{expense.paidTo || "—"}</td>
+    <td>
+      <div className="flex justify-end gap-1.5">
+        <button
+          type="button"
+          className="sm-icon-btn"
           aria-label={`Edit ${expense.title}`}
           onClick={() => onEdit(expense)}
         >
-          <Pencil aria-hidden="true" />
-        </Button>
-        <Button
-          variant="outline"
-          size="sm"
-          className="h-8 w-8 px-0 text-danger-700 hover:border-danger-200 hover:bg-danger-50"
+          <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          className="sm-icon-btn text-danger-700 hover:border-danger-200 hover:bg-danger-50"
           aria-label={`Delete ${expense.title}`}
           onClick={() => onDelete(expense)}
         >
-          <Trash2 aria-hidden="true" />
-        </Button>
+          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+        </button>
       </div>
     </td>
   </motion.tr>
 );
 
 export const ProfitLossPage = () => {
+  const reducedMotion = useReducedMotion();
   const initialFiscalYear = String(currentFiscalYearStart());
   const [range, setRange] = useState(initialRange);
   const [financialYear, setFinancialYear] = useState(initialFiscalYear);
@@ -684,6 +685,12 @@ export const ProfitLossPage = () => {
     value == null ? "Unavailable" : formatCurrency(Number(value)),
     name
   ];
+  const chartTooltipStyle = {
+    borderRadius: 12,
+    borderColor: "#e2e8f0",
+    fontSize: 12,
+    boxShadow: "0 8px 24px -8px rgb(15 23 42 / 0.12)"
+  };
 
   return (
     <PageTransition>
@@ -721,7 +728,7 @@ export const ProfitLossPage = () => {
           }
         />
 
-        <section className="rounded-2xl border border-outline bg-surface p-4 shadow-card sm:p-5">
+        <section className="sm-filter-bar">
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(180px,0.8fr)_minmax(160px,1fr)_minmax(160px,1fr)_auto] lg:items-end">
             <label className="space-y-1.5 text-xs font-medium text-content">
               <span className="inline-flex items-center gap-1.5">
@@ -780,9 +787,11 @@ export const ProfitLossPage = () => {
         </section>
 
         {exportError && (
-          <p role="alert" className="rounded-xl border border-danger-200 bg-danger-50 px-4 py-3 text-sm text-danger-700">
-            {exportError}
-          </p>
+          <NoticeBanner
+            tone="error"
+            message={exportError}
+            onDismiss={() => setExportError("")}
+          />
         )}
         {reportError ? (
           <ErrorState
@@ -790,32 +799,20 @@ export const ProfitLossPage = () => {
             onRetry={refreshReport}
           />
         ) : reportLoading ? (
-          <section
-            className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 2xl:grid-cols-4"
-            aria-label="Loading profit and loss summary"
-          >
-            {Array.from({ length: 8 }, (_value, index) => (
-              <div
-                key={index}
-                className="min-h-36 animate-pulse rounded-2xl border border-outline bg-surface p-5"
-              >
-                <div className="h-3 w-28 rounded bg-surface-muted" />
-                <div className="mt-4 h-7 w-36 rounded bg-surface-muted" />
-                <div className="mt-5 h-3 w-44 rounded bg-surface-muted" />
-              </div>
-            ))}
-          </section>
+          <div aria-label="Loading profit and loss summary">
+            <DashboardSkeleton cards={8} />
+          </div>
         ) : report ? (
           <>
             {!summary.costCoverage?.complete && (
               <section
                 role="status"
-                className="flex flex-col gap-2 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900 sm:flex-row sm:items-start"
+                className="flex flex-col gap-2 rounded-card border border-warning-200 bg-warning-50 p-4 text-sm text-warning-900 sm:flex-row sm:items-start"
               >
-                <TrendingDown className="mt-0.5 h-5 w-5 shrink-0 text-amber-700" />
+                <TrendingDown className="mt-0.5 h-5 w-5 shrink-0 text-warning-700" />
                 <div>
                   <p className="font-semibold">Historical cost data is incomplete</p>
-                  <p className="mt-1 text-xs leading-relaxed text-amber-800">
+                  <p className="mt-1 text-xs leading-relaxed text-warning-800">
                     {summary.costCoverage?.unknownLines || 0} sale or return line(s)
                     {" "}do not have a reliable recorded batch cost. COGS, gross
                     profit, and net profit are therefore shown as unavailable rather
@@ -899,10 +896,10 @@ export const ProfitLossPage = () => {
                     <div className="h-72 min-w-0">
                       <ResponsiveContainer width="100%" height="100%">
                         <ComposedChart data={report.monthly} margin={{ top: 8, right: 12, left: 0, bottom: 4 }}>
-                          <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+                          <CartesianGrid strokeDasharray="3 3" stroke="#eef2f6" vertical={false} />
                           <XAxis dataKey="month" tickFormatter={formatMonth} tick={{ fontSize: 11, fill: "#64748b" }} axisLine={false} tickLine={false} minTickGap={18} />
                           <YAxis tickFormatter={compactCurrency} tick={{ fontSize: 10, fill: "#64748b" }} axisLine={false} tickLine={false} width={56} />
-                          <Tooltip labelFormatter={formatMonth} formatter={chartTooltip} contentStyle={{ borderRadius: 12, borderColor: "#e2e8f0", fontSize: 12 }} />
+                          <Tooltip labelFormatter={formatMonth} formatter={chartTooltip} contentStyle={chartTooltipStyle} />
                           <Legend wrapperStyle={{ fontSize: 11 }} />
                           <Area type="monotone" dataKey="revenue" name="Revenue" stroke="#4f46e5" fill="#4f46e5" fillOpacity={0.1} strokeWidth={2} />
                           <Area type="monotone" dataKey="cogs" name="COGS" stroke="#0ea5e9" fill="#0ea5e9" fillOpacity={0.08} strokeWidth={2} connectNulls={false} />
@@ -925,10 +922,10 @@ export const ProfitLossPage = () => {
                         layout="vertical"
                         margin={{ top: 4, right: 16, left: 0, bottom: 4 }}
                       >
-                        <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" horizontal={false} />
+                        <CartesianGrid strokeDasharray="3 3" stroke="#eef2f6" horizontal={false} />
                         <XAxis type="number" tickFormatter={compactCurrency} tick={{ fontSize: 10, fill: "#64748b" }} axisLine={false} tickLine={false} />
                         <YAxis type="category" dataKey="label" width={132} tick={{ fontSize: 10, fill: "#475569" }} axisLine={false} tickLine={false} />
-                        <Tooltip formatter={chartTooltip} contentStyle={{ borderRadius: 12, borderColor: "#e2e8f0", fontSize: 12 }} />
+                        <Tooltip formatter={chartTooltip} contentStyle={chartTooltipStyle} />
                         <Bar dataKey="value" name="Amount" radius={[0, 6, 6, 0]} maxBarSize={24}>
                           {report.breakdown.map((item) => (
                             <Cell
@@ -958,11 +955,11 @@ export const ProfitLossPage = () => {
                     <div className="h-72 min-w-0">
                       <ResponsiveContainer width="100%" height="100%">
                         <AreaChart data={report.monthly} margin={{ top: 8, right: 12, left: 0, bottom: 4 }}>
-                          <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+                          <CartesianGrid strokeDasharray="3 3" stroke="#eef2f6" vertical={false} />
                           <XAxis dataKey="month" tickFormatter={formatMonth} tick={{ fontSize: 11, fill: "#64748b" }} axisLine={false} tickLine={false} minTickGap={18} />
                           <YAxis tickFormatter={compactCurrency} tick={{ fontSize: 10, fill: "#64748b" }} axisLine={false} tickLine={false} width={56} />
                           <ReferenceLine y={0} stroke="#94a3b8" />
-                          <Tooltip labelFormatter={formatMonth} formatter={chartTooltip} contentStyle={{ borderRadius: 12, borderColor: "#e2e8f0", fontSize: 12 }} />
+                          <Tooltip labelFormatter={formatMonth} formatter={chartTooltip} contentStyle={chartTooltipStyle} />
                           <Area type="monotone" dataKey="netProfit" name="Net profit / loss" stroke="#10b981" fill="#10b981" fillOpacity={0.15} strokeWidth={2.5} connectNulls={false} />
                         </AreaChart>
                       </ResponsiveContainer>
@@ -994,7 +991,7 @@ export const ProfitLossPage = () => {
                               <Cell key={item.category} fill={chartColors[index % chartColors.length]} />
                             ))}
                           </Pie>
-                          <Tooltip formatter={chartTooltip} contentStyle={{ borderRadius: 12, borderColor: "#e2e8f0", fontSize: 12 }} />
+                          <Tooltip formatter={chartTooltip} contentStyle={chartTooltipStyle} />
                           <Legend verticalAlign="bottom" height={40} wrapperStyle={{ fontSize: 10 }} />
                         </PieChart>
                       </ResponsiveContainer>
@@ -1010,7 +1007,7 @@ export const ProfitLossPage = () => {
               />
             )}
 
-            <section className="overflow-hidden rounded-2xl border border-outline bg-surface shadow-card">
+            <section className="overflow-hidden rounded-card border border-outline bg-surface shadow-card">
               <div className="flex flex-col gap-3 border-b border-outline px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
                 <div>
                   <h2 className="text-sm font-semibold text-content sm:text-base">Operating expenses</h2>
@@ -1064,10 +1061,8 @@ export const ProfitLossPage = () => {
                   />
                 </div>
               ) : expensesLoading ? (
-                <div className="space-y-3 px-5 pb-5" aria-label="Loading expenses">
-                  {Array.from({ length: 3 }, (_value, index) => (
-                    <div key={index} className="h-12 animate-pulse rounded-lg bg-surface-muted" />
-                  ))}
+                <div className="px-4 pb-5 sm:px-5" aria-label="Loading expenses">
+                  <TableSkeleton rows={4} columns={6} />
                 </div>
               ) : expenses.length === 0 ? (
                 <div className="px-4 pb-5 sm:px-5">
@@ -1079,34 +1074,83 @@ export const ProfitLossPage = () => {
                   />
                 </div>
               ) : (
-                <div className="profit-loss-scroll overflow-x-auto" data-pagination-scope>
-                  <table className="min-w-[760px] w-full text-left text-xs">
-                    <thead className="bg-surface-muted text-[10px] uppercase tracking-wide text-content-muted">
-                      <tr>
-                        <th className="px-4 py-3 font-semibold">Expense</th>
-                        <th className="px-4 py-3 font-semibold">Category</th>
-                        <th className="px-4 py-3 font-semibold">Date</th>
-                        <th className="px-4 py-3 text-right font-semibold">Amount</th>
-                        <th className="px-4 py-3 font-semibold">Paid to</th>
-                        <th className="px-4 py-3 text-right font-semibold">Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      <AnimatePresence initial={false}>
-                        {expenses.map((expense) => (
-                          <ExpenseRow
-                            key={expense._id}
-                            expense={expense}
-                            onEdit={openEditExpense}
-                            onDelete={(item) => {
+                <div data-pagination-scope>
+                  <div className="space-y-2.5 px-4 pb-4 md:hidden">
+                    {expenses.map((expense) => (
+                      <article key={expense._id} className="sm-mobile-card">
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="min-w-0">
+                            <p className="font-semibold text-content break-words">
+                              {expense.title}
+                            </p>
+                            <p className="mt-0.5 text-xs text-content-muted">
+                              {expense.category} · {formatExpenseDate(expense.expenseDate)}
+                            </p>
+                          </div>
+                          <p className="shrink-0 font-bold text-content tabular-nums">
+                            {formatCurrency(expense.amount)}
+                          </p>
+                        </div>
+                        {(expense.paidTo || expense.description) && (
+                          <p className="mt-2 text-xs text-content-muted">
+                            {[expense.paidTo, expense.description].filter(Boolean).join(" · ")}
+                          </p>
+                        )}
+                        <div className="mt-3 flex justify-end gap-1.5 border-t border-outline pt-2.5">
+                          <button
+                            type="button"
+                            className="sm-icon-btn"
+                            aria-label={`Edit ${expense.title}`}
+                            onClick={() => openEditExpense(expense)}
+                          >
+                            <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                          </button>
+                          <button
+                            type="button"
+                            className="sm-icon-btn text-danger-700 hover:border-danger-200 hover:bg-danger-50"
+                            aria-label={`Delete ${expense.title}`}
+                            onClick={() => {
                               setDeleteError("");
-                              setDeletingExpense(item);
+                              setDeletingExpense(expense);
                             }}
-                          />
-                        ))}
-                      </AnimatePresence>
-                    </tbody>
-                  </table>
+                          >
+                            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                          </button>
+                        </div>
+                      </article>
+                    ))}
+                  </div>
+
+                  <div className="profit-loss-scroll hidden overflow-x-auto md:block">
+                    <table className="sm-table min-w-[760px]">
+                      <thead>
+                        <tr>
+                          <th>Expense</th>
+                          <th>Category</th>
+                          <th>Date</th>
+                          <th className="text-right">Amount</th>
+                          <th>Paid to</th>
+                          <th className="text-right">Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        <AnimatePresence initial={false}>
+                          {expenses.map((expense) => (
+                            <ExpenseRow
+                              key={expense._id}
+                              expense={expense}
+                              reducedMotion={reducedMotion}
+                              onEdit={openEditExpense}
+                              onDelete={(item) => {
+                                setDeleteError("");
+                                setDeletingExpense(item);
+                              }}
+                            />
+                          ))}
+                        </AnimatePresence>
+                      </tbody>
+                    </table>
+                  </div>
                 </div>
               )}
               {expensesCurrent && expenses.length > 0 && (
@@ -1159,13 +1203,12 @@ export const ProfitLossPage = () => {
         loading={deleting}
       />
       {deleteError && (
-        <div className="fixed bottom-4 right-4 z-[60] max-w-sm rounded-xl border border-danger-200 bg-danger-50 p-4 text-sm text-danger-800 shadow-overlay" role="alert">
-          <div className="flex items-start justify-between gap-3">
-            <span>{deleteError}</span>
-            <button type="button" aria-label="Dismiss error" onClick={() => setDeleteError("")}>
-              <X className="h-4 w-4" />
-            </button>
-          </div>
+        <div className="fixed bottom-4 right-4 z-[60] max-w-sm">
+          <NoticeBanner
+            tone="error"
+            message={deleteError}
+            onDismiss={() => setDeleteError("")}
+          />
         </div>
       )}
     </PageTransition>

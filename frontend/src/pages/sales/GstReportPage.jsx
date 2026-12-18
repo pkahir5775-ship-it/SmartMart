@@ -14,7 +14,11 @@ import { Badge } from "../../components/common/Badge";
 import { Button } from "../../components/common/Button";
 import { EmptyState } from "../../components/common/EmptyState";
 import { ErrorState } from "../../components/common/ErrorState";
-import { LoadingState } from "../../components/common/LoadingState";
+import {
+  DashboardSkeleton,
+  TableSkeleton,
+} from "../../components/common/LoadingState";
+import { NoticeBanner } from "../../components/common/NoticeBanner";
 import { PageBanner } from "../../components/common/PageHeader";
 import { PageTransition } from "../../components/motion/PageTransition";
 import { Pagination } from "../../components/common/Pagination";
@@ -23,14 +27,9 @@ import { formatCurrency } from "../../utils/formatCurrency";
 import { DASHBOARD_EVENTS } from "../../constants/dashboardEvents";
 import { useDashboardSync } from "../../providers/RealtimeContext";
 
-const INPUT_CLASS =
-  "h-11 w-full rounded-control border border-outline bg-surface px-3 text-sm text-content outline-none transition-colors hover:border-neutral-300 focus:border-primary-600 focus:ring-4 focus:ring-primary-600/10";
+const INPUT_CLASS = "sm-input";
 
-// Sticky table header cell: solid background, sits above scrolling rows.
-// The inset shadow replaces the bottom border, which doesn't follow
-// sticky cells under border-collapse.
-const stickyTh =
-  "sticky top-0 z-10 bg-slate-50 shadow-[inset_0_-1px_0_var(--color-slate-200)]";
+const stickyTh = "sm-table-sticky";
 
 const localDateString = (date) => {
   const year = date.getFullYear();
@@ -257,17 +256,16 @@ export const GstReportPage = () => {
         />
 
         {exportError && (
-          <p
-            role="alert"
-            className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700"
-          >
-            {exportError}
-          </p>
+          <NoticeBanner
+            tone="error"
+            message={exportError}
+            onDismiss={() => setExportError("")}
+          />
         )}
 
-        <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+        <section className="sm-filter-bar">
           <div className="mb-4 flex flex-wrap items-center gap-2">
-            <span className="mr-1 text-xs font-medium text-slate-500">
+            <span className="mr-1 text-xs font-medium text-content-muted">
               Quick range
             </span>
             {[
@@ -280,10 +278,10 @@ export const GstReportPage = () => {
                 key={preset}
                 type="button"
                 aria-pressed={datePreset === preset}
-                className={`rounded-lg px-3 py-2 text-xs font-medium transition-colors ${
+                className={`rounded-control px-3 py-1.5 text-xs font-medium transition-colors ${
                   datePreset === preset
-                    ? "bg-indigo-50 text-indigo-700 ring-1 ring-indigo-200"
-                    : "bg-slate-50 text-slate-600 hover:bg-slate-100"
+                    ? "bg-primary-50 text-primary-700 ring-1 ring-primary-200"
+                    : "bg-surface-muted text-content-muted hover:bg-neutral-200/70 hover:text-content"
                 }`}
                 onClick={() => {
                   setDatePreset(preset);
@@ -298,11 +296,11 @@ export const GstReportPage = () => {
           </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <label>
-              <span className="mb-1.5 block text-xs font-medium text-slate-600">
+              <span className="mb-1.5 block text-xs font-medium text-content-muted">
                 From date
               </span>
               <span className="relative block">
-                <CalendarDays className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <CalendarDays className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-neutral-400" />
                 <input
                   aria-label="From date"
                   className={`${INPUT_CLASS} pl-10`}
@@ -321,11 +319,11 @@ export const GstReportPage = () => {
               </span>
             </label>
             <label>
-              <span className="mb-1.5 block text-xs font-medium text-slate-600">
+              <span className="mb-1.5 block text-xs font-medium text-content-muted">
                 To date
               </span>
               <span className="relative block">
-                <CalendarDays className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <CalendarDays className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-neutral-400" />
                 <input
                   aria-label="To date"
                   className={`${INPUT_CLASS} pl-10`}
@@ -344,7 +342,7 @@ export const GstReportPage = () => {
               </span>
             </label>
             <label>
-              <span className="mb-1.5 block text-xs font-medium text-slate-600">
+              <span className="mb-1.5 block text-xs font-medium text-content-muted">
                 GST rate
               </span>
               <select
@@ -376,7 +374,7 @@ export const GstReportPage = () => {
               </Button>
             </div>
           </div>
-          <p className="mt-4 rounded-lg bg-slate-50 px-3.5 py-2.5 text-xs text-slate-500">
+          <p className="mt-4 rounded-control bg-surface-muted/70 px-3.5 py-2.5 text-xs text-content-muted">
             HSN reporting is unavailable because HSN codes are not stored in the
             current product or transaction schemas.
           </p>
@@ -388,7 +386,10 @@ export const GstReportPage = () => {
             onRetry={() => setRefreshKey((current) => current + 1)}
           />
         ) : loading ? (
-          <LoadingState label="Loading detailed GST report..." />
+          <div className="space-y-5">
+            <DashboardSkeleton cards={3} />
+            <TableSkeleton rows={6} columns={6} />
+          </div>
         ) : !report ? (
           <ErrorState
             message="GST report data was not returned."
@@ -421,38 +422,38 @@ export const GstReportPage = () => {
             </section>
 
             <section className="grid gap-4 lg:grid-cols-2">
-              <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
-                <h2 className="text-base font-semibold text-slate-900">
+              <div className="rounded-card border border-outline bg-surface p-4 shadow-card sm:p-5">
+                <h2 className="text-base font-semibold text-content">
                   Taxable and non-taxable sales
                 </h2>
-                <dl className="mt-4 grid grid-cols-2 gap-3 text-sm">
-                  <div className="rounded-xl bg-slate-50 p-3">
-                    <dt className="text-xs text-slate-500">Taxable sales</dt>
-                    <dd className="mt-1 font-semibold text-slate-900">
+                <dl className="mt-4 grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
+                  <div className="rounded-control bg-surface-muted p-3">
+                    <dt className="text-xs text-content-muted">Taxable sales</dt>
+                    <dd className="mt-1 font-semibold text-content tabular-nums">
                       {formatCurrency(summary.taxableSalesAmount)}
                     </dd>
-                    <p className="mt-1 text-xs text-slate-500">
+                    <p className="mt-1 text-xs text-content-muted">
                       {reportNumber(summary.taxableSalesCount)} transactions
                     </p>
                   </div>
-                  <div className="rounded-xl bg-slate-50 p-3">
-                    <dt className="text-xs text-slate-500">
+                  <div className="rounded-control bg-surface-muted p-3">
+                    <dt className="text-xs text-content-muted">
                       Non-taxable sales
                     </dt>
-                    <dd className="mt-1 font-semibold text-slate-900">
+                    <dd className="mt-1 font-semibold text-content tabular-nums">
                       {formatCurrency(summary.nonTaxableSalesAmount)}
                     </dd>
-                    <p className="mt-1 text-xs text-slate-500">
+                    <p className="mt-1 text-xs text-content-muted">
                       {reportNumber(summary.nonTaxableSalesCount)} transactions
                     </p>
                   </div>
                 </dl>
               </div>
-              <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
-                <h2 className="text-base font-semibold text-slate-900">
+              <div className="rounded-card border border-outline bg-surface p-4 shadow-card sm:p-5">
+                <h2 className="text-base font-semibold text-content">
                   Return adjustments
                 </h2>
-                <dl className="mt-4 grid grid-cols-2 gap-3 text-sm">
+                <dl className="mt-4 grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
                   {[
                     ["Returned amount", summary.totalReturnsAmount],
                     [
@@ -460,9 +461,9 @@ export const GstReportPage = () => {
                       summary.totalReturnsTaxableAmount,
                     ],
                   ].map(([label, value]) => (
-                    <div key={label} className="rounded-xl bg-slate-50 p-3">
-                      <dt className="text-xs text-slate-500">{label}</dt>
-                      <dd className="mt-1 font-semibold text-slate-900">
+                    <div key={label} className="rounded-control bg-surface-muted p-3">
+                      <dt className="text-xs text-content-muted">{label}</dt>
+                      <dd className="mt-1 font-semibold text-content tabular-nums">
                         {formatCurrency(value)}
                       </dd>
                     </div>
@@ -471,48 +472,48 @@ export const GstReportPage = () => {
               </div>
             </section>
 
-            <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-              <div className="border-b border-slate-100 px-4 py-3.5 sm:px-5">
-                <h2 className="text-base font-semibold text-slate-900">
+            <section className="overflow-hidden rounded-card border border-outline bg-surface shadow-card">
+              <div className="border-b border-outline px-4 py-3.5 sm:px-5">
+                <h2 className="text-base font-semibold text-content">
                   GST rate-wise summary
                 </h2>
               </div>
               {rateSummary.length === 0 ? (
-                <p className="px-5 py-8 text-sm text-slate-500">
+                <p className="px-5 py-8 text-sm text-content-muted">
                   No GST data is available for this range.
                 </p>
               ) : (
                 <div className="no-scrollbar max-h-[70vh] overflow-auto">
-                  <table className="w-full min-w-[720px] text-left text-sm">
-                    <thead className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                  <table className="sm-table min-w-[720px]">
+                    <thead>
                       <tr>
-                        <th className={`${stickyTh} px-4 py-3`}>GST rate</th>
-                        <th className={`${stickyTh} px-4 py-3`}>Net taxable</th>
-                        <th className={`${stickyTh} px-4 py-3`}>CGST</th>
-                        <th className={`${stickyTh} px-4 py-3`}>SGST</th>
-                        <th className={`${stickyTh} px-4 py-3`}>IGST</th>
-                        <th className={`${stickyTh} px-4 py-3`}>Net GST</th>
+                        <th className={stickyTh}>GST rate</th>
+                        <th className={`${stickyTh} text-right`}>Net taxable</th>
+                        <th className={`${stickyTh} text-right`}>CGST</th>
+                        <th className={`${stickyTh} text-right`}>SGST</th>
+                        <th className={`${stickyTh} text-right`}>IGST</th>
+                        <th className={`${stickyTh} text-right`}>Net GST</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100">
+                    <tbody>
                       {rateSummary.map((row) => (
                         <tr key={row.gstRate}>
-                          <td className="px-4 py-3 font-semibold text-slate-800">
+                          <td className="font-semibold text-content tabular-nums">
                             {row.gstRate}%
                           </td>
-                          <td className="px-4 py-3 text-slate-600">
+                          <td className="text-right text-content-muted tabular-nums">
                             {formatCurrency(row.taxableAmount)}
                           </td>
-                          <td className="px-4 py-3 text-slate-600">
+                          <td className="text-right text-content-muted tabular-nums">
                             {formatCurrency(row.cgstAmount)}
                           </td>
-                          <td className="px-4 py-3 text-slate-600">
+                          <td className="text-right text-content-muted tabular-nums">
                             {formatCurrency(row.sgstAmount)}
                           </td>
-                          <td className="px-4 py-3 text-slate-600">
+                          <td className="text-right text-content-muted tabular-nums">
                             {formatCurrency(row.igstAmount)}
                           </td>
-                          <td className="px-4 py-3 font-medium text-slate-800">
+                          <td className="text-right font-semibold text-content tabular-nums">
                             {formatCurrency(row.gstAmount)}
                           </td>
                         </tr>
@@ -625,12 +626,12 @@ export const GstReportPage = () => {
                     </table>
                   </div>
                   <div
-                    className="divide-y divide-neutral-100 lg:hidden"
+                    className="space-y-2.5 p-3 lg:hidden"
                   >
                     {transactions.map((transaction) => (
                       <article
                         key={transaction._id}
-                        className="space-y-2 p-4 text-xs"
+                        className="sm-mobile-card space-y-2 text-xs"
                       >
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">

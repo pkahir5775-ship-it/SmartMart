@@ -1,8 +1,9 @@
 import { useState } from "react";
-import { AlertCircle, Loader2, Plus, Trash2 } from "lucide-react";
+import { Loader2, Plus, Trash2 } from "lucide-react";
 import { formatCurrency } from "../../utils/formatCurrency";
 import { Modal } from "../common/Modal";
 import { Input } from "../common/Input";
+import { NoticeBanner } from "../common/NoticeBanner";
 import { Select } from "../common/Select";
 import { Button } from "../common/Button";
 
@@ -207,13 +208,7 @@ const PurchaseOrderFormBody = ({
   return (
     <div className="space-y-4">
       {errors && (
-        <div
-          className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-700"
-          role="alert"
-        >
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-          <span>{errors}</span>
-        </div>
+        <NoticeBanner tone="error" message={errors} />
       )}
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -239,7 +234,7 @@ const PurchaseOrderFormBody = ({
       {/* Line Items */}
       <div className="space-y-2.5">
         <div className="flex items-center justify-between">
-          <span className="text-sm font-semibold text-slate-800">
+          <span className="text-sm font-semibold text-content">
             Order Items ({form.items.length})
           </span>
           <Button
@@ -255,7 +250,7 @@ const PurchaseOrderFormBody = ({
         </div>
 
         {products.length === 0 ? (
-          <p className="rounded-xl border border-dashed border-slate-300 py-5 text-center text-xs text-slate-500">
+          <p className="rounded-card border border-dashed border-outline py-5 text-center text-xs text-content-muted">
             No products available yet. Create products first before placing a purchase order.
           </p>
         ) : (
@@ -263,7 +258,7 @@ const PurchaseOrderFormBody = ({
             {form.items.map((line, index) => (
               <div
                 key={index}
-                className="grid grid-cols-1 gap-2.5 rounded-xl border border-slate-200 bg-slate-50/70 p-3 sm:grid-cols-12 sm:items-end"
+                className="grid grid-cols-1 gap-2.5 rounded-card border border-outline bg-surface-muted/70 p-3 sm:grid-cols-12 sm:items-end"
               >
                 <div className="sm:col-span-5">
                   <Select
@@ -304,14 +299,14 @@ const PurchaseOrderFormBody = ({
                   />
                 </div>
                 <div className="flex items-center justify-between gap-2 sm:col-span-1 sm:justify-end">
-                  <span className="text-xs font-bold text-slate-800 sm:hidden">
+                  <span className="text-xs font-bold text-content tabular-nums sm:hidden">
                     {formatCurrency(computedLines[index]?.lineTotal || 0)}
                   </span>
                   <button
                     type="button"
                     onClick={() => removeLine(index)}
                     disabled={form.items.length === 1}
-                    className="rounded-lg p-2 text-slate-400 hover:bg-rose-50 hover:text-rose-600 disabled:opacity-40"
+                    className="sm-icon-btn h-8 w-8 hover:border-danger-200 hover:bg-danger-50 hover:text-danger-700 disabled:opacity-40"
                     title="Remove item"
                   >
                     <Trash2 className="h-4 w-4" />
@@ -324,23 +319,23 @@ const PurchaseOrderFormBody = ({
       </div>
 
       {/* Totals Summary */}
-      <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm">
-        <div className="flex justify-between text-slate-600">
+      <div className="rounded-card border border-outline bg-surface-muted/70 p-4 text-sm tabular-nums">
+        <div className="flex justify-between text-content-muted">
           <span>Subtotal</span>
           <span>{formatCurrency(subtotal)}</span>
         </div>
-        <div className="mt-1.5 flex justify-between text-slate-600">
+        <div className="mt-1.5 flex justify-between text-content-muted">
           <span>Tax Total</span>
           <span>{formatCurrency(taxAmount)}</span>
         </div>
-        <div className="mt-2 flex justify-between border-t border-slate-200 pt-2 text-base font-bold text-slate-900">
+        <div className="mt-2 flex justify-between border-t border-outline pt-2 text-base font-bold text-content">
           <span>Grand Total</span>
-          <span className="text-indigo-700">{formatCurrency(totalAmount)}</span>
+          <span className="text-primary-700">{formatCurrency(totalAmount)}</span>
         </div>
       </div>
 
       <div className="space-y-1.5">
-        <label htmlFor="poNotes" className="block text-sm font-medium text-slate-700">
+        <label htmlFor="poNotes" className="block text-xs font-medium text-neutral-700">
           Notes (Optional)
         </label>
         <textarea
@@ -349,7 +344,7 @@ const PurchaseOrderFormBody = ({
           placeholder="Delivery instructions or supplier notes..."
           value={form.notes}
           onChange={(e) => setForm((p) => ({ ...p, notes: e.target.value }))}
-          className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+          className="sm-input min-h-18 py-2"
         />
       </div>
 

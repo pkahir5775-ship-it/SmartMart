@@ -21,7 +21,11 @@ import { Badge } from "../../components/common/Badge";
 import { Button } from "../../components/common/Button";
 import { EmptyState } from "../../components/common/EmptyState";
 import { ErrorState } from "../../components/common/ErrorState";
-import { LoadingState } from "../../components/common/LoadingState";
+import {
+  DashboardSkeleton,
+  TableSkeleton,
+} from "../../components/common/LoadingState";
+import { NoticeBanner } from "../../components/common/NoticeBanner";
 import { PageBanner } from "../../components/common/PageHeader";
 import { PageTransition } from "../../components/motion/PageTransition";
 import { Pagination } from "../../components/common/Pagination";
@@ -29,14 +33,9 @@ import { formatCurrency } from "../../utils/formatCurrency";
 import { DASHBOARD_EVENTS } from "../../constants/dashboardEvents";
 import { useDashboardSync } from "../../providers/RealtimeContext";
 
-const INPUT_CLASS =
-  "h-11 w-full rounded-control border border-outline bg-surface px-3 text-sm text-content outline-none transition-colors hover:border-neutral-300 focus:border-primary-600 focus:ring-4 focus:ring-primary-600/10";
+const INPUT_CLASS = "sm-input";
 
-// Sticky table header cell: solid background, sits above scrolling rows.
-// The inset shadow replaces the bottom border, which doesn't follow
-// sticky cells under border-collapse.
-const stickyTh =
-  "sticky top-0 z-10 bg-slate-50 shadow-[inset_0_-1px_0_var(--color-slate-200)]";
+const stickyTh = "sm-table-sticky";
 
 const DEFAULT_FILTERS = {
   search: "",
@@ -87,18 +86,18 @@ const downloadBlob = (blob, filename) => {
 
 const SummaryCard = ({ icon: Icon, label, value, note, tone = "indigo" }) => {
   const tones = {
-    indigo: "bg-indigo-50 text-indigo-600",
-    emerald: "bg-emerald-50 text-emerald-600",
-    amber: "bg-amber-50 text-amber-600",
-    rose: "bg-rose-50 text-rose-600",
-    slate: "bg-slate-100 text-slate-600",
+    indigo: "bg-primary-50 text-primary-700 ring-1 ring-primary-200/70",
+    emerald: "bg-success-50 text-success-700 ring-1 ring-success-200/70",
+    amber: "bg-warning-50 text-warning-700 ring-1 ring-warning-200/70",
+    rose: "bg-danger-50 text-danger-700 ring-1 ring-danger-200/70",
+    slate: "bg-surface-muted text-content-muted ring-1 ring-outline",
   };
   return (
-    <article className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs sm:p-5">
+    <article className="rounded-card border border-outline bg-surface p-4 shadow-card sm:p-5">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-xs font-medium text-slate-500">{label}</p>
-          <p className="mt-2 break-words text-xl font-bold tracking-tight text-slate-900 tabular-nums sm:text-2xl">
+          <p className="text-xs font-medium text-content-muted">{label}</p>
+          <p className="mt-2 break-words text-xl font-bold tracking-tight text-content tabular-nums sm:text-2xl">
             {value}
           </p>
         </div>
@@ -109,7 +108,7 @@ const SummaryCard = ({ icon: Icon, label, value, note, tone = "indigo" }) => {
         </span>
       </div>
       {note && (
-        <p className="mt-2 text-[11px] leading-relaxed text-slate-500">
+        <p className="mt-2 text-[11px] leading-relaxed text-content-muted">
           {note}
         </p>
       )}
@@ -343,12 +342,12 @@ export const StockValuationPage = () => {
           </div>
         </PageBanner>
 
-        <section className="rounded-card border border-outline bg-surface p-4 shadow-card sm:p-5">
+        <section className="sm-filter-bar">
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(220px,1.5fr)_repeat(3,minmax(150px,1fr))_auto]">
-            <label className="text-xs font-semibold text-slate-600">
+            <label className="text-xs font-semibold text-content-muted">
               Product / SKU / batch search
               <span className="relative mt-1.5 block">
-                <PackageSearch className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <PackageSearch className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400" />
                 <input
                   aria-label="Product, SKU, barcode, or batch search"
                   className={`${INPUT_CLASS} pl-9`}
@@ -360,7 +359,7 @@ export const StockValuationPage = () => {
                 />
               </span>
             </label>
-            <label className="text-xs font-semibold text-slate-600">
+            <label className="text-xs font-semibold text-content-muted">
               Category
               <select
                 aria-label="Category"
@@ -378,7 +377,7 @@ export const StockValuationPage = () => {
                 ))}
               </select>
             </label>
-            <label className="text-xs font-semibold text-slate-600">
+            <label className="text-xs font-semibold text-content-muted">
               Stock status
               <select
                 aria-label="Stock status"
@@ -394,7 +393,7 @@ export const StockValuationPage = () => {
                 <option value="out_of_stock">Out of stock</option>
               </select>
             </label>
-            <label className="text-xs font-semibold text-slate-600">
+            <label className="text-xs font-semibold text-content-muted">
               Batch status
               <select
                 aria-label="Batch status"
@@ -431,24 +430,27 @@ export const StockValuationPage = () => {
             </div>
           </div>
           {categoryState.error && (
-            <p className="mt-3 flex items-center gap-2 text-xs text-rose-700">
-              <AlertTriangle className="h-4 w-4 shrink-0" />
-              Category filter unavailable: {categoryState.error}
-            </p>
+            <NoticeBanner
+              tone="warning"
+              message={`Category filter unavailable: ${categoryState.error}`}
+              className="mt-3"
+            />
           )}
           {exportError && (
-            <p
-              role="alert"
-              className="mt-3 flex items-center gap-2 text-xs text-rose-700"
-            >
-              <AlertTriangle className="h-4 w-4 shrink-0" />
-              {exportError}
-            </p>
+            <NoticeBanner
+              tone="error"
+              message={exportError}
+              onDismiss={() => setExportError("")}
+              className="mt-3"
+            />
           )}
         </section>
 
         {loading ? (
-          <LoadingState label="Calculating stock valuation..." />
+          <div className="space-y-5" aria-label="Calculating stock valuation...">
+            <DashboardSkeleton cards={6} />
+            <TableSkeleton rows={6} columns={8} />
+          </div>
         ) : error ? (
           <ErrorState
             message={error}
@@ -506,12 +508,14 @@ export const StockValuationPage = () => {
             </section>
 
             {summary.unvaluedStockQuantity > 0 && (
-              <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs leading-relaxed text-amber-900">
-                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-                Valuation is partial:{" "}
-                {formatNumber(summary.unvaluedStockQuantity)} stock units do not
-                have a usable saved purchase cost. These units are excluded from
-                the known valuation total, not estimated.
+              <div className="flex items-start gap-2 rounded-card border border-warning-200 bg-warning-50 px-4 py-3 text-xs leading-relaxed text-warning-900">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning-700" />
+                <span>
+                  Valuation is partial:{" "}
+                  {formatNumber(summary.unvaluedStockQuantity)} stock units do
+                  not have a usable saved purchase cost. These units are
+                  excluded from the known valuation total, not estimated.
+                </span>
               </div>
             )}
 
@@ -636,7 +640,7 @@ export const StockValuationPage = () => {
                     {products.map((product) => (
                       <article
                         key={product._id}
-                        className="rounded-control border border-outline bg-surface-muted/50 p-3.5 text-xs"
+                        className="sm-mobile-card text-xs"
                       >
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
@@ -795,7 +799,7 @@ export const StockValuationPage = () => {
                     {batches.map((batch) => (
                       <article
                         key={batch._id}
-                        className="rounded-control border border-outline bg-surface-muted/50 p-3.5 text-xs"
+                        className="sm-mobile-card text-xs"
                       >
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">

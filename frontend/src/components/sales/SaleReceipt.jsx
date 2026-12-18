@@ -6,7 +6,7 @@ const cashierName = (sale, fallback) =>
 
 const TaxDetails = ({ entries }) => {
   if (!Array.isArray(entries) || entries.length === 0) {
-    return <p className="text-sm text-slate-500">Tax breakdown unavailable.</p>;
+    return <p className="text-sm text-content-muted">Tax breakdown unavailable.</p>;
   }
 
   return (
@@ -16,33 +16,33 @@ const TaxDetails = ({ entries }) => {
         return (
           <div
             key={`${entry.taxRate}-${index}`}
-            className="flex flex-col gap-1 border-b border-dashed border-slate-200 pb-2 last:border-b-0"
+            className="flex flex-col gap-1 border-b border-dashed border-outline pb-2 last:border-b-0"
           >
             <div className="flex justify-between gap-3">
               <span>GST {entry.taxRate}% · taxable</span>
-              <span>{formatCurrency(entry.taxableAmount)}</span>
+              <span className="tabular-nums">{formatCurrency(entry.taxableAmount)}</span>
             </div>
             {breakdown.cgstAmount != null && (
-              <div className="flex justify-between gap-3 text-slate-600">
+              <div className="flex justify-between gap-3 text-neutral-600">
                 <span>CGST</span>
-                <span>{formatCurrency(breakdown.cgstAmount)}</span>
+                <span className="tabular-nums">{formatCurrency(breakdown.cgstAmount)}</span>
               </div>
             )}
             {breakdown.sgstAmount != null && (
-              <div className="flex justify-between gap-3 text-slate-600">
+              <div className="flex justify-between gap-3 text-neutral-600">
                 <span>SGST</span>
-                <span>{formatCurrency(breakdown.sgstAmount)}</span>
+                <span className="tabular-nums">{formatCurrency(breakdown.sgstAmount)}</span>
               </div>
             )}
             {breakdown.igstAmount != null && (
-              <div className="flex justify-between gap-3 text-slate-600">
+              <div className="flex justify-between gap-3 text-neutral-600">
                 <span>IGST</span>
-                <span>{formatCurrency(breakdown.igstAmount)}</span>
+                <span className="tabular-nums">{formatCurrency(breakdown.igstAmount)}</span>
               </div>
             )}
-            <div className="flex justify-between gap-3 font-medium">
+            <div className="flex justify-between gap-3 font-medium text-content">
               <span>Total GST</span>
-              <span>{formatCurrency(breakdown.totalTax)}</span>
+              <span className="tabular-nums">{formatCurrency(breakdown.totalTax)}</span>
             </div>
           </div>
         );
@@ -57,17 +57,17 @@ export const SaleReceipt = ({ sale, cashier }) => {
 
   return (
     <article
-      className="invoice-print mx-auto w-full max-w-4xl rounded-xl border border-slate-200 bg-white p-5 text-slate-900 shadow-sm sm:p-8"
+      className="invoice-print mx-auto w-full max-w-4xl rounded-card border border-outline bg-surface p-5 text-content shadow-card sm:p-8"
       aria-label={`Receipt for sale ${sale.saleNumber}`}
     >
-      <header className="border-b border-slate-200 pb-5 text-center">
+      <header className="border-b border-outline pb-5 text-center">
         <p className="text-2xl font-black tracking-tight">SmartMart</p>
-        <p className="mt-1 text-xs uppercase tracking-[0.18em] text-slate-500">
+        <p className="mt-1 text-xs uppercase tracking-[0.18em] text-content-muted">
           Sales receipt
         </p>
       </header>
 
-      <section className="grid gap-3 border-b border-slate-200 py-4 text-sm sm:grid-cols-2">
+      <section className="grid gap-3 border-b border-outline py-4 text-sm sm:grid-cols-2">
         <div>
           <p>
             <span className="font-semibold">Sale number:</span> {sale.saleNumber}
@@ -95,16 +95,16 @@ export const SaleReceipt = ({ sale, cashier }) => {
       </section>
 
       {sale.notes && (
-        <p className="border-b border-slate-200 py-2.5 text-xs text-slate-600">
-          <span className="font-semibold text-slate-800">Order notes:</span>{" "}
+        <p className="border-b border-outline py-2.5 text-xs text-neutral-600">
+          <span className="font-semibold text-content">Order notes:</span>{" "}
           {sale.notes}
         </p>
       )}
 
       <div className="receipt-table-wrap overflow-x-auto">
-        <table className="receipt-table w-full min-w-[620px] border-b border-slate-200 text-left text-xs sm:text-sm">
+        <table className="receipt-table w-full min-w-[620px] border-b border-outline text-left text-xs sm:text-sm">
           <thead>
-            <tr className="border-b border-slate-200 text-slate-600">
+            <tr className="border-b border-outline text-content-muted">
               <th className="py-3 pr-3 font-semibold">Product</th>
               <th className="px-2 py-3 text-right font-semibold">Qty</th>
               <th className="px-2 py-3 text-right font-semibold">Unit price</th>
@@ -117,31 +117,31 @@ export const SaleReceipt = ({ sale, cashier }) => {
             {items.map((item, index) => (
               <tr
                 key={`${item.sku}-${index}`}
-                className="border-b border-slate-100 align-top last:border-b-0"
+                className="border-b border-neutral-100 align-top last:border-b-0"
               >
                 <td className="py-3 pr-3">
-                  <p className="font-semibold">{item.productName}</p>
-                  <p className="mt-1 text-[11px] text-slate-500">
+                  <p className="font-semibold text-content">{item.productName}</p>
+                  <p className="mt-1 text-[11px] text-content-muted">
                     SKU {item.sku}
                     {item.barcode ? ` · Barcode ${item.barcode}` : ""}
                   </p>
                 </td>
-                <td className="px-2 py-3 text-right">
+                <td className="px-2 py-3 text-right tabular-nums">
                   {item.quantity} {item.unit}
                 </td>
-                <td className="px-2 py-3 text-right">
+                <td className="px-2 py-3 text-right tabular-nums">
                   {formatCurrency(item.unitSellingPrice)}
                 </td>
-                <td className="px-2 py-3 text-right">
+                <td className="px-2 py-3 text-right tabular-nums">
                   {formatCurrency(item.lineDiscount)}
                 </td>
-                <td className="px-2 py-3 text-right">
+                <td className="px-2 py-3 text-right tabular-nums">
                   {formatCurrency(item.taxBreakdown?.totalTax)}
-                  <span className="block text-[11px] text-slate-500">
+                  <span className="block text-[11px] text-content-muted">
                     GST {item.taxRate}%
                   </span>
                 </td>
-                <td className="py-3 pl-2 text-right font-semibold">
+                <td className="py-3 pl-2 text-right font-semibold tabular-nums">
                   {formatCurrency(item.lineTotal)}
                 </td>
               </tr>
@@ -154,10 +154,10 @@ export const SaleReceipt = ({ sale, cashier }) => {
         {items.map((item, index) => (
           <section
             key={`${item.sku}-${index}`}
-            className="border-b border-dashed border-slate-300 py-3 last:border-b-0"
+            className="border-b border-dashed border-neutral-300 py-3 last:border-b-0"
           >
             <p className="font-semibold">{item.productName}</p>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-content-muted">
               {item.sku}
               {item.barcode ? ` · ${item.barcode}` : ""}
             </p>
@@ -165,9 +165,9 @@ export const SaleReceipt = ({ sale, cashier }) => {
               <span>
                 {item.quantity} {item.unit} × {formatCurrency(item.unitSellingPrice)}
               </span>
-              <span className="font-semibold">{formatCurrency(item.lineTotal)}</span>
+              <span className="font-semibold tabular-nums">{formatCurrency(item.lineTotal)}</span>
             </div>
-            <div className="mt-1 flex justify-between gap-2 text-xs text-slate-600">
+            <div className="mt-1 flex justify-between gap-2 text-xs text-neutral-600">
               <span>Discount {formatCurrency(item.lineDiscount)}</span>
               <span>GST {item.taxRate}% · {formatCurrency(item.taxBreakdown?.totalTax)}</span>
             </div>
@@ -182,33 +182,33 @@ export const SaleReceipt = ({ sale, cashier }) => {
           {sale.taxBreakdown?.some(
             (entry) => entry.taxBreakdown?.taxType === "unconfigured"
           ) && (
-            <p className="mt-2 text-xs text-amber-700">
+            <p className="mt-2 text-xs text-warning-700">
               Store tax jurisdiction is not configured; GST is shown as a total.
             </p>
           )}
         </div>
 
-        <dl className="ml-auto w-full max-w-sm space-y-2 text-sm">
-          <div className="flex justify-between gap-4 text-slate-600">
+        <dl className="ml-auto w-full max-w-sm space-y-2 text-sm tabular-nums">
+          <div className="flex justify-between gap-4 text-neutral-600">
             <dt>Total items</dt>
             <dd>{quantity}</dd>
           </div>
-          <div className="flex justify-between gap-4 text-slate-600">
+          <div className="flex justify-between gap-4 text-neutral-600">
             <dt>Subtotal</dt>
             <dd>{formatCurrency(sale.subtotal)}</dd>
           </div>
-          <div className="flex justify-between gap-4 text-slate-600">
+          <div className="flex justify-between gap-4 text-neutral-600">
             <dt>Total discount</dt>
             <dd>-{formatCurrency(sale.totalDiscount)}</dd>
           </div>
           {sale.discount?.amount > 0 && (
-            <div className="flex justify-between gap-4 text-xs text-slate-500">
+            <div className="flex justify-between gap-4 text-xs text-content-muted">
               <dt>Manual discount</dt>
               <dd>-{formatCurrency(sale.discount.amount)}</dd>
             </div>
           )}
           {sale.coupon && (
-            <div className="flex justify-between gap-4 text-xs text-slate-500">
+            <div className="flex justify-between gap-4 text-xs text-content-muted">
               <dt>
                 Coupon {sale.coupon.code}
                 {sale.coupon.discountType === "percentage"
@@ -219,38 +219,38 @@ export const SaleReceipt = ({ sale, cashier }) => {
             </div>
           )}
           {sale.coupon?.description && (
-            <p className="text-right text-[11px] text-slate-400">
+            <p className="text-right text-[11px] text-neutral-400">
               {sale.coupon.description}
             </p>
           )}
-          <div className="flex justify-between gap-4 text-slate-600">
+          <div className="flex justify-between gap-4 text-neutral-600">
             <dt>Taxable amount</dt>
             <dd>{formatCurrency(sale.taxableAmount)}</dd>
           </div>
-          <div className="flex justify-between gap-4 border-t border-slate-200 pt-2 text-slate-600">
+          <div className="flex justify-between gap-4 border-t border-outline pt-2 text-neutral-600">
             <dt>Total tax</dt>
             <dd>{formatCurrency(sale.taxTotal)}</dd>
           </div>
           {sale.loyaltyRedeemedAmount > 0 && (
-            <div className="flex justify-between gap-4 text-amber-700">
+            <div className="flex justify-between gap-4 text-warning-700">
               <dt>Loyalty points redemption ({sale.loyaltyRedeemedPoints})</dt>
               <dd>-{formatCurrency(sale.loyaltyRedeemedAmount)}</dd>
             </div>
           )}
           {sale.loyaltyEarnedPoints > 0 && (
-            <div className="flex justify-between gap-4 text-emerald-700">
+            <div className="flex justify-between gap-4 text-success-700">
               <dt>Loyalty points earned</dt>
               <dd>{sale.loyaltyEarnedPoints} points</dd>
             </div>
           )}
-          <div className="flex justify-between gap-4 border-t-2 border-slate-900 pt-3 text-base font-bold">
+          <div className="flex justify-between gap-4 border-t-2 border-neutral-900 pt-3 text-base font-bold text-content">
             <dt>Final payable amount</dt>
             <dd>{formatCurrency(sale.totalAmount)}</dd>
           </div>
         </dl>
       </section>
 
-      <footer className="border-t border-dashed border-slate-300 pt-4 text-center text-sm text-slate-600">
+      <footer className="border-t border-dashed border-neutral-300 pt-4 text-center text-sm text-neutral-600">
         Thank you for shopping with us!
       </footer>
     </article>

@@ -1,8 +1,9 @@
 import { useState } from "react";
-import { AlertCircle, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { Modal } from "../common/Modal";
 import { Input } from "../common/Input";
 import { Button } from "../common/Button";
+import { NoticeBanner } from "../common/NoticeBanner";
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PHONE_REGEX = /^[0-9+\-\s()]{7,18}$/;
@@ -101,13 +102,11 @@ const SupplierFormBody = ({ onClose, onSubmit, initialSupplier, submitting }) =>
   return (
     <>
       {serverError && (
-        <div
-          className="mb-4 flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-700"
-          role="alert"
-        >
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-          <span>{serverError}</span>
-        </div>
+        <NoticeBanner
+          tone="error"
+          message={serverError}
+          className="mb-4"
+        />
       )}
 
       <form onSubmit={handleSubmit} noValidate className="space-y-4">
@@ -209,7 +208,7 @@ const SupplierFormBody = ({ onClose, onSubmit, initialSupplier, submitting }) =>
         </div>
 
         <div className="space-y-1.5">
-          <label htmlFor="supNotes" className="block text-sm font-medium text-slate-700">
+          <label htmlFor="supNotes" className="block text-xs font-medium text-neutral-700">
             Notes
           </label>
           <textarea
@@ -218,16 +217,16 @@ const SupplierFormBody = ({ onClose, onSubmit, initialSupplier, submitting }) =>
             placeholder="Delivery schedule, credit terms, or bank remarks..."
             value={form.notes}
             onChange={setField("notes")}
-            className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+            className="sm-input min-h-18 py-2"
           />
         </div>
 
-        <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-700">
+        <label className="flex cursor-pointer items-center gap-2.5 rounded-control border border-outline bg-surface-muted/70 px-3.5 py-2.5 text-sm text-content">
           <input
             type="checkbox"
             checked={form.isActive}
             onChange={setField("isActive")}
-            className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+            className="h-4 w-4 rounded border-outline accent-primary-600"
           />
           <span>Active supplier (can receive new purchase orders)</span>
         </label>

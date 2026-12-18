@@ -44,68 +44,72 @@ const GROUPED_NAV_ITEMS = [
   }
 ].filter((group) => group.items.length > 0);
 
-export const SidebarNavList = ({ collapsed = false, onNavigate }) => (
-  <nav aria-label="Admin navigation" className="space-y-4">
-    {GROUPED_NAV_ITEMS.map((group, groupIndex) => (
-      <section key={group.label}>
-        {collapsed ? (
-          groupIndex > 0 && (
-            <div aria-hidden="true" className="mx-auto mb-2 h-px w-8 bg-outline" />
-          )
-        ) : (
-          <h2 className="mb-1.5 px-3 text-[10px] font-semibold uppercase tracking-[0.12em] text-neutral-500">
-            {group.label}
-          </h2>
-        )}
+export const SidebarNavList = ({ collapsed = false, onNavigate }) => {
+  const reducedMotion = useReducedMotion();
 
-        <ul className="space-y-0.5">
-          {group.items.map(({ path, label, icon: Icon }) => (
-            <li key={path}>
-              <NavLink
-                to={path}
-                onClick={onNavigate}
-                title={collapsed ? label : undefined}
-                className={({ isActive }) =>
-                  `group relative flex min-h-10 items-center gap-3 rounded-control px-3 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 ${
-                    collapsed ? "justify-center px-0" : ""
-                  } ${
-                    isActive
-                      ? "bg-primary-50 text-primary-700 ring-1 ring-inset ring-primary-100"
-                      : "text-neutral-600 hover:bg-neutral-50 hover:text-neutral-900"
-                  }`
-                }
-              >
-                {({ isActive }) => (
-                  <>
-                    {!collapsed && (
-                      <span
+  return (
+    <nav aria-label="Admin navigation" className="space-y-4">
+      {GROUPED_NAV_ITEMS.map((group, groupIndex) => (
+        <section key={group.label}>
+          {collapsed ? (
+            groupIndex > 0 && (
+              <div aria-hidden="true" className="mx-auto mb-2 h-px w-8 bg-outline" />
+            )
+          ) : (
+            <h2 className="mb-1.5 px-3 text-[10px] font-semibold uppercase tracking-[0.12em] text-neutral-500">
+              {group.label}
+            </h2>
+          )}
+
+          <ul className="space-y-0.5">
+            {group.items.map(({ path, label, icon: Icon }) => (
+              <li key={path}>
+                <NavLink
+                  to={path}
+                  onClick={onNavigate}
+                  title={collapsed ? label : undefined}
+                  className={({ isActive }) =>
+                    `group relative flex min-h-10 items-center gap-3 rounded-control px-3 text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 ${
+                      collapsed ? "justify-center px-0" : ""
+                    } ${
+                      isActive
+                        ? "bg-primary-50 text-primary-700 ring-1 ring-inset ring-primary-100"
+                        : "text-neutral-600 hover:bg-neutral-100/70 hover:text-content"
+                    }`
+                  }
+                >
+                  {({ isActive }) => (
+                    <>
+                      {!collapsed && isActive && (
+                        <motion.span
+                          layoutId={reducedMotion ? undefined : "admin-nav-indicator"}
+                          transition={{ type: "spring", stiffness: 420, damping: 32 }}
+                          aria-hidden="true"
+                          className="absolute left-0 top-1/2 h-5 w-0.5 -translate-y-1/2 rounded-r-full bg-primary-600"
+                        />
+                      )}
+                      <Icon
                         aria-hidden="true"
-                        className={`absolute left-0 top-1/2 h-5 w-0.5 -translate-y-1/2 rounded-r-full ${
-                          isActive ? "bg-primary-600" : "bg-transparent"
+                        className={`h-[18px] w-[18px] shrink-0 transition-colors ${
+                          isActive ? "text-primary-700" : "text-neutral-500 group-hover:text-primary-700"
                         }`}
                       />
-                    )}
-                    <Icon
-                      aria-hidden="true"
-                      className={`h-[18px] w-[18px] shrink-0 ${
-                        isActive ? "text-primary-700" : "text-neutral-500 group-hover:text-primary-700"
-                      }`}
-                    />
-                    {collapsed ? (
-                      <span className="sr-only">{label}</span>
-                    ) : (
-                      <span className="truncate">{label}</span>
-                    )}
-                  </>
-                )}
-              </NavLink>
-            </li>
-          ))}
-        </ul>
-      </section>
-    ))}
-  </nav>
-);
+                      {collapsed ? (
+                        <span className="sr-only">{label}</span>
+                      ) : (
+                        <span className="truncate">{label}</span>
+                      )}
+                    </>
+                  )}
+                </NavLink>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+    </nav>
+  );
+};
 
 export const AdminSidebar = ({ collapsed, onToggleCollapse }) => {
   const reducedMotion = useReducedMotion();
