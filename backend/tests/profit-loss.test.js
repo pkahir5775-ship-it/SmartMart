@@ -428,7 +428,7 @@ test("expense and P&L APIs reject Cashier and Store Manager access", async () =>
   }
 });
 
-test("P&L PDF exports preserve unavailable cost warnings and period values", async () => {
+test("P&L PDF exports render the selected period and unavailable historical costs", async () => {
   const report = calculateProfitLossReport({
     dateFrom: "2026-04-01",
     dateTo: "2026-04-30",
@@ -442,6 +442,27 @@ test("P&L PDF exports preserve unavailable cost warnings and period values", asy
       }
     ]
   });
-  const pdf = await generateProfitLossPdf(report);
+  const pdf = await generateProfitLossPdf(report, {
+    generatedAt: new Date("2026-05-01T04:30:00.000Z")
+  });
   assert.equal(pdf.subarray(0, 4).toString(), "%PDF");
+  assert.match(pdf.toString("latin1"), /\/Type\s*\/Page\b/);
+});
+
+test("P&L PDF paginates large expense category reports", async () => {
+  const expenses = Array.from({ length: 60 }, (_, index) => ({
+    expenseDate: new Date(`2026-04-${String((index % 28) + 1).padStart(2, "0")}T00:00:00.000Z`),
+    amount: index + 1,
+    category: `Operating category ${String(index + 1).padStart(2, "0")} with a detailed report label`
+  }));
+  const report = calculateProfitLossReport({
+    dateFrom: "2026-04-01",
+    dateTo: "2026-04-30",
+    expenses
+  });
+
+  const pdf = await generateProfitLossPdf(report);
+  const pageCount = (pdf.toString("latin1").match(/\/Type\s*\/Page\b/g) || []).length;
+  assert.ok(pageCount > 1, `expected multiple PDF pages, received ${pageCount}`);
+  assert.match(pdf.toString("latin1"), /\/Count\s+[2-9]\d*/);
 });

@@ -191,34 +191,79 @@ after(async () => {
   }
 });
 
-test("P&L workbook exports period, financial summary, missing-cost notice, and categories", async () => {
+test("P&L workbook exports all requested sheets and preserves report values", async () => {
   const { createProfitLossWorkbook } = await vite.ssrLoadModule(
     "/src/utils/profitLossExcel.js"
   );
-  const buffer = await createProfitLossWorkbook(reportFixture).xlsx.writeBuffer();
+  const buffer = await createProfitLossWorkbook(reportFixture, {
+    generatedAt: new Date("2027-03-31T12:00:00.000Z")
+  }).xlsx.writeBuffer();
   const workbook = new ExcelJS.Workbook();
   await workbook.xlsx.load(buffer);
 
-  const sheet = workbook.getWorksheet("Profit & Loss");
-  assert.equal(sheet.getCell("A1").value, "SmartMart | Profit & Loss Report");
+  assert.deepEqual(
+    workbook.worksheets.map((sheet) => sheet.name),
+    [
+      "Profit & Loss Summary",
+      "Revenue & Sales",
+      "Cost of Goods Sold (COGS)",
+      "Expenses",
+      "Net Profit Analysis"
+    ]
+  );
+  const sheet = workbook.getWorksheet("Profit & Loss Summary");
+  assert.equal(sheet.getCell("A1").value, "SMARTMART | PROFIT & LOSS REPORT");
   assert.equal(
     sheet.getCell("B2").value,
-    "2026-04-01 to 2027-03-31"
+    "01 Apr 2026 to 31 Mar 2027"
   );
   assert.equal(
-    sheet.getCell("B3").value,
-    "Incomplete (2 lines missing cost)"
+    sheet.getCell("B3").value.toISOString(),
+    new Date("2027-03-31T12:00:00.000Z").toISOString()
   );
-  assert.equal(sheet.getCell("B6").value, 500);
-  assert.equal(sheet.getCell("B7").value, 20);
-  assert.equal(sheet.getCell("B8").value, 30);
-  assert.equal(sheet.getCell("B9").value, 450);
-  assert.equal(sheet.getCell("B10").value, "Unavailable");
-  assert.equal(sheet.getCell("B11").value, "Unavailable");
-  assert.equal(sheet.getCell("B12").value, 75);
+  assert.match(sheet.getCell("B4").value, /2 lines missing reliable cost/);
+  assert.equal(sheet.getCell("A8").value, "Total Revenue");
+  assert.equal(sheet.getCell("B8").value, 500);
+  assert.equal(sheet.getCell("B11").value, 450);
+  assert.equal(sheet.getCell("B12").value, "Unavailable");
   assert.equal(sheet.getCell("B13").value, "Unavailable");
-  assert.equal(sheet.getCell("A17").value, "Shop Rent");
-  assert.equal(sheet.getCell("B17").value, 75);
+  assert.equal(sheet.getCell("B15").value, "Unavailable");
+  assert.equal(sheet.getCell("B8").numFmt, '"INR" #,##0.00;[Red]("INR" #,##0.00);-');
+  assert.equal(sheet.views[0].state, "frozen");
+  assert.equal(sheet.autoFilter, "A7:C15");
+
+  const revenueSheet = workbook.getWorksheet("Revenue & Sales");
+  assert.equal(revenueSheet.getCell("B8").value, 500);
+  assert.equal(revenueSheet.getCell("B11").value, 450);
+  const cogsSheet = workbook.getWorksheet("Cost of Goods Sold (COGS)");
+  assert.equal(cogsSheet.getCell("B8").value, "Unavailable");
+  assert.match(cogsSheet.getCell("C8").value, /2 sale or return line/);
+  const expensesSheet = workbook.getWorksheet("Expenses");
+  assert.equal(expensesSheet.getCell("A8").value, "Shop Rent");
+  assert.equal(expensesSheet.getCell("B8").value, 75);
+  assert.equal(expensesSheet.getCell("A9").value, "Total Operating Expenses");
+  assert.equal(expensesSheet.getCell("B9").value, 75);
+  const analysisSheet = workbook.getWorksheet("Net Profit Analysis");
+  assert.equal(analysisSheet.getCell("C8").value, 450);
+  assert.equal(analysisSheet.getCell("C9").value, "Unavailable");
+});
+
+test("P&L workbook supports empty data and rejects invalid report inputs", async () => {
+  const { createProfitLossWorkbook } = await vite.ssrLoadModule(
+    "/src/utils/profitLossExcel.js"
+  );
+  const buffer = await createProfitLossWorkbook(emptyPageReport).xlsx.writeBuffer();
+  const workbook = new ExcelJS.Workbook();
+  await workbook.xlsx.load(buffer);
+  assert.equal(
+    workbook.getWorksheet("Expenses").getCell("A8").value,
+    "No operating expenses recorded"
+  );
+  assert.equal(
+    workbook.getWorksheet("Revenue & Sales").getCell("A15").value,
+    "No monthly activity"
+  );
+  assert.throws(() => createProfitLossWorkbook(null), TypeError);
 });
 
 test("P&L page applies date filters and saves expenses without estimating unavailable cost", async () => {
