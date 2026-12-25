@@ -1,9 +1,15 @@
 import { env } from "./env.js";
 
+export const allowedClientOrigins = [
+  env.clientUrl,
+  "https://smart-mart-kappa.vercel.app"
+];
+const allowedOrigins = new Set(allowedClientOrigins);
+
 export const corsOptions = {
   origin: (origin, callback) => {
-    // Allow same-origin/server tools (no origin) and configured CLIENT_URL
-    if (!origin || origin === env.clientUrl) {
+    // Allow server tools, configured CLIENT_URL, and the production frontend.
+    if (!origin || allowedOrigins.has(origin)) {
       return callback(null, true);
     }
     const error = new Error("Origin is not allowed by CORS");

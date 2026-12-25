@@ -4,7 +4,7 @@ import { User } from "../models/User.js";
 import { USER_STATUSES } from "../constants/roles.js";
 import { getEffectiveUserStatus } from "../utils/userStatus.js";
 import { verifyAccessToken } from "../utils/jwt.js";
-import { env } from "./env.js";
+import { allowedClientOrigins } from "./cors.js";
 
 let ioInstance = null;
 
@@ -14,7 +14,7 @@ let ioInstance = null;
 export const initSocket = (httpServer) => {
   ioInstance = new Server(httpServer, {
     cors: {
-      origin: env.clientUrl,
+      origin: allowedClientOrigins,
       credentials: true
     }
   });

@@ -5,7 +5,10 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import mongoose from "mongoose";
 import { env, validateEnv } from "../src/config/env.js";
-import { corsOptions } from "../src/config/cors.js";
+import {
+  allowedClientOrigins,
+  corsOptions
+} from "../src/config/cors.js";
 import { getHealthStatus } from "../src/controllers/health.controller.js";
 import { errorHandler } from "../src/middleware/error.middleware.js";
 
@@ -161,6 +164,20 @@ test("CORS rejection is a generic forbidden response", () => {
   assert.equal(corsError.statusCode, 403);
   assert.equal(corsError.message, "Origin is not allowed by CORS");
   assert.doesNotMatch(corsError.message, /untrusted\.example/);
+});
+
+test("CORS allows the exact production frontend origin with credentials", () => {
+  let corsError;
+  let allowed;
+  corsOptions.origin("https://smart-mart-kappa.vercel.app", (error, value) => {
+    corsError = error;
+    allowed = value;
+  });
+
+  assert.equal(corsError, null);
+  assert.equal(allowed, true);
+  assert.equal(corsOptions.credentials, true);
+  assert.ok(allowedClientOrigins.includes("https://smart-mart-kappa.vercel.app"));
 });
 
 test("production API errors hide internal messages and details", () => {

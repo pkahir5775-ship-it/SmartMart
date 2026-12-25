@@ -17,7 +17,9 @@ import { RealtimeContext } from "./RealtimeContext";
 const NOTIFICATION_EVENT = "notifications:new";
 const SOCKET_URL =
   import.meta.env.VITE_SOCKET_URL ||
-  (import.meta.env.DEV ? "http://localhost:9925" : window.location.origin);
+  (import.meta.env.DEV
+    ? "http://localhost:9925"
+    : "https://smartmart-yg1b.onrender.com");
 export const RealtimeProvider = ({ children, socketFactory = io }) => {
   const token = useAuthStore((state) => state.token);
   const role = useAuthStore((state) => state.user?.role);

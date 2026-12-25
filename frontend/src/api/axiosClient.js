@@ -3,7 +3,9 @@ import { useAuthStore } from "../store/useAuthStore";
 
 const baseURL =
   import.meta.env.VITE_API_BASE_URL ||
-  (import.meta.env.DEV ? "http://localhost:9925/api/v1" : "/api/v1");
+  (import.meta.env.DEV
+    ? "http://localhost:9925/api/v1"
+    : "https://smartmart-yg1b.onrender.com/api/v1");
 
 // console.log("API BASE URL:", baseURL);
 
