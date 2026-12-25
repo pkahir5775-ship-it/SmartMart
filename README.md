@@ -79,6 +79,28 @@ There are no built-in demo usernames or passwords. On a new database, use the lo
 - Admins can review completed sales by POS staff member under **Cashier Sales**, filter by sale date, and expand a staff member's paginated transaction details.
 - Camera access is requested only after the user taps **Scan with Camera**. Browsers require HTTPS in production; `localhost` is allowed for development. Camera frames are processed in the browser and are not uploaded or stored.
 
+## Razorpay Test Mode
+
+Razorpay checkout is opt-in and accepts Test Mode keys only. Cash remains available without gateway configuration.
+
+1. In the Razorpay Dashboard, switch to **Test Mode** and generate a Test Mode Key ID and Key Secret.
+2. Set `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, and `RAZORPAY_WEBHOOK_SECRET` in the private `backend/.env` file. Never add these values to frontend variables or source control. The backend rejects non-`rzp_test_` key IDs.
+3. Configure a Test Mode webhook whose URL is reachable over HTTPS and ends in `/api/v1/payments/webhook`. Subscribe to `payment.captured`, `payment.failed`, `order.paid`, `refund.created`, `refund.processed`, and `refund.failed`; copy the generated webhook secret to `RAZORPAY_WEBHOOK_SECRET`. A local `localhost` endpoint is not reachable by Razorpay unless exposed through a trusted development tunnel.
+4. Restart the backend. A Razorpay order is created from server-calculated checkout totals; stock, coupon usage, loyalty updates, and sale creation occur only after a captured payment is verified. If stock or checkout validation changes after payment, SmartMart requests a full refund. Razorpay refunds for accepted sales returns require Admin or Store Manager approval and remain pending until gateway confirmation.
+
+Use Razorpay's published Test Mode payment details and test only in the Test Mode dashboard. Do not enter real payment credentials. Leaving any Razorpay variable blank disables gateway operations without affecting Cash checkout.
+
+### Payment API
+
+All API paths are under `/api/v1`.
+
+- `POST /payments/create-order` requires JWT/POS access and an `Idempotency-Key` header. Its body is the existing checkout payload (`items`, optional discount/coupon/customer/loyalty fields); client totals are rejected and the payable amount is calculated from stored products, coupons, and loyalty rules.
+- `POST /payments/recover` requires JWT/POS access and the original `Idempotency-Key` header. It checks the stored checkout and Razorpay order after an interrupted browser session, returning an existing sale, safely resuming the order, or refusing to reopen checkout when a captured payment cannot be reconciled.
+- `POST /payments/verify` requires JWT/POS access and accepts `internalOrderId`, `razorpayOrderId`, `razorpayPaymentId`, and `razorpaySignature`. SmartMart verifies the signature and fetches the captured payment/order from Razorpay before creating the sale.
+- `GET /payments/:paymentId` requires JWT/POS access. Cashiers can view their own payment records; Admins and Store Managers can view any.
+- `POST /payments/webhook` is the unauthenticated provider callback. It verifies `X-Razorpay-Signature` against the exact raw body and deduplicates `X-Razorpay-Event-Id`.
+- `POST /sales-returns/:returnId/refund` requires Admin or Store Manager access and is the explicit approval/retry action for Razorpay return refunds.
+
 ### Container networking and URLs
 
 Nginx serves the frontend and reverse-proxies `/api/` and `/socket.io/` to the `backend` service. This keeps browser API traffic same-origin and supports Socket.IO upgrades. The frontend build embeds `VITE_API_BASE_URL=/api/v1` and the public socket URL; changing the public URL requires rebuilding the frontend image.

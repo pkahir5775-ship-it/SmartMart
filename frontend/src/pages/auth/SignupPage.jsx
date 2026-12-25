@@ -2,10 +2,12 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { MotionConfig, motion, useReducedMotion } from "motion/react";
 import {
+  ArrowRight,
   Loader2,
   Lock,
   Mail,
   Phone,
+  ShieldCheck,
   User,
   UserPlus,
 } from "lucide-react";
@@ -143,40 +145,48 @@ export const SignupPage = () => {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="mx-auto w-full max-w-2xl pb-[max(0.5rem,env(safe-area-inset-bottom))]">
-        {/* Compact header: icon beside title */}
+      <div className="mx-auto w-full pb-[max(0.25rem,env(safe-area-inset-bottom))]">
+        {/* Compact balanced header */}
         <motion.div
           {...revealMotion(0, reducedMotion)}
-          className="mb-4 flex items-center gap-3 sm:mb-5"
+          className="mb-4 flex flex-wrap items-start justify-between gap-2.5 border-b border-outline/75 pb-3.5 sm:flex-nowrap sm:items-center"
         >
-          <div
-            aria-hidden="true"
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-card bg-primary-50 text-primary-700 ring-1 ring-primary-100"
-          >
-            <UserPlus className="h-5 w-5" />
+          <div className="flex min-w-0 items-center gap-3">
+            <div
+              aria-hidden="true"
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-primary-50 to-indigo-100/80 text-primary-700 ring-1 ring-inset ring-primary-200/70 shadow-xs"
+            >
+              <UserPlus className="h-5 w-5" />
+            </div>
+            <div className="min-w-0">
+              <h1 className="text-xl font-bold leading-tight tracking-[-0.025em] text-content sm:text-[1.4rem]">
+                Create a staff account
+              </h1>
+              <p className="mt-0.5 text-xs leading-snug text-content-muted">
+                Register as a Cashier or Store Manager to request store access.
+              </p>
+            </div>
           </div>
-          <div className="min-w-0">
-            <h1 className="text-xl font-bold tracking-tight text-content sm:text-2xl">
-              Create a staff account
-            </h1>
-            <p className="mt-0.5 text-xs leading-snug text-content-muted sm:text-sm">
-              Register as a Cashier or Store Manager. Admin approval is required
-              before sign in.
-            </p>
-          </div>
+          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-warning-200/90 bg-warning-50 px-2.5 py-1 text-[11px] font-semibold text-warning-800">
+            <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+            Admin approval
+          </span>
         </motion.div>
 
         {/* Status messages for sm+ screens (original position) */}
         {serverError && errorAlert("hidden sm:flex")}
         {submitted && successAlert("hidden sm:flex")}
 
-        {/* One column on phones; two columns from sm up (unchanged) */}
+        {/* Single column on mobile; spacious two columns from sm+ */}
         <form
           onSubmit={handleSubmit}
           noValidate
-          className="grid grid-cols-1 gap-y-3.5 sm:grid-flow-row sm:grid-cols-2 sm:gap-x-4 sm:gap-y-3"
+          className="grid grid-cols-1 gap-y-3 sm:grid-flow-row sm:grid-cols-2 sm:gap-x-4 sm:gap-y-3"
         >
-          <motion.div {...revealMotion(0.04, reducedMotion)} className="sm:col-span-1">
+          <motion.div
+            {...revealMotion(0.03, reducedMotion)}
+            className="sm:col-span-1"
+          >
             <Input
               id="signup-name"
               label="Full Name"
@@ -187,9 +197,10 @@ export const SignupPage = () => {
               onChange={handleChange("name")}
               error={fieldErrors.name}
               required
+              className="h-10.5 bg-surface-muted/50 focus:bg-surface"
             />
           </motion.div>
-          <motion.div {...revealMotion(0.06, reducedMotion)}>
+          <motion.div {...revealMotion(0.05, reducedMotion)}>
             <Input
               id="signup-mobile"
               type="tel"
@@ -205,9 +216,13 @@ export const SignupPage = () => {
               onPaste={handleMobilePaste}
               error={fieldErrors.mobile}
               required
+              className="h-10.5 bg-surface-muted/50 focus:bg-surface"
             />
           </motion.div>
-          <motion.div {...revealMotion(0.08, reducedMotion)} className="sm:col-span-1">
+          <motion.div
+            {...revealMotion(0.07, reducedMotion)}
+            className="sm:col-span-1"
+          >
             <Input
               id="signup-email"
               type="email"
@@ -219,9 +234,10 @@ export const SignupPage = () => {
               onChange={handleChange("email")}
               error={fieldErrors.email}
               required
+              className="h-10.5 bg-surface-muted/50 focus:bg-surface"
             />
           </motion.div>
-          <motion.div {...revealMotion(0.1, reducedMotion)}>
+          <motion.div {...revealMotion(0.09, reducedMotion)} className="min-w-0">
             <Select
               id="signup-role"
               label="Requested Role"
@@ -231,9 +247,10 @@ export const SignupPage = () => {
               onChange={handleChange("role")}
               error={fieldErrors.role}
               required
+              className="h-10.5 bg-surface-muted/50 focus:bg-surface"
             />
           </motion.div>
-          <motion.div {...revealMotion(0.12, reducedMotion)}>
+          <motion.div {...revealMotion(0.11, reducedMotion)}>
             <Input
               id="signup-password"
               type="password"
@@ -245,9 +262,10 @@ export const SignupPage = () => {
               onChange={handleChange("password")}
               error={fieldErrors.password}
               required
+              className="h-10.5 bg-surface-muted/50 focus:bg-surface"
             />
           </motion.div>
-          <motion.div {...revealMotion(0.14, reducedMotion)}>
+          <motion.div {...revealMotion(0.13, reducedMotion)}>
             <Input
               id="signup-confirm-password"
               type="password"
@@ -259,9 +277,18 @@ export const SignupPage = () => {
               onChange={handleChange("confirmPassword")}
               error={fieldErrors.confirmPassword}
               required
+              className="h-10.5 bg-surface-muted/50 focus:bg-surface"
             />
           </motion.div>
-          <motion.div {...revealMotion(0.16, reducedMotion)} className="pt-1 sm:col-span-2">
+
+          <p className="text-[11px] font-medium text-content-muted sm:col-span-2">
+            Use 12+ characters with uppercase, lowercase, and a number.
+          </p>
+
+          <motion.div
+            {...revealMotion(0.15, reducedMotion)}
+            className="pt-0.5 sm:col-span-2"
+          >
             {/* Status messages for phones, shown right above the button */}
             {serverError && errorAlert("flex sm:hidden")}
             {submitted && successAlert("flex sm:hidden")}
@@ -270,26 +297,38 @@ export const SignupPage = () => {
               type="submit"
               size="lg"
               disabled={submitting}
-              className="w-full"
+              className="group h-11 w-full text-[15px] font-semibold"
             >
               {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
-              {submitting ? "Submitting request..." : "Submit Registration"}
+              <span>
+                {submitting ? "Submitting request..." : "Submit Registration"}
+              </span>
+              {!submitting && (
+                <ArrowRight
+                  className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-0.5"
+                  aria-hidden="true"
+                />
+              )}
             </Button>
           </motion.div>
         </form>
 
-        <motion.p
-          {...revealMotion(0.2, reducedMotion)}
-          className="mt-4 rounded-control border border-outline bg-surface-muted px-3 py-3 text-center text-xs text-neutral-600 sm:mt-3 sm:py-2.5 sm:text-sm"
+        <motion.div
+          {...revealMotion(0.18, reducedMotion)}
+          className="mt-3.5 flex items-center justify-center gap-1.5 rounded-xl border border-outline/80 bg-surface-muted/80 px-4 py-2.5 text-center text-[13px] text-neutral-600"
         >
-          Already registered?{" "}
+          <span>Already registered?</span>
           <Link
             to="/login"
-            className="inline-flex min-h-8 items-center rounded font-semibold text-primary-700 underline-offset-4 transition-colors hover:text-primary-800 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 sm:min-h-0"
+            className="group inline-flex min-h-8 items-center gap-1 rounded font-semibold text-primary-700 underline-offset-4 transition-colors hover:text-primary-800 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 sm:min-h-0"
           >
             Sign in
+            <ArrowRight
+              className="h-3.5 w-3.5 transition-transform duration-150 group-hover:translate-x-0.5"
+              aria-hidden="true"
+            />
           </Link>
-        </motion.p>
+        </motion.div>
       </div>
     </MotionConfig>
   );

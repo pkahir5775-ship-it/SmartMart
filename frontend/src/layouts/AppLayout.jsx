@@ -12,6 +12,9 @@ import {
   Bell,
   ChartNoAxesCombined,
   ChevronDown,
+  ChevronRight,
+  CreditCard,
+  FileSpreadsheet,
   FolderTree,
   KeyRound,
   LayoutDashboard,
@@ -22,12 +25,11 @@ import {
   PanelLeftOpen,
   Receipt,
   RotateCcw,
-  Scale,
   ShoppingBag,
   ShoppingCart,
   Truck,
   User,
-  Wallet,
+  Warehouse,
 } from "lucide-react";
 import { ROLES } from "../constants/roles";
 import { useUiStore } from "../store/useUiStore";
@@ -101,13 +103,13 @@ const APP_NAV_GROUPS = [
       {
         to: "/purchases",
         label: "Purchases",
-        icon: Wallet,
+        icon: ShoppingBag,
         roles: [ROLES.ADMIN, ROLES.STORE_MANAGER],
       },
       {
         to: "/supplier-payments",
         label: "Supplier Payments",
-        icon: Wallet,
+        icon: CreditCard,
         roles: [ROLES.ADMIN, ROLES.STORE_MANAGER],
       },
     ],
@@ -130,13 +132,13 @@ const APP_NAV_GROUPS = [
       {
         to: "/gst-report",
         label: "Detailed GST Report",
-        icon: Scale,
+        icon: FileSpreadsheet,
         roles: [ROLES.ADMIN, ROLES.STORE_MANAGER],
       },
       {
         to: "/stock-valuation",
         label: "Stock Valuation",
-        icon: Scale,
+        icon: Warehouse,
         roles: [ROLES.ADMIN, ROLES.STORE_MANAGER],
       },
     ],
@@ -173,6 +175,12 @@ const ROLE_DISPLAY = {
   Admin: "Admin",
 };
 
+const todayLabel = new Intl.DateTimeFormat("en-IN", {
+  weekday: "short",
+  day: "numeric",
+  month: "short",
+}).format(new Date());
+
 const SidebarNavLinks = ({ collapsed = false, onNavigate, role }) => {
   const reducedMotion = useReducedMotion();
   const visibleGroups = APP_NAV_GROUPS.map((group) => ({
@@ -186,10 +194,10 @@ const SidebarNavLinks = ({ collapsed = false, onNavigate, role }) => {
         <section key={group.label}>
           {collapsed ? (
             groupIndex > 0 && (
-              <div aria-hidden="true" className="mx-auto mb-2 h-px w-8 bg-outline" />
+              <div aria-hidden="true" className="mx-auto mb-2.5 h-px w-8 bg-outline" />
             )
           ) : (
-            <h2 className="mb-1.5 px-3 text-[10px] font-semibold uppercase tracking-[0.12em] text-neutral-500">
+            <h2 className="mb-1.5 px-3 text-[10px] font-bold uppercase tracking-[0.12em] text-neutral-400">
               {group.label}
             </h2>
           )}
@@ -203,12 +211,12 @@ const SidebarNavLinks = ({ collapsed = false, onNavigate, role }) => {
                   onClick={onNavigate}
                   title={collapsed ? label : undefined}
                   className={({ isActive }) =>
-                    `group relative flex min-h-10 items-center gap-3 rounded-control px-3 text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 ${
+                    `group relative flex min-h-9.5 items-center gap-3 rounded-xl px-3 text-[13.5px] font-medium transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 ${
                       collapsed ? "justify-center px-0" : ""
                     } ${
                       isActive
-                        ? "bg-primary-50 text-primary-700 ring-1 ring-inset ring-primary-100"
-                        : "text-neutral-600 hover:bg-neutral-100/70 hover:text-content"
+                        ? "bg-primary-50/90 text-primary-700 font-semibold ring-1 ring-inset ring-primary-200/70 shadow-[0_1px_2px_rgb(79_70_229_/_0.06)]"
+                        : "text-neutral-600 hover:bg-neutral-100/80 hover:text-content"
                     }`
                   }
                 >
@@ -217,17 +225,17 @@ const SidebarNavLinks = ({ collapsed = false, onNavigate, role }) => {
                       {!collapsed && isActive && (
                         <motion.span
                           layoutId={reducedMotion ? undefined : "app-nav-indicator"}
-                          transition={{ type: "spring", stiffness: 420, damping: 32 }}
+                          transition={{ type: "spring", stiffness: 460, damping: 34 }}
                           aria-hidden="true"
-                          className="absolute left-0 top-1/2 h-5 w-0.5 -translate-y-1/2 rounded-r-full bg-primary-600"
+                          className="absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-r-full bg-gradient-to-b from-primary-500 to-primary-700"
                         />
                       )}
                       <Icon
                         aria-hidden="true"
-                        className={`h-[18px] w-[18px] shrink-0 transition-colors ${
+                        className={`h-[17px] w-[17px] shrink-0 transition-colors duration-150 ${
                           isActive
                             ? "text-primary-700"
-                            : "text-neutral-500 group-hover:text-primary-700"
+                            : "text-neutral-400 group-hover:text-primary-600"
                         }`}
                       />
                       {collapsed ? (
@@ -280,7 +288,7 @@ export const AppLayout = () => {
     navigate("/login", { replace: true });
   };
 
-  const sidebarWidth = sidebarCollapsed ? 76 : 252;
+  const sidebarWidth = sidebarCollapsed ? 76 : 256;
 
   return (
     <div className="relative isolate flex min-h-dvh overflow-x-clip bg-canvas text-content">
@@ -327,18 +335,18 @@ export const AppLayout = () => {
       <motion.aside
         initial={false}
         animate={{ width: sidebarWidth }}
-        transition={{ duration: reducedMotion ? 0 : 0.18, ease: "easeOut" }}
+        transition={{ duration: reducedMotion ? 0 : 0.2, ease: [0.22, 1, 0.36, 1] }}
         aria-label="Application sidebar"
-        className="sticky top-0 hidden h-dvh shrink-0 flex-col self-start overflow-hidden border-r border-outline bg-surface md:flex"
+        className="sticky top-0 hidden h-dvh shrink-0 flex-col self-start overflow-hidden border-r border-outline bg-surface shadow-[1px_0_0_rgb(15_23_42_/_0.02)] md:flex"
       >
         <div
           className={`flex h-16 shrink-0 items-center border-b border-outline ${
-            sidebarCollapsed ? "justify-center gap-0 px-1" : "justify-between px-4"
+            sidebarCollapsed ? "justify-center gap-1 px-1.5" : "justify-between px-4"
           }`}
         >
           <div className="flex min-w-0 items-center gap-2.5">
             <span
-              className={`flex shrink-0 items-center justify-center rounded-control bg-primary-600 text-white ${
+              className={`flex shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-primary-500 to-primary-700 text-white shadow-[0_2px_8px_-2px_rgb(79_70_229_/_0.45)] ring-1 ring-inset ring-white/20 ${
                 sidebarCollapsed ? "h-8 w-8" : "h-9 w-9"
               }`}
             >
@@ -346,10 +354,10 @@ export const AppLayout = () => {
             </span>
             {!sidebarCollapsed && (
               <div className="min-w-0">
-                <p className="truncate text-sm font-semibold tracking-tight text-content">
+                <p className="truncate text-[15px] font-bold tracking-[-0.02em] text-content">
                   SmartMart
                 </p>
-                <p className="mt-0.5 text-[10px] font-medium uppercase tracking-[0.1em] text-content-muted">
+                <p className="mt-0.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-primary-600">
                   {ROLE_SUBTITLES[user?.role] || "Retail suite"}
                 </p>
               </div>
@@ -359,8 +367,8 @@ export const AppLayout = () => {
           <button
             type="button"
             onClick={toggleSidebarCollapsed}
-            className={`inline-flex shrink-0 items-center justify-center rounded-control text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-primary-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 ${
-              sidebarCollapsed ? "h-8 w-8" : "h-9 w-9"
+            className={`inline-flex shrink-0 items-center justify-center rounded-lg text-neutral-400 transition-colors hover:bg-neutral-100 hover:text-primary-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 ${
+              sidebarCollapsed ? "h-7 w-7" : "h-8 w-8"
             }`}
             aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
             title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
@@ -373,21 +381,31 @@ export const AppLayout = () => {
           </button>
         </div>
 
-        <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-2.5 py-4">
+        <div className="no-scrollbar min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-2.5 py-4">
           <SidebarNavLinks collapsed={sidebarCollapsed} role={user?.role} />
         </div>
 
         <div className="shrink-0 border-t border-outline p-3">
           <div
-            className={`flex min-h-10 items-center rounded-control border border-outline bg-neutral-50 px-3 text-xs font-medium text-neutral-600 ${
-              sidebarCollapsed ? "justify-center px-1" : "gap-2"
+            className={`flex min-h-10 items-center rounded-xl border border-outline/80 bg-surface-muted/80 px-3 text-xs font-medium text-neutral-600 ${
+              sidebarCollapsed ? "justify-center px-1" : "justify-between gap-2"
             }`}
-            title={sidebarCollapsed ? "SmartMart Retail v1.0" : undefined}
+            title={sidebarCollapsed ? "SmartMart Retail v1.0 — Online" : undefined}
           >
-            <span className="h-2 w-2 shrink-0 rounded-full bg-success-600" aria-hidden="true" />
-            <span className={sidebarCollapsed ? "sr-only" : "truncate"}>
-              {sidebarCollapsed ? "v1" : "SmartMart Retail v1.0"}
+            <span className={`inline-flex items-center ${sidebarCollapsed ? "" : "gap-2 min-w-0"}`}>
+              <span className="relative flex h-2 w-2 shrink-0" aria-hidden="true">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-success-600 opacity-50 motion-reduce:hidden" />
+                <span className="relative inline-flex h-2 w-2 rounded-full bg-success-600" />
+              </span>
+              <span className={sidebarCollapsed ? "sr-only" : "truncate font-semibold text-neutral-700"}>
+                {sidebarCollapsed ? "v1" : "System Online"}
+              </span>
             </span>
+            {!sidebarCollapsed && (
+              <span className="rounded-md bg-surface px-1.5 py-0.5 font-mono text-[10px] font-semibold text-neutral-500 ring-1 ring-inset ring-outline">
+                v1.0
+              </span>
+            )}
           </div>
         </div>
       </motion.aside>
@@ -403,56 +421,67 @@ export const AppLayout = () => {
             initial={false}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: reducedMotion ? 0 : 0.18, ease: "easeOut" }}
-            className="sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between gap-2 border-b border-outline bg-surface/95 px-3 shadow-xs backdrop-blur-md sm:gap-3 sm:px-5 lg:px-6"
+            className="sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between gap-2 border-b border-outline/90 bg-surface/85 px-3 shadow-[0_1px_2px_rgb(15_23_42_/_0.03)] backdrop-blur-xl sm:gap-3 sm:px-5 lg:px-6"
           >
             <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
               <button
                 type="button"
                 onClick={() => setMobileNavOpen(true)}
-                className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-control text-neutral-600 transition-colors hover:bg-neutral-100 hover:text-primary-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 md:hidden"
+                className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-transparent text-neutral-600 transition-colors hover:border-outline hover:bg-neutral-100/80 hover:text-primary-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 md:hidden"
                 aria-label="Open navigation menu"
               >
                 <Menu className="h-5 w-5" aria-hidden="true" />
               </button>
 
               <div className="flex min-w-0 items-center gap-2 md:hidden">
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-control bg-primary-600 text-white shadow-xs">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-primary-500 to-primary-700 text-white shadow-xs">
                   <ShoppingBag className="h-4 w-4" aria-hidden="true" />
                 </span>
                 <div className="min-w-0">
-                  <p className="text-[10px] font-medium leading-3 text-content-muted">
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.08em] leading-3 text-content-muted">
                     SmartMart
                   </p>
-                  <p className="max-w-[140px] truncate text-sm font-semibold leading-4 text-content">
+                  <p className="max-w-[140px] truncate text-sm font-bold leading-4 text-content">
                     {pageTitle}
                   </p>
                 </div>
               </div>
 
-              <nav aria-label="Breadcrumb" className="hidden min-w-0 items-center gap-2 text-sm md:flex">
+              <nav aria-label="Breadcrumb" className="hidden min-w-0 items-center gap-1.5 text-sm md:flex">
                 <Link
                   to="/"
                   className="shrink-0 font-medium text-content-muted transition-colors hover:text-primary-700 focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
                 >
                   SmartMart
                 </Link>
-                <span aria-hidden="true" className="text-neutral-300">
-                  /
-                </span>
+                <ChevronRight aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-neutral-300" />
                 <motion.span
                   key={pageTitle}
                   initial={reducedMotion ? false : { opacity: 0, x: -4 }}
                   animate={{ opacity: 1, x: 0 }}
                   transition={{ duration: reducedMotion ? 0 : 0.16, ease: "easeOut" }}
                   aria-current="page"
-                  className="max-w-[min(36vw,380px)] truncate rounded-control bg-primary-50 px-2.5 py-1 font-semibold text-primary-700"
+                  className="max-w-[min(36vw,380px)] truncate rounded-lg bg-primary-50/90 px-2.5 py-1 text-[13px] font-semibold text-primary-700 ring-1 ring-inset ring-primary-200/60"
                 >
                   {pageTitle}
                 </motion.span>
               </nav>
             </div>
 
-            <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+            <div className="flex shrink-0 items-center gap-2 sm:gap-2.5">
+              <span className="hidden items-center gap-1.5 rounded-lg border border-outline/80 bg-surface-muted/80 px-2.5 py-1.5 text-xs font-medium text-neutral-600 lg:inline-flex">
+                <span className="h-1.5 w-1.5 rounded-full bg-success-600" aria-hidden="true" />
+                {todayLabel}
+              </span>
+
+              <Link
+                to="/pos"
+                className="hidden h-10 items-center gap-1.5 rounded-xl bg-gradient-to-b from-primary-600 to-primary-700 px-3.5 text-xs font-semibold text-white shadow-[0_1px_2px_rgb(67_56_202_/_0.25),0_4px_10px_-3px_rgb(79_70_229_/_0.4)] ring-1 ring-inset ring-white/15 transition-all hover:from-primary-500 hover:to-primary-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 sm:inline-flex"
+              >
+                <ShoppingCart className="h-3.5 w-3.5" aria-hidden="true" />
+                POS Billing
+              </Link>
+
               {user?.role === ROLES.STORE_MANAGER && <NotificationBell />}
               <Dropdown
                 widthClass="w-64"
@@ -461,13 +490,13 @@ export const AppLayout = () => {
                     type="button"
                     aria-label={`Account menu, ${user?.name || "Staff"}`}
                     aria-haspopup="menu"
-                    className={`flex min-h-10 items-center gap-2 rounded-control border px-1.5 py-1 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 sm:gap-2.5 sm:pr-2.5 ${
+                    className={`flex min-h-10 items-center gap-2 rounded-xl border px-1.5 py-1 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 sm:gap-2.5 sm:pr-2.5 ${
                       isOpen
-                        ? "border-primary-200 bg-primary-50/60"
-                        : "border-outline bg-surface hover:bg-neutral-50"
+                        ? "border-primary-200 bg-primary-50/60 shadow-xs"
+                        : "border-outline bg-surface hover:border-primary-200/80 hover:bg-neutral-50"
                     }`}
                   >
-                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-control bg-primary-600 text-sm font-semibold text-white">
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-primary-500 to-primary-700 text-sm font-bold text-white shadow-xs">
                       {user?.name ? (
                         user.name.charAt(0).toUpperCase()
                       ) : (
@@ -493,8 +522,8 @@ export const AppLayout = () => {
               >
                 {(closeMenu) => (
                   <div className="space-y-1 p-1.5">
-                    <div className="flex items-center gap-3 rounded-control bg-neutral-50 px-3 py-3">
-                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-control bg-primary-600 text-base font-semibold text-white">
+                    <div className="flex items-center gap-3 rounded-xl bg-surface-muted px-3 py-3">
+                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-primary-500 to-primary-700 text-base font-bold text-white shadow-xs">
                         {user?.name ? (
                           user.name.charAt(0).toUpperCase()
                         ) : (
@@ -509,7 +538,7 @@ export const AppLayout = () => {
                           {user?.email}
                         </p>
                         <div className="mt-1.5">
-                          <Badge tone={ROLE_TONES[user?.role] || "neutral"}>
+                          <Badge tone={ROLE_TONES[user?.role] || "neutral"} dot>
                             {ROLE_DISPLAY[user?.role] || user?.role || "Staff"}
                           </Badge>
                         </div>
@@ -519,7 +548,7 @@ export const AppLayout = () => {
                     <Link
                       to="/change-password"
                       onClick={closeMenu}
-                      className="group flex min-h-10 items-center gap-2.5 rounded-control px-3 text-sm text-neutral-700 transition-colors hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+                      className="group flex min-h-10 items-center gap-2.5 rounded-xl px-3 text-sm font-medium text-neutral-700 transition-colors hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
                     >
                       <KeyRound className="h-4 w-4 text-neutral-400 transition-colors group-hover:text-primary-700" aria-hidden="true" />
                       Change Password
@@ -531,7 +560,7 @@ export const AppLayout = () => {
                         closeMenu?.();
                         handleLogout();
                       }}
-                      className="flex min-h-10 w-full items-center gap-2.5 rounded-control px-3 text-left text-sm font-medium text-danger-700 transition-colors hover:bg-danger-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger-500"
+                      className="flex min-h-10 w-full items-center gap-2.5 rounded-xl px-3 text-left text-sm font-medium text-danger-700 transition-colors hover:bg-danger-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger-500"
                     >
                       <LogOut className="h-4 w-4" aria-hidden="true" />
                       Sign Out

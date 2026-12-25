@@ -51,6 +51,7 @@ import { NotFoundPage } from "./pages/NotFoundPage";
 import { NotificationsPage } from "./pages/notifications/NotificationsPage";
 import { NotificationProvider } from "./providers/NotificationProvider";
 import { RealtimeProvider } from "./providers/RealtimeProvider";
+import { LoadingState } from "./components/common/LoadingState";
 
 const RoleLanding = () => {
   const user = useAuthStore((state) => state.user);
@@ -206,6 +207,7 @@ const AppRoutes = () => {
 
 export const App = () => {
   const bootstrapAuth = useAuthStore((state) => state.bootstrapAuth);
+  const isAuthInitialized = useAuthStore((state) => state.isAuthInitialized);
 
   useEffect(() => {
     bootstrapAuth();
@@ -214,9 +216,15 @@ export const App = () => {
   return (
     <MotionConfig reducedMotion="user">
       <BrowserRouter>
-        <RealtimeProvider>
-          <AppRoutes />
-        </RealtimeProvider>
+        {isAuthInitialized ? (
+          <RealtimeProvider>
+            <AppRoutes />
+          </RealtimeProvider>
+        ) : (
+          <div className="flex min-h-screen items-center justify-center bg-canvas">
+            <LoadingState label="Verifying your SmartMart session..." />
+          </div>
+        )}
       </BrowserRouter>
     </MotionConfig>
   );

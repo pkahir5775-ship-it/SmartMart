@@ -1,6 +1,7 @@
 import { Bell, RefreshCw } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { ROLES } from "../../constants/roles";
 import { getNotifications } from "../../api/notifications.api";
 import { useNotifications } from "../../providers/NotificationContext";
 import { useAuthStore } from "../../store/useAuthStore";
@@ -23,7 +24,9 @@ const formatDate = (value) => {
 
 export const NotificationsPage = () => {
   const navigate = useNavigate();
+  const token = useAuthStore((state) => state.token);
   const role = useAuthStore((state) => state.user?.role);
+  const isAuthInitialized = useAuthStore((state) => state.isAuthInitialized);
   const [page, setPage] = useState(1);
   const [refreshKey, setRefreshKey] = useState(0);
   const [pageItems, setPageItems] = useState([]);
@@ -34,15 +37,25 @@ export const NotificationsPage = () => {
   const {
     notifications,
     unreadCount,
+    pagination: firstPagePagination,
     isLoading,
     error,
     loadNotifications,
     markRead,
     markAllRead
   } = useNotifications();
-  const pageLoading = loadedPage !== page;
+  const canLoadNotifications =
+    isAuthInitialized &&
+    Boolean(token) &&
+    [ROLES.ADMIN, ROLES.STORE_MANAGER].includes(role);
+  const pageLoading = canLoadNotifications && page > 1 && loadedPage !== page;
 
   useEffect(() => {
+    if (!canLoadNotifications) return undefined;
+    if (page === 1) {
+      return undefined;
+    }
+
     let active = true;
     getNotifications({ page, limit: 20 })
       .then((response) => {
@@ -60,13 +73,15 @@ export const NotificationsPage = () => {
     return () => {
       active = false;
     };
-  }, [page, refreshKey]);
+  }, [canLoadNotifications, isAuthInitialized, page, refreshKey, role, token]);
 
   const refresh = () => {
-    setRefreshKey((key) => key + 1);
+    if (page > 1) setRefreshKey((key) => key + 1);
     void loadNotifications();
   };
-  const displayedNotifications = page === 1 ? notifications : pageItems;
+  const displayedNotifications =
+    page === 1 ? notifications : canLoadNotifications ? pageItems : [];
+  const displayedPagination = page === 1 ? firstPagePagination : pagination;
   const handleRead = async (item) => {
     setActionError("");
     try {
@@ -207,11 +222,11 @@ export const NotificationsPage = () => {
             ))}
           </section>
         )}
-        {pagination?.totalPages > 1 && (
+        {displayedPagination?.totalPages > 1 && (
           <Pagination
             page={page}
-            totalPages={pagination.totalPages}
-            total={pagination.total}
+            totalPages={displayedPagination.totalPages}
+            total={displayedPagination.total}
             onPageChange={setPage}
             disabled={pageLoading}
             scopeId="notifications"

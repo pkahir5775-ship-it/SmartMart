@@ -9,6 +9,10 @@ import { generateSequenceNumber } from "../utils/sequenceGenerator.js";
 import { createAndEmitNotificationEvent } from "./notification.service.js";
 import { DASHBOARD_EVENTS } from "../constants/dashboardEvents.js";
 import { emitDashboardEvent } from "./dashboardEvent.service.js";
+import {
+  isValidSupplierEmail,
+  sendPurchaseOrderEmail
+} from "./purchaseOrderEmail.service.js";
 
 const assertDbConnected = () => {
   if (mongoose.connection.readyState !== 1) {
@@ -70,15 +74,32 @@ const buildPoLinesAndTotals = async (rawItems) => {
   };
 };
 
-export const createPurchaseOrder = async ({
-  supplierId,
-  items: rawItems,
-  status = PO_STATUS.DRAFT,
-  expectedDeliveryDate = "",
-  notes = "",
-  userId
-}) => {
+export const createPurchaseOrder = async (
+  {
+    supplierId,
+    items: rawItems,
+    status = PO_STATUS.DRAFT,
+    expectedDeliveryDate = "",
+    notes = "",
+    requestKey = "",
+    userId
+  },
+  { emailSender = sendPurchaseOrderEmail } = {}
+) => {
   assertDbConnected();
+
+  if (requestKey) {
+    const existing = await PurchaseOrder.findOne({
+      createRequestKey: requestKey,
+      createdBy: userId
+    });
+    if (existing) {
+      if (existing.emailDelivery?.status === "pending") {
+        await processPurchaseOrderEmail(existing._id, { sendEmail: emailSender });
+      }
+      return loadPopulatedPurchaseOrder(existing._id);
+    }
+  }
 
   const supplier = await Supplier.findById(supplierId).lean();
   if (!supplier) {
@@ -93,21 +114,40 @@ export const createPurchaseOrder = async ({
 
   const poNumber = await generateSequenceNumber("PO");
 
-  const po = await PurchaseOrder.create({
-    poNumber,
-    supplierId,
-    items,
-    subtotal,
-    taxAmount,
-    totalAmount,
-    status,
-    expectedDeliveryDate: expectedDeliveryDate ? new Date(expectedDeliveryDate) : null,
-    notes,
-    createdBy: userId,
-    ...(status === PO_STATUS.APPROVED
-      ? { approvedBy: userId, approvedAt: new Date() }
-      : {})
-  });
+  let po;
+  try {
+    po = await PurchaseOrder.create({
+      poNumber,
+      supplierId,
+      items,
+      subtotal,
+      taxAmount,
+      totalAmount,
+      status,
+      expectedDeliveryDate: expectedDeliveryDate ? new Date(expectedDeliveryDate) : null,
+      notes,
+      createdBy: userId,
+      ...(requestKey ? { createRequestKey: requestKey } : {}),
+      ...(status === PO_STATUS.APPROVED
+        ? { approvedBy: userId, approvedAt: new Date() }
+        : {})
+    });
+  } catch (error) {
+    if (requestKey && error.code === 11000) {
+      const existing = await PurchaseOrder.findOne({
+        createRequestKey: requestKey,
+        createdBy: userId
+      });
+      if (existing) {
+        if (existing.emailDelivery?.status === "pending") {
+          await processPurchaseOrderEmail(existing._id, { sendEmail: emailSender });
+        }
+        return loadPopulatedPurchaseOrder(existing._id);
+      }
+    }
+    throw error;
+  }
+  await processPurchaseOrderEmail(po._id, { sendEmail: emailSender });
   emitDashboardEvent(DASHBOARD_EVENTS.PURCHASE_ORDERS_CHANGED, po._id);
   await createAndEmitNotificationEvent({
     eventKey: `purchase-order:created:${po._id}`,
@@ -119,10 +159,93 @@ export const createPurchaseOrder = async ({
     recordReference: po.poNumber
   });
 
-  return PurchaseOrder.findById(po._id)
+  return loadPopulatedPurchaseOrder(po._id);
+};
+
+const loadPopulatedPurchaseOrder = (id) =>
+  PurchaseOrder.findById(id)
     .populate("supplierId", "name companyName phone email gstin")
     .populate("createdBy", "name role")
     .populate("approvedBy", "name role");
+
+export const processPurchaseOrderEmail = async (
+  id,
+  { retryFailed = false, sendEmail = sendPurchaseOrderEmail } = {}
+) => {
+  const expectedStatus = retryFailed ? "failed" : "pending";
+  const po = await PurchaseOrder.findOneAndUpdate(
+    { _id: id, "emailDelivery.status": expectedStatus },
+    {
+      $set: {
+        "emailDelivery.status": "sending",
+        "emailDelivery.lastAttemptAt": new Date(),
+        "emailDelivery.lastError": ""
+      },
+      $inc: { "emailDelivery.attemptCount": 1 }
+    },
+    { new: true }
+  ).populate("supplierId", "name companyName email");
+
+  if (!po) {
+    const existing = await loadPopulatedPurchaseOrder(id);
+    if (!existing) throw new ApiError(404, "Purchase order not found.");
+    if (retryFailed && existing.emailDelivery?.status !== "sent") {
+      throw new ApiError(
+        409,
+        "Only failed purchase order emails can be resent."
+      );
+    }
+    return existing;
+  }
+
+  const supplier = po.supplierId;
+  if (!isValidSupplierEmail(supplier?.email)) {
+    await PurchaseOrder.findByIdAndUpdate(id, {
+      $set: {
+        "emailDelivery.status": "failed",
+        "emailDelivery.recipient": "",
+        "emailDelivery.lastError":
+          "Supplier email is missing or invalid. Update the supplier record before resending."
+      }
+    });
+    return loadPopulatedPurchaseOrder(id);
+  }
+
+  try {
+    await sendEmail(po, supplier);
+  } catch (error) {
+    console.error("Purchase order email delivery failed", {
+      poNumber: po.poNumber,
+      code: error.code || "SMTP_ERROR"
+    });
+    await PurchaseOrder.findByIdAndUpdate(id, {
+      $set: {
+        "emailDelivery.status": "failed",
+        "emailDelivery.recipient": supplier.email.trim(),
+        "emailDelivery.lastError":
+          "Email delivery failed. Check SMTP configuration and retry."
+      }
+    });
+    return loadPopulatedPurchaseOrder(id);
+  }
+
+  await PurchaseOrder.findByIdAndUpdate(id, {
+    $set: {
+      "emailDelivery.status": "sent",
+      "emailDelivery.recipient": supplier.email.trim(),
+      "emailDelivery.sentAt": new Date(),
+      "emailDelivery.lastError": ""
+    }
+  });
+  return loadPopulatedPurchaseOrder(id);
+};
+
+export const resendPurchaseOrderEmail = async (id, options = {}) => {
+  assertDbConnected();
+  if (!mongoose.isValidObjectId(id)) {
+    throw new ApiError(400, "Invalid purchase order ID.");
+  }
+  return processPurchaseOrderEmail(id, { ...options, retryFailed: true });
 };
 
 export const getPurchaseOrders = async ({

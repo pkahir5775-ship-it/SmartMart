@@ -672,6 +672,11 @@ export const createSalesReturn = async ({
             loyaltyRedeemedPointsRestored: redeemedPointsRestored,
             reason: reason.trim(),
             refundStatus: "pending",
+            refundMethod: sale.payments?.some(
+              (payment) => payment.mode === "razorpay"
+            )
+              ? "razorpay"
+              : "manual",
             createdBy,
             idempotencyKey,
             requestFingerprint: fingerprint
@@ -869,7 +874,7 @@ export const getSalesReturns = async ({
           refundTotal: { $sum: "$refundAmount" },
           pendingRefundTotal: {
             $sum: {
-              $cond: [{ $eq: ["$refundStatus", "pending"] }, "$refundAmount", 0]
+              $cond: [{ $ne: ["$refundStatus", "processed"] }, "$refundAmount", 0]
             }
           },
           restockedItems: {

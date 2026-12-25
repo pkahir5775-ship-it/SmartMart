@@ -54,6 +54,8 @@ const withReadStubs = async (callback) => {
     taxTotal: 18,
     totalAmount: 118,
     status: "completed",
+    paymentStatus: "unpaid",
+    payments: [],
   };
   const listSale = {
     _id: sale._id,
@@ -197,7 +199,7 @@ test("sales history validates filters and returns paginated snapshot summaries",
   });
 });
 
-test("sale details return saved snapshots without payment or internal checkout data", async () => {
+test("sale details include public payment state without internal checkout data", async () => {
   await withReadStubs(async ({ calls, tokenForRole, sale }) => {
     await withHttpServer(async (baseUrl) => {
       const response = await fetch(`${baseUrl}/${sale._id}`, {
@@ -208,16 +210,17 @@ test("sale details return saved snapshots without payment or internal checkout d
       assert.equal(body.data.sale.items[0].productName, "Snapshot item");
       assert.equal(body.data.sale.totalAmount, 118);
       assert.equal(body.data.sale.soldBy.name, "Test Cashier");
-      assert.equal("payments" in body.data.sale, false);
-      assert.equal("paymentStatus" in body.data.sale, false);
+      assert.equal(body.data.sale.paymentStatus, "unpaid");
+      assert.deepEqual(body.data.sale.payments, []);
       assert.equal("idempotencyKey" in body.data.sale, false);
       assert.equal("requestFingerprint" in body.data.sale, false);
 
       assert.equal(calls.detail[0].id, sale._id.toString());
       assert.doesNotMatch(
         calls.detail[0].select,
-        /payments|paymentStatus|idempotencyKey|requestFingerprint/,
+        /idempotencyKey|requestFingerprint/,
       );
+      assert.match(calls.detail[0].select, /paymentStatus payments/);
       assert.deepEqual(calls.detail[0].populate, {
         path: "soldBy",
         selection: "name role",

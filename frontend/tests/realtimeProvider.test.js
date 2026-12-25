@@ -59,7 +59,8 @@ const makeSocket = () => {
 const mount = async ({ role, socket, eventNames, refresh, notificationHandler }) => {
   useAuthStore.setState({
     token: `token-${role}`,
-    user: { id: `user-${role}`, role }
+    user: { id: `user-${role}`, role },
+    isAuthInitialized: true
   });
   container = document.createElement("div");
   document.body.append(container);
@@ -180,7 +181,8 @@ test("Admin and Store Manager receive management events and notifications", asyn
 
     useAuthStore.setState({
       token: `token-${role}`,
-      user: { id: `user-${role}`, role }
+      user: { id: `user-${role}`, role },
+      isAuthInitialized: true
     });
     container = document.createElement("div");
     document.body.append(container);
@@ -241,7 +243,8 @@ test("Cashier connects once and cannot subscribe to management-only events", asy
 
   useAuthStore.setState({
     token: "cashier-auth-token",
-    user: { id: "cashier-user", role: ROLES.CASHIER }
+    user: { id: "cashier-user", role: ROLES.CASHIER },
+    isAuthInitialized: true
   });
   container = document.createElement("div");
   document.body.append(container);
@@ -373,7 +376,8 @@ test("StrictMode effect replay reuses one socket client and connects once", asyn
   };
   useAuthStore.setState({
     token: "admin-auth-token",
-    user: { id: "admin-user", role: ROLES.ADMIN }
+    user: { id: "admin-user", role: ROLES.ADMIN },
+    isAuthInitialized: true
   });
   container = document.createElement("div");
   document.body.append(container);
@@ -395,5 +399,75 @@ test("StrictMode effect replay reuses one socket client and connects once", asyn
   assert.equal(socket.handlers.get("connect")?.size, 1);
 
   await unmount();
+  assert.equal(socket.handlers.size, 0);
+});
+
+test("socket waits for auth initialization and reconnects once with the latest login token", async () => {
+  const socket = makeSocket();
+  let socketFactoryCalls = 0;
+  const socketFactory = (...args) => {
+    socketFactoryCalls += 1;
+    socket.factoryArgs = args;
+    return socket;
+  };
+  const refresh = () => {};
+  const Harness = () => {
+    useDashboardSync([DASHBOARD_EVENTS.INVENTORY_CHANGED], refresh);
+    return null;
+  };
+
+  useAuthStore.setState({
+    token: "previous-admin-token",
+    user: { id: "admin-user", role: ROLES.ADMIN },
+    isAuthInitialized: false
+  });
+  container = document.createElement("div");
+  document.body.append(container);
+  root = createRoot(container);
+  await act(async () => {
+    root.render(
+      React.createElement(
+        RealtimeProvider,
+        { socketFactory },
+        React.createElement(Harness)
+      )
+    );
+  });
+  await flush();
+  assert.equal(socketFactoryCalls, 0);
+
+  await act(async () => {
+    useAuthStore.setState({ isAuthInitialized: true });
+  });
+  await flush();
+  assert.equal(socketFactoryCalls, 1);
+  assert.equal(socket.factoryArgs[1].auth.token, "previous-admin-token");
+  assert.equal(socket.factoryArgs[1].reconnection, true);
+  assert.equal(socket.factoryArgs[1].reconnectionAttempts, Infinity);
+  assert.equal(socket.connectCalls, 1);
+  assert.equal(socket.handlers.get(DASHBOARD_EVENTS.INVENTORY_CHANGED)?.size, 1);
+
+  await act(async () => {
+    useAuthStore.getState().clearAuth();
+  });
+  assert.equal(socket.disconnectCalls, 1);
+  assert.equal(socket.handlers.size, 0);
+
+  await act(async () => {
+    useAuthStore.getState().setAuth({
+      token: "new-store-manager-token",
+      user: { id: "manager-user", role: ROLES.STORE_MANAGER }
+    });
+  });
+  await flush();
+
+  assert.equal(socketFactoryCalls, 1);
+  assert.equal(socket.auth.token, "new-store-manager-token");
+  assert.equal(socket.connectCalls, 2);
+  assert.equal(socket.handlers.get(DASHBOARD_EVENTS.INVENTORY_CHANGED)?.size, 1);
+  assert.equal(socket.handlers.get(DASHBOARD_EVENTS.PURCHASE_ORDERS_CHANGED)?.size, 1);
+
+  await unmount();
+  assert.equal(socket.disconnectCalls, 2);
   assert.equal(socket.handlers.size, 0);
 });

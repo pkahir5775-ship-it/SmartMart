@@ -9,7 +9,12 @@ export const signupUser = (payload) => axiosClient.post("/auth/signup", payload)
 
 export const loginUser = (payload) => axiosClient.post("/auth/login", payload);
 
-export const logoutUser = () => axiosClient.post("/auth/logout");
+export const logoutUser = (token) =>
+  axiosClient.post(
+    "/auth/logout",
+    {},
+    { headers: token ? { Authorization: `Bearer ${token}` } : {} }
+  );
 
 export const getCurrentUser = () => axiosClient.get("/auth/me");
 

@@ -33,23 +33,23 @@ export const Modal = ({
             exit={reducedMotion ? undefined : { opacity: 0 }}
             transition={{ duration: reducedMotion ? 0 : 0.18 }}
             onClick={onClose}
-            className="fixed inset-0 bg-neutral-900/40 backdrop-blur-[2px]"
+            className="fixed inset-0 bg-neutral-900/45 backdrop-blur-[3px]"
             aria-hidden="true"
           />
           <motion.div
             ref={dialogRef}
-            initial={reducedMotion ? false : { opacity: 0, scale: 0.97, y: centered ? 6 : 16 }}
+            initial={reducedMotion ? false : { opacity: 0, scale: 0.96, y: centered ? 8 : 18 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={reducedMotion ? undefined : { opacity: 0, scale: 0.97, y: centered ? 6 : 16 }}
-            transition={{ duration: reducedMotion ? 0 : 0.2, ease: [0.22, 1, 0.36, 1] }}
+            transition={{ duration: reducedMotion ? 0 : 0.22, ease: [0.22, 1, 0.36, 1] }}
             role="dialog"
             aria-modal="true"
             aria-labelledby={titleId}
             tabIndex={-1}
             className={`relative z-10 max-h-[90dvh] w-full overscroll-contain ${maxWidth} border border-outline bg-surface p-4 shadow-overlay sm:p-6 ${
               centered
-                ? "min-w-0 overflow-hidden rounded-2xl sm:rounded-card"
-                : "overflow-y-auto rounded-t-2xl sm:rounded-card"
+                ? "min-w-0 overflow-hidden rounded-2xl sm:rounded-panel"
+                : "no-scrollbar overflow-y-auto rounded-t-2xl sm:rounded-panel"
             } ${dialogClassName}`}
           >
             <div className="mb-4 flex shrink-0 items-center justify-between gap-4 border-b border-neutral-100 pb-3.5">

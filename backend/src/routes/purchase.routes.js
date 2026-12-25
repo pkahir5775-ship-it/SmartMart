@@ -1,7 +1,10 @@
 import { Router } from "express";
 import * as purchaseController from "../controllers/purchase.controller.js";
 import { verifyJWT } from "../middleware/auth.middleware.js";
-import { requireStoreManagement } from "../middleware/role.middleware.js";
+import {
+  requireAdmin,
+  requireStoreManagement
+} from "../middleware/role.middleware.js";
 import { validateRequest } from "../middleware/validate.middleware.js";
 import {
   createPurchaseOrderSchema,
@@ -32,5 +35,10 @@ router.put(
 );
 router.patch("/:id/approve", purchaseController.approvePurchaseOrder);
 router.patch("/:id/cancel", purchaseController.cancelPurchaseOrder);
+router.patch(
+  "/:id/email/resend",
+  requireAdmin,
+  purchaseController.resendPurchaseOrderEmail
+);
 
 export default router;

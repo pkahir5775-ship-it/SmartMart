@@ -7,6 +7,7 @@ import { Customer } from "../models/Customer.js";
 import { InventoryBatch } from "../models/InventoryBatch.js";
 import { GST_RATES, Product } from "../models/Product.js";
 import { Sale } from "../models/Sale.js";
+import { Payment } from "../models/Payment.js";
 import { CouponRedemption } from "../models/CouponRedemption.js";
 import {
   calculateEarnedPoints,
@@ -106,13 +107,22 @@ const normalizeCheckoutMetadata = ({
   notes: typeof notes === "string" ? notes.trim().slice(0, 500) : ""
 });
 
-const fingerprintRequest = (items, discount, couponCode, metadata) => {
+const fingerprintRequest = (
+  items,
+  discount,
+  couponCode,
+  metadata,
+  paymentMethod = "",
+  paymentReference = ""
+) => {
   const request = {
     items: items.map(({ productId, quantity }) => ({ productId, quantity })),
     discount: discount || null,
     ...metadata
   };
   if (couponCode) request.couponCode = couponCode;
+  if (paymentMethod) request.paymentMethod = paymentMethod;
+  if (paymentReference) request.paymentReference = paymentReference;
   return createHash("sha256").update(JSON.stringify(request)).digest("hex");
 };
 
@@ -412,7 +422,7 @@ export const getSaleById = async (saleId) => {
 
   const sale = await Sale.findById(saleId)
     .select(
-      "saleNumber saleDate soldBy customerName customerMobile notes items subtotal discount coupon couponDiscountAmount totalDiscount taxableAmount taxBreakdown taxTotal totalAmount loyaltyTotalBeforeRedemption loyaltyEarnedPoints loyaltyRedeemedPoints loyaltyRedeemedAmount status createdAt"
+      "saleNumber saleDate soldBy customerName customerMobile notes items subtotal discount coupon couponDiscountAmount totalDiscount taxableAmount taxBreakdown taxTotal totalAmount loyaltyTotalBeforeRedemption loyaltyEarnedPoints loyaltyRedeemedPoints loyaltyRedeemedAmount status paymentStatus payments createdAt"
     )
     .populate("soldBy", "name role")
     .lean();
@@ -495,6 +505,107 @@ export const previewCoupon = async ({ code, items, discount = null, role }) => {
   };
 };
 
+export const getCheckoutQuote = async ({
+  items,
+  discount = null,
+  couponCode = "",
+  customerName = "",
+  customerMobile = "",
+  customerId = "",
+  redeemPoints = 0,
+  notes = "",
+  role
+}) => {
+  const metadata = normalizeCheckoutMetadata({
+    customerId,
+    customerName,
+    customerMobile,
+    redeemPoints,
+    notes
+  });
+  const baseAmounts = await getValidatedCartAmounts({ items, discount, role });
+  const products = await Product.find({
+    _id: { $in: items.map((item) => new mongoose.Types.ObjectId(item.productId)) }
+  }).lean();
+  const normalizedCouponCode =
+    typeof couponCode === "string" && couponCode.trim()
+      ? couponCode.trim().toUpperCase()
+      : "";
+  let couponSnapshot = null;
+  if (normalizedCouponCode) {
+    const claimed = await validateCouponForAmounts({
+      code: normalizedCouponCode,
+      subtotal: baseAmounts.subtotal,
+      eligibleAmount: round2(baseAmounts.subtotal - baseAmounts.discount.amount)
+    });
+    couponSnapshot = { discountAmount: claimed.discountAmount };
+  }
+  const saleAmounts = couponSnapshot
+    ? calculateSaleAmounts(
+        products,
+        items,
+        discount,
+        TAX_TYPES.UNCONFIGURED,
+        couponSnapshot
+      )
+    : baseAmounts;
+
+  let selectedCustomer = null;
+  if (metadata.customerId) {
+    selectedCustomer = await Customer.findOne({
+      _id: metadata.customerId,
+      isActive: true
+    }).lean();
+    if (!selectedCustomer) {
+      throw new ApiError(409, "Selected customer is no longer active.");
+    }
+  }
+  if (!selectedCustomer && metadata.redeemPoints > 0) {
+    throw new ApiError(400, "A saved customer is required to redeem loyalty points.");
+  }
+
+  const loyaltySettings = selectedCustomer ? await getLoyaltySettings() : null;
+  const loyaltyRedeemedAmount = loyaltySettings
+    ? round2(metadata.redeemPoints * loyaltySettings.redemptionValuePerPoint)
+    : 0;
+  if (metadata.redeemPoints > 0) {
+    const balance = Number(selectedCustomer.loyaltyPointsBalance) || 0;
+    if (metadata.redeemPoints > balance) {
+      throw new ApiError(409, "Customer does not have enough loyalty points.");
+    }
+    if (
+      metadata.redeemPoints >
+      getMaximumRedeemablePoints(
+        saleAmounts.totalAmount,
+        balance,
+        loyaltySettings
+      )
+    ) {
+      throw new ApiError(400, "Loyalty redemption cannot exceed the payable amount.");
+    }
+  }
+
+  const amount = round2(saleAmounts.totalAmount - loyaltyRedeemedAmount);
+  return {
+    amount,
+    amountPaise: Math.round(amount * 100),
+    currency: "INR",
+    checkoutSnapshot: {
+      items: items.map(({ productId, quantity }) => ({
+        productId: productId.toLowerCase(),
+        quantity
+      })),
+      discount: discount || undefined,
+      couponCode: normalizedCouponCode,
+      customerId: metadata.customerId,
+      customerName,
+      customerMobile,
+      redeemPoints: metadata.redeemPoints,
+      notes: metadata.notes
+    }
+  };
+};
+
 const executeCheckout = async ({
   items,
   discount,
@@ -506,6 +617,11 @@ const executeCheckout = async ({
   persistCustomer,
   idempotencyKey,
   requestFingerprintValue,
+  paymentMethod,
+  internalPaymentId,
+  gatewayPaymentId,
+  gatewayMethod,
+  expectedAmountPaise,
   session
 }) => {
   const existingSale = await findSaleByIdempotencyKey(soldBy, idempotencyKey, session);
@@ -699,6 +815,27 @@ const executeCheckout = async ({
   const saleTotalAmount = round2(
     loyaltyTotalBeforeRedemption - loyaltyRedeemedAmount
   );
+  const saleAmountPaise = Math.round(saleTotalAmount * 100);
+  if (
+    Number.isSafeInteger(expectedAmountPaise) &&
+    saleAmountPaise !== expectedAmountPaise
+  ) {
+    throw new ApiError(
+      409,
+      "The payable amount changed after payment. No sale or inventory change was processed."
+    );
+  }
+  const paymentRecords = paymentMethod
+    ? [
+        {
+          mode: paymentMethod,
+          amount: saleTotalAmount,
+          reference: gatewayPaymentId || "",
+          receivedAt: new Date(),
+          receivedBy: soldBy
+        }
+      ]
+    : [];
   const saleNumber = await generateSequenceNumber("SALE", session);
   const saleDate = new Date();
   const saleId = new mongoose.Types.ObjectId();
@@ -745,14 +882,68 @@ const executeCheckout = async ({
         loyaltyRedeemedAmount,
         notes: metadata.notes,
         status: SALE_STATUS.COMPLETED,
-        paymentStatus: PAYMENT_STATUS.UNPAID,
-        payments: [],
+        paymentStatus: paymentMethod ? PAYMENT_STATUS.PAID : PAYMENT_STATUS.UNPAID,
+        payments: paymentRecords,
         idempotencyKey,
         requestFingerprint: requestFingerprintValue
       }
     ],
     session ? { session } : undefined
   );
+
+  if (paymentMethod === "cash") {
+    await Payment.create(
+      [
+        {
+          internalOrderId: `CASH${sale._id}`,
+          saleId: sale._id,
+          createdBy: soldBy,
+          actorName: auditActor?.name || "Staff",
+          actorRole: role,
+          paymentMethod: "cash",
+          amount: saleTotalAmount,
+          amountPaise: saleAmountPaise,
+          currency: "INR",
+          status: "captured",
+          idempotencyKey,
+          requestFingerprint: requestFingerprintValue,
+          checkoutSnapshot: {
+            items,
+            discount: discount || undefined,
+            couponCode,
+            ...metadata
+          },
+          verifiedAt: saleDate
+        }
+      ],
+      session ? { session, ordered: true } : { ordered: true }
+    );
+  } else if (paymentMethod === "razorpay") {
+    const updatedPayment = await Payment.findOneAndUpdate(
+      {
+        _id: internalPaymentId,
+        createdBy: soldBy,
+        status: "captured",
+        razorpayPaymentId: gatewayPaymentId,
+        amountPaise: expectedAmountPaise
+      },
+      {
+        $set: {
+          saleId: sale._id,
+          gatewayMethod: gatewayMethod || "",
+          verifiedAt: saleDate
+        },
+        $unset: {
+          reconciliationLeaseUntil: "",
+          nextReconciliationAt: ""
+        }
+      },
+      { session, new: true }
+    );
+    if (!updatedPayment) {
+      throw new ApiError(409, "The verified payment is no longer available for checkout.");
+    }
+  }
 
   if (couponSnapshot) {
     await CouponRedemption.create(
@@ -878,6 +1069,7 @@ const executeCheckout = async ({
         totalAmount: saleTotalAmount,
         discountAmount: sale.totalDiscount,
         paymentStatus: sale.paymentStatus,
+        paymentMethod: paymentMethod || "",
         itemCount: sale.items.length,
         customerId: sale.customerId
       }),
@@ -920,7 +1112,12 @@ export const checkoutSale = async ({
   soldBy,
   auditActor,
   role,
-  idempotencyKey
+  idempotencyKey,
+  paymentMethod = "",
+  internalPaymentId = null,
+  gatewayPaymentId = "",
+  gatewayMethod = "",
+  expectedAmountPaise = null
 }) => {
   if (mongoose.connection.readyState !== 1) {
     throw new ApiError(503, "Database is not connected.");
@@ -955,11 +1152,26 @@ export const checkoutSale = async ({
     typeof couponCode === "string" && couponCode.trim()
       ? couponCode.trim().toUpperCase()
       : "";
+  if (!["", "cash", "razorpay"].includes(paymentMethod)) {
+    throw new ApiError(400, "Unsupported payment method.");
+  }
+  if (
+    paymentMethod === "razorpay" &&
+    (!mongoose.isValidObjectId(internalPaymentId) ||
+      typeof gatewayPaymentId !== "string" ||
+      !gatewayPaymentId.trim() ||
+      !Number.isSafeInteger(expectedAmountPaise) ||
+      expectedAmountPaise < 1)
+  ) {
+    throw new ApiError(400, "Verified Razorpay payment details are incomplete.");
+  }
   const requestFingerprintValue = fingerprintRequest(
     items,
     discount,
     normalizedCouponCode,
-    metadata
+    metadata,
+    paymentMethod,
+    gatewayPaymentId
   );
   let session;
   try {
@@ -977,6 +1189,11 @@ export const checkoutSale = async ({
         persistCustomer,
         idempotencyKey,
         requestFingerprintValue,
+        paymentMethod,
+        internalPaymentId,
+        gatewayPaymentId,
+        gatewayMethod,
+        expectedAmountPaise,
         session
       });
     });

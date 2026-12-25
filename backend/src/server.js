@@ -6,6 +6,10 @@ import { connectDB, disconnectDB } from "./config/db.js";
 import { initSocket } from "./config/socket.js";
 import { SERVER_LISTEN_HOST } from "./config/network.js";
 import { startNotificationSweepJob } from "./jobs/notificationSweep.job.js";
+import {
+  startPaymentReconciliationJob,
+  stopPaymentReconciliationJob
+} from "./jobs/paymentReconciliation.job.js";
 import { Notification } from "./models/Notification.js";
 
 const startServer = async () => {
@@ -31,6 +35,7 @@ const startServer = async () => {
     if (mongoose.connection.readyState === 1) {
       await Notification.init();
       startNotificationSweepJob();
+      startPaymentReconciliationJob();
     }
 
     httpServer.on("error", (error) => {
@@ -50,6 +55,7 @@ const startServer = async () => {
     const shutdown = async (signal) => {
       console.log(`[Server] ${signal} received. Shutting down gracefully...`);
       httpServer.close(async () => {
+        await stopPaymentReconciliationJob();
         await disconnectDB();
         process.exit(0);
       });

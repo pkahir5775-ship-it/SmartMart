@@ -101,6 +101,8 @@ export const AUDIT_SAFE_CHANGE_FIELDS = Object.freeze({
     "saleNumber",
     "refundAmount",
     "refundStatus",
+    "razorpayRefundId",
+    "refundApprovedBy",
     "itemCount"
   ],
   expenses: [

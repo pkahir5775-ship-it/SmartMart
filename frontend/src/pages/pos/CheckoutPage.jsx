@@ -24,6 +24,11 @@ import { getLoyaltySettings } from "../../api/loyalty.api";
 import { CustomerPicker } from "../../components/pos/CustomerPicker";
 import { PosDiscountEditor } from "../../components/pos/PosCartPanel";
 import { checkoutSale } from "../../api/sales.api";
+import {
+  createRazorpayOrder,
+  recoverRazorpayCheckout,
+  verifyRazorpayPayment,
+} from "../../api/payments.api";
 import { Badge } from "../../components/common/Badge";
 import { Button } from "../../components/common/Button";
 import { EmptyState } from "../../components/common/EmptyState";
@@ -50,6 +55,10 @@ import {
 } from "../../utils/posCartValidation";
 import { DASHBOARD_EVENTS } from "../../constants/dashboardEvents";
 import { useDashboardSync } from "../../providers/RealtimeContext";
+import {
+  loadRazorpayCheckout,
+  openRazorpayCheckout,
+} from "../../utils/razorpayCheckout";
 
 const PHONE_REGEX = /^[0-9]{10}$/;
 
@@ -85,6 +94,14 @@ const getRequestErrorMessage = (error, fallback) =>
   error.errors?.find((item) => typeof item?.message === "string")?.message ||
   error.message ||
   fallback;
+
+const isRazorpayCheckoutAttempt = (attempt) => {
+  try {
+    return JSON.parse(attempt?.fingerprint || "{}").paymentMethod === "razorpay";
+  } catch {
+    return false;
+  }
+};
 
 const revealMotion = (delay) => ({
   initial: { opacity: 0, y: 14 },
@@ -152,6 +169,13 @@ export const CheckoutPage = ({ isModal = false, onClose }) => {
   const [notice, setNotice] = useState(null);
   const [checkingOut, setCheckingOut] = useState(false);
   const [checkoutSaleResult, setCheckoutSaleResult] = useState(null);
+  const [paymentMethod, setPaymentMethod] = useState(() =>
+    isRazorpayCheckoutAttempt(usePosCartStore.getState().checkoutAttempt)
+      ? "razorpay"
+      : "cash",
+  );
+  const [pendingRazorpayVerification, setPendingRazorpayVerification] =
+    useState(null);
   const checkoutInFlightRef = useRef(false);
   const couponValidationRequestRef = useRef(0);
   const lastCouponValidationRefreshKeyRef = useRef(0);
@@ -165,6 +189,7 @@ export const CheckoutPage = ({ isModal = false, onClose }) => {
   const storedCartDiscount = usePosCartStore((state) => state.discount);
   const storedCouponCode = usePosCartStore((state) => state.couponCode);
   const checkoutAttempt = usePosCartStore((state) => state.checkoutAttempt);
+  const paymentRecoveryPending = isRazorpayCheckoutAttempt(checkoutAttempt);
   const setCartOwner = usePosCartStore((state) => state.setCartOwner);
   const resetCartForLogout = usePosCartStore((state) => state.resetForLogout);
   const setRevalidatedItems = usePosCartStore(
@@ -603,22 +628,78 @@ export const CheckoutPage = ({ isModal = false, onClose }) => {
     });
   };
 
+  const startRazorpayCheckout = async (order, prefill) => {
+    const Razorpay = await loadRazorpayCheckout();
+    const checkoutResult = await openRazorpayCheckout(Razorpay, {
+      key: order.keyId,
+      amount: order.amountPaise,
+      currency: order.currency,
+      name: "SmartMart",
+      description: "POS purchase",
+      order_id: order.orderId,
+      prefill,
+      theme: { color: "#4f46e5" },
+    });
+    if (checkoutResult.dismissed || checkoutResult.failed) {
+      return {
+        interrupted: true,
+        message: checkoutResult.dismissed
+          ? "Payment was not completed. You can retry this order."
+          : checkoutResult.message,
+      };
+    }
+
+    const payment = checkoutResult.payment;
+    if (
+      !payment?.razorpay_order_id ||
+      !payment?.razorpay_payment_id ||
+      !payment?.razorpay_signature
+    ) {
+      throw new Error("Razorpay did not return verifiable payment details.");
+    }
+
+    const verification = {
+      internalOrderId: order.internalOrderId,
+      razorpayOrderId: payment.razorpay_order_id,
+      razorpayPaymentId: payment.razorpay_payment_id,
+      razorpaySignature: payment.razorpay_signature,
+    };
+    setPendingRazorpayVerification(verification);
+    return verifyRazorpayPayment(verification);
+  };
+
+  const completeSale = (sale) => {
+    if (!sale?.saleNumber || !Number.isFinite(sale.totalAmount)) {
+      throw new Error("Checkout returned an invalid sale confirmation.");
+    }
+    setPendingRazorpayVerification(null);
+    setPaymentMethod("cash");
+    clearCart();
+    setCheckoutSaleResult(sale);
+  };
+
   const handleCompleteCheckout = async () => {
-    if (checkoutInFlightRef.current || !cartReady || cartItems.length === 0) {
+    const canRecoverPayment =
+      paymentMethod === "razorpay" &&
+      (pendingRazorpayVerification || paymentRecoveryPending);
+    if (
+      checkoutInFlightRef.current ||
+      (!canRecoverPayment && (!cartReady || cartItems.length === 0))
+    ) {
       return;
     }
 
     const trimmedMobile = customerMobile.trim();
-    if (trimmedMobile && !PHONE_REGEX.test(trimmedMobile)) {
+    if (!canRecoverPayment && trimmedMobile && !PHONE_REGEX.test(trimmedMobile)) {
       setMobileError("Customer mobile number must be exactly 10 digits.");
       return;
     }
 
-    if (totals.discountError) {
+    if (!canRecoverPayment && totals.discountError) {
       setNotice({ tone: "error", message: totals.discountError });
       return;
     }
-    if (cartValidationIssues.length > 0) {
+    if (!canRecoverPayment && cartValidationIssues.length > 0) {
       setNotice({
         tone: "error",
         message:
@@ -632,6 +713,60 @@ export const CheckoutPage = ({ isModal = false, onClose }) => {
     setNotice(null);
 
     try {
+      if (
+        paymentMethod === "razorpay" &&
+        pendingRazorpayVerification
+      ) {
+        const verificationResponse = await verifyRazorpayPayment(
+          pendingRazorpayVerification,
+        );
+        completeSale(verificationResponse.data?.sale);
+        return;
+      }
+
+      if (
+        paymentMethod === "razorpay" &&
+        paymentRecoveryPending &&
+        checkoutAttempt?.key
+      ) {
+        const recoveryResponse = await recoverRazorpayCheckout(
+          checkoutAttempt.key,
+        );
+        const recovery = recoveryResponse.data;
+        if (recovery?.sale) {
+          completeSale(recovery.sale);
+          return;
+        }
+        if (recovery?.payment?.status === "expired") {
+          setCheckoutAttempt(null);
+          setPaymentMethod("cash");
+          setNotice({
+            tone: "error",
+            message:
+              "This Razorpay order expired without a captured payment. Review the cart and start a new checkout.",
+          });
+          return;
+        }
+        if (recovery?.payment?.status === "refunded") {
+          throw new Error(
+            "The payment could not be completed and a full refund was confirmed.",
+          );
+        }
+        if (!recovery?.orderId || !recovery?.internalOrderId || !recovery?.keyId) {
+          throw new Error("Razorpay could not recover this checkout order.");
+        }
+        const recoveryResult = await startRazorpayCheckout(recovery, {
+          name: selectedCustomer?.name || customerName.trim(),
+          contact: trimmedMobile,
+        });
+        if (recoveryResult.interrupted) {
+          setNotice({ tone: "error", message: recoveryResult.message });
+          return;
+        }
+        completeSale(recoveryResult.data?.sale);
+        return;
+      }
+
       const inventoryDetails = await fetchCartInventory(cartItems);
       const refreshedCart = reconcileCartWithInventory(
         cartItems,
@@ -681,7 +816,10 @@ export const CheckoutPage = ({ isModal = false, onClose }) => {
         ...(trimmedNotes ? { notes: trimmedNotes } : {}),
       };
 
-      const requestFingerprint = JSON.stringify(payload);
+      const requestFingerprint = JSON.stringify({
+        checkout: payload,
+        paymentMethod,
+      });
       let activeCheckoutAttempt = checkoutAttempt;
       if (activeCheckoutAttempt?.fingerprint !== requestFingerprint) {
         if (typeof globalThis.crypto?.randomUUID !== "function") {
@@ -696,15 +834,42 @@ export const CheckoutPage = ({ isModal = false, onClose }) => {
         setCheckoutAttempt(activeCheckoutAttempt);
       }
 
-      const response = await checkoutSale(payload, activeCheckoutAttempt.key);
-      const sale = response.data?.sale;
-      if (!sale?.saleNumber || !Number.isFinite(sale.totalAmount)) {
-        throw new Error("Checkout returned an invalid sale confirmation.");
+      let response;
+      if (paymentMethod === "cash") {
+        response = await checkoutSale(
+          { ...payload, paymentMethod: "cash" },
+          activeCheckoutAttempt.key,
+        );
+      } else {
+        const orderResponse = await createRazorpayOrder(
+          payload,
+          activeCheckoutAttempt.key,
+        );
+        const order = orderResponse.data;
+        if (!order?.orderId || !order?.internalOrderId || !order?.keyId) {
+          throw new Error("Razorpay returned an invalid payment order.");
+        }
+        const checkoutResult = await startRazorpayCheckout(order, {
+          name: selectedCustomer?.name || trimmedName,
+          contact: selectedCustomer?.mobile || trimmedMobile,
+        });
+        if (checkoutResult.interrupted) {
+          setNotice({ tone: "error", message: checkoutResult.message });
+          return;
+        }
+        response = checkoutResult;
       }
-
-      clearCart();
-      setCheckoutSaleResult(sale);
+      const sale = response.data?.sale;
+      completeSale(sale);
     } catch (error) {
+      if (
+        error.message?.includes("a full refund was confirmed") ||
+        error.status === 404
+      ) {
+        setPendingRazorpayVerification(null);
+        setCheckoutAttempt(null);
+        setPaymentMethod("cash");
+      }
       setNotice({
         tone: "error",
         message:
@@ -719,14 +884,18 @@ export const CheckoutPage = ({ isModal = false, onClose }) => {
   // UI only: manual discount shows only in the modal for users allowed to apply it
   const showManualDiscount = isModal && canApplyDiscount;
 
+  const canResumeRazorpayCheckout =
+    paymentMethod === "razorpay" &&
+    (pendingRazorpayVerification || paymentRecoveryPending);
   const checkoutDisabled =
-    !cartReady ||
     checkingOut ||
-    cartItems.length === 0 ||
-    cartValidationIssues.length > 0 ||
-    Boolean(totals.discountError) ||
-    Boolean(mobileError) ||
-    Boolean(redemptionError);
+    (!canResumeRazorpayCheckout &&
+      (!cartReady ||
+        cartItems.length === 0 ||
+        cartValidationIssues.length > 0 ||
+        Boolean(totals.discountError) ||
+        Boolean(mobileError) ||
+        Boolean(redemptionError)));
 
   // UI only: same expression already shown as "Final payable amount"
   const payableAmount = totals.total - loyaltyRedeemedAmount;
@@ -744,7 +913,15 @@ export const CheckoutPage = ({ isModal = false, onClose }) => {
       ) : (
         <CheckCircle2 className="h-4 w-4" />
       )}
-      {checkingOut ? "Completing sale…" : "Complete Sale"}
+      {checkingOut
+        ? paymentMethod === "razorpay"
+          ? "Processing payment…"
+          : "Completing sale…"
+        : paymentMethod === "razorpay"
+          ? paymentRecoveryPending || pendingRazorpayVerification
+            ? "Resume payment"
+            : "Pay & complete sale"
+          : "Complete Sale"}
     </Button>
   );
 
@@ -1753,6 +1930,45 @@ export const CheckoutPage = ({ isModal = false, onClose }) => {
 
                   {/* Pinned footer: payable total + primary action */}
                   <div className="shrink-0 space-y-2.5 rounded-b-card border-t border-outline bg-surface px-4 pb-3.5 pt-3 lg:pb-4">
+                    <fieldset
+                      disabled={
+                        checkingOut ||
+                        Boolean(pendingRazorpayVerification) ||
+                        paymentRecoveryPending
+                      }
+                      className="space-y-2 border-b border-neutral-100 pb-3 disabled:opacity-70"
+                    >
+                      <legend className="mb-2 text-xs font-semibold uppercase tracking-wide text-content-muted">
+                        Payment method
+                      </legend>
+                      <label className="flex cursor-pointer items-center gap-2.5 rounded-control border border-outline px-3 py-2 text-sm text-content transition-colors hover:border-primary-200 has-[:checked]:border-primary-300 has-[:checked]:bg-primary-50">
+                        <input
+                          type="radio"
+                          name="checkoutPaymentMethod"
+                          value="cash"
+                          checked={paymentMethod === "cash"}
+                          onChange={() => setPaymentMethod("cash")}
+                          className="accent-primary-600"
+                        />
+                        <Wallet className="h-4 w-4 text-primary-700" />
+                        <span className="font-medium">Cash</span>
+                      </label>
+                      <label className="flex cursor-pointer items-center gap-2.5 rounded-control border border-outline px-3 py-2 text-sm text-content transition-colors hover:border-primary-200 has-[:checked]:border-primary-300 has-[:checked]:bg-primary-50">
+                        <input
+                          type="radio"
+                          name="checkoutPaymentMethod"
+                          value="razorpay"
+                          checked={paymentMethod === "razorpay"}
+                          onChange={() => setPaymentMethod("razorpay")}
+                          className="accent-primary-600"
+                        />
+                        <CreditCard className="h-4 w-4 text-primary-700" />
+                        <span className="font-medium">Razorpay</span>
+                        <span className="ml-auto text-[11px] text-content-muted">
+                          UPI · cards · net banking
+                        </span>
+                      </label>
+                    </fieldset>
                     <dl>
                       <div className="flex items-baseline justify-between text-base font-semibold text-content">
                         <dt>Final payable amount</dt>

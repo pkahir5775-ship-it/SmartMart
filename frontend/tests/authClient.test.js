@@ -174,3 +174,90 @@ test("a stale bootstrap 401 cannot clear a newer login session", async () => {
   assert.equal(useAuthStore.getState().user.role, "Cashier");
   assert.equal(useAuthStore.getState().isVerifyingSession, false);
 });
+
+test("concurrent auth bootstrap calls share one session verification request", async () => {
+  const user = {
+    id: "000000000000000000000006",
+    role: "StoreManager"
+  };
+  let requestCount = 0;
+  axiosClient.defaults.adapter = async (config) => {
+    assert.equal(config.url, "/auth/me");
+    requestCount += 1;
+    return response(config, { user });
+  };
+
+  useAuthStore.setState({
+    token: "persisted-session-token",
+    user,
+    isBootstrapping: false,
+    isVerifyingSession: false,
+    isAuthInitialized: false
+  });
+
+  await Promise.all([
+    useAuthStore.getState().bootstrapAuth(),
+    useAuthStore.getState().bootstrapAuth()
+  ]);
+
+  assert.equal(requestCount, 1);
+  assert.equal(useAuthStore.getState().user.role, "StoreManager");
+  assert.equal(useAuthStore.getState().isAuthInitialized, true);
+});
+
+test("an expired persisted token is cleared after session verification fails", async () => {
+  axiosClient.defaults.adapter = async (config) => {
+    const error = new Error("Session expired.");
+    error.config = config;
+    error.response = {
+      status: 401,
+      data: { message: "Session expired." },
+      config
+    };
+    throw error;
+  };
+  useAuthStore.setState({
+    token: "expired-session-token",
+    user: { id: "000000000000000000000007", role: "Admin" },
+    isBootstrapping: false,
+    isVerifyingSession: false,
+    isAuthInitialized: false
+  });
+
+  await useAuthStore.getState().bootstrapAuth();
+
+  assert.equal(useAuthStore.getState().token, null);
+  assert.equal(useAuthStore.getState().user, null);
+  assert.equal(useAuthStore.getState().isAuthInitialized, true);
+});
+
+test("logout disconnects local auth immediately but sends the captured token to the API", async () => {
+  const token = "logout-session-token";
+  useAuthStore.setState({
+    token,
+    user: { id: "000000000000000000000008", role: "Admin" },
+    isBootstrapping: false,
+    isVerifyingSession: false,
+    isAuthInitialized: true
+  });
+  let resolveLogout;
+  let logoutAuthorization;
+  axiosClient.defaults.adapter = (config) => {
+    assert.equal(config.url, "/auth/logout");
+    logoutAuthorization = config.headers.Authorization;
+    return new Promise((resolve) => {
+      resolveLogout = () => resolve(response(config, { loggedOut: true }));
+    });
+  };
+
+  const logoutRequest = useAuthStore.getState().logout();
+  assert.equal(useAuthStore.getState().token, null);
+  assert.equal(useAuthStore.getState().user, null);
+  for (let attempt = 0; attempt < 10 && !resolveLogout; attempt += 1) {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  }
+  assert.equal(logoutAuthorization, `Bearer ${token}`);
+  resolveLogout();
+  await logoutRequest;
+  assert.equal(useAuthStore.getState().token, null);
+});

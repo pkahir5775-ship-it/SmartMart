@@ -13,3 +13,6 @@ export const getSalesReturns = (params) =>
 
 export const getSalesReturnById = (returnId) =>
   axiosClient.get(`/sales-returns/${returnId}`);
+
+export const approveSalesReturnRefund = (returnId) =>
+  axiosClient.post(`/sales-returns/${returnId}/refund`);

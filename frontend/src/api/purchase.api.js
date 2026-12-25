@@ -6,8 +6,14 @@ export const getPurchaseOrders = (params = {}) =>
 export const getPurchaseOrderById = (id) =>
   axiosClient.get(`/purchase-orders/${id}`);
 
-export const createPurchaseOrder = (payload) =>
-  axiosClient.post("/purchase-orders", payload);
+export const createPurchaseOrder = (payload, requestKey) => {
+  if (!requestKey) {
+    throw new Error("A purchase order request key is required.");
+  }
+  return axiosClient.post("/purchase-orders", payload, {
+    headers: { "Idempotency-Key": requestKey }
+  });
+};
 
 export const updatePurchaseOrder = (id, payload) =>
   axiosClient.put(`/purchase-orders/${id}`, payload);
@@ -17,3 +23,6 @@ export const approvePurchaseOrder = (id) =>
 
 export const cancelPurchaseOrder = (id) =>
   axiosClient.patch(`/purchase-orders/${id}/cancel`);
+
+export const resendPurchaseOrderEmail = (id) =>
+  axiosClient.patch(`/purchase-orders/${id}/email/resend`);

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { AnimatePresence, MotionConfig, motion, useReducedMotion } from "motion/react";
 import {
@@ -74,6 +74,9 @@ const mobileCardClass = "sm-mobile-card flex min-w-0 flex-col text-xs";
 
 const EASE = [0.22, 1, 0.36, 1];
 
+const generatePurchaseOrderRequestKey = () =>
+  globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random()}`;
+
 export const PurchasesPage = () => {
   const reducedMotion = useReducedMotion();
   const location = useLocation();
@@ -119,6 +122,8 @@ export const PurchasesPage = () => {
   const [loadingGrns, setLoadingGrns] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [noticeTone, setNoticeTone] = useState("success");
+  const createRequestKey = useRef("");
 
   const [poFormOpen, setPoFormOpen] = useState(false);
   const [editingPo, setEditingPo] = useState(null);
@@ -139,6 +144,11 @@ export const PurchasesPage = () => {
   const debouncedPoSearch = useDebounce(poSearch, 300);
   const debouncedGrnSearch = useDebounce(grnSearch, 300);
   const displayedTab = visibleTab || activeTab;
+  const openNewPurchaseOrder = () => {
+    createRequestKey.current = generatePurchaseOrderRequestKey();
+    setEditingPo(null);
+    setPoFormOpen(true);
+  };
   const clearNotificationTarget = useCallback(() => {
     if (notificationTarget) {
       navigate(location.pathname, { replace: true, state: null });
@@ -279,10 +289,19 @@ export const PurchasesPage = () => {
     try {
       if (editingPo) {
         const res = await updatePurchaseOrder(editingPo._id, payload);
+        setNoticeTone("success");
         setNotice(`Purchase order ${res.data.purchaseOrder.poNumber} updated.`);
       } else {
-        const res = await createPurchaseOrder(payload);
-        setNotice(`Purchase order ${res.data.purchaseOrder.poNumber} created.`);
+        const res = await createPurchaseOrder(payload, createRequestKey.current);
+        const po = res.data.purchaseOrder;
+        const emailDelivery = po.emailDelivery;
+        setNoticeTone(emailDelivery?.status === "sent" ? "success" : "warning");
+        setNotice(
+          emailDelivery?.status === "sent"
+            ? `Purchase order ${po.poNumber} created and emailed to ${emailDelivery.recipient}.`
+            : `Purchase order ${po.poNumber} was saved, but supplier email failed: ${emailDelivery?.lastError || "delivery is pending"}`,
+        );
+        createRequestKey.current = generatePurchaseOrderRequestKey();
       }
 
       setPoFormOpen(false);
@@ -301,9 +320,11 @@ export const PurchasesPage = () => {
     try {
       if (confirmAction.type === "approve") {
         await approvePurchaseOrder(confirmAction.po._id);
+        setNoticeTone("success");
         setNotice(`Purchase order ${confirmAction.po.poNumber} approved.`);
       } else {
         await cancelPurchaseOrder(confirmAction.po._id);
+        setNoticeTone("success");
         setNotice(`Purchase order ${confirmAction.po.poNumber} cancelled.`);
       }
 
@@ -324,6 +345,7 @@ export const PurchasesPage = () => {
       const res = await createGrn(payload);
       const { grn, purchaseOrder } = res.data;
 
+      setNoticeTone("success");
       setNotice(
         `GRN ${grn.grnNumber} recorded (+${grn.totalAcceptedQuantity} accepted into stock). PO ${purchaseOrder.poNumber} is now ${purchaseOrder.status.replaceAll("_", " ")}.`,
       );
@@ -401,10 +423,7 @@ export const PurchasesPage = () => {
             subtitle="Create purchase orders, approve vendor restocks, and receive stock via GRN."
             actions={
               <Button
-                onClick={() => {
-                  setEditingPo(null);
-                  setPoFormOpen(true);
-                }}
+                onClick={openNewPurchaseOrder}
               >
                 <Plus className="h-4 w-4" />
                 Create Purchase Order
@@ -415,13 +434,13 @@ export const PurchasesPage = () => {
           {/* Success Notice */}
           <NoticeBanner
             message={notice}
-            tone="success"
+            tone={noticeTone}
             onDismiss={() => setNotice("")}
           />
 
           <AnimatedCard>
             {/* Tabs */}
-            <div className="mb-5 overflow-x-auto pb-1">
+            <div className="no-scrollbar mb-5 overflow-x-auto pb-1">
               <div className="inline-flex gap-1 rounded-control border border-outline bg-surface-muted p-1">
                 {TABS.map(({ key, label, icon: Icon }) => (
                   <button
@@ -748,10 +767,7 @@ export const PurchasesPage = () => {
                       action={
                         <Button
                           size="sm"
-                          onClick={() => {
-                            setEditingPo(null);
-                            setPoFormOpen(true);
-                          }}
+                          onClick={openNewPurchaseOrder}
                         >
                           <Plus className="h-4 w-4" />
                           Create Purchase Order
@@ -796,8 +812,23 @@ export const PurchasesPage = () => {
 
                               return (
                                 <tr key={po._id}>
-                                  <td className="pl-5 font-mono text-xs font-semibold whitespace-nowrap text-content">
-                                    {po.poNumber}
+                                  <td className="pl-5">
+                                    <div className="space-y-1">
+                                      <p className="font-mono text-xs font-semibold whitespace-nowrap text-content">
+                                        {po.poNumber}
+                                      </p>
+                                      <Badge
+                                        tone={
+                                          po.emailDelivery?.status === "sent"
+                                            ? "success"
+                                            : po.emailDelivery?.status === "failed"
+                                              ? "danger"
+                                              : "warning"
+                                        }
+                                      >
+                                        Email {po.emailDelivery?.status || "pending"}
+                                      </Badge>
+                                    </div>
                                   </td>
 
                                   <td className="font-medium text-neutral-700">
@@ -930,6 +961,18 @@ export const PurchasesPage = () => {
                                   <p className="mt-0.5 text-neutral-600">
                                     {po.supplierId?.name || "—"}
                                   </p>
+                                  <Badge
+                                    className="mt-2"
+                                    tone={
+                                      po.emailDelivery?.status === "sent"
+                                        ? "success"
+                                        : po.emailDelivery?.status === "failed"
+                                          ? "danger"
+                                          : "warning"
+                                    }
+                                  >
+                                    Supplier email {po.emailDelivery?.status || "pending"}
+                                  </Badge>
                                 </div>
                                 <PoStatusBadge status={po.status} />
                               </div>
@@ -1097,6 +1140,7 @@ export const PurchasesPage = () => {
             clearNotificationTarget();
           }}
           onReceiveGoods={(po) => setReceivePo(po)}
+          onEmailResent={() => setOrdersRefreshTick((current) => current + 1)}
         />
 
         <GrnReceiveModal

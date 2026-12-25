@@ -5,19 +5,24 @@ import {
   Boxes,
   ChartNoAxesCombined,
   ClipboardList,
+  CreditCard,
+  FileSpreadsheet,
   FolderTree,
+  History,
   LayoutDashboard,
+  LineChart,
   Package,
   Receipt,
   RotateCcw,
-  Scale,
   Settings,
+  ShoppingBag,
   ShoppingCart,
-  Truck,
   TicketPercent,
+  Truck,
+  UserCheck,
   UserCog,
   Users,
-  Wallet
+  Warehouse
 } from "lucide-react";
 import { ROLES } from "./roles";
 
@@ -73,7 +78,7 @@ export const ADMIN_NAV_ITEMS = [
   {
     path: "/purchases",
     label: "Purchases",
-    icon: Wallet,
+    icon: ShoppingBag,
     roles: [ROLES.ADMIN, ROLES.STORE_MANAGER],
     implemented: true,
     description: "Purchase orders, Goods Received Notes (GRN), and supplier payments."
@@ -81,7 +86,7 @@ export const ADMIN_NAV_ITEMS = [
   {
     path: "/supplier-payments",
     label: "Supplier Payments",
-    icon: Wallet,
+    icon: CreditCard,
     roles: [ROLES.ADMIN, ROLES.STORE_MANAGER],
     implemented: true,
     description: "Track supplier balances, outstanding purchase bills, and payment history."
@@ -113,7 +118,7 @@ export const ADMIN_NAV_ITEMS = [
   {
     path: "/cashier-report",
     label: "Cashier Sales",
-    icon: Users,
+    icon: UserCheck,
     roles: [ROLES.ADMIN],
     implemented: true,
     description: "Date-filtered cashier revenue, transaction counts, and sale details."
@@ -137,7 +142,7 @@ export const ADMIN_NAV_ITEMS = [
   {
     path: "/gst-report",
     label: "Detailed GST Report",
-    icon: Scale,
+    icon: FileSpreadsheet,
     roles: [ROLES.ADMIN, ROLES.STORE_MANAGER],
     implemented: true,
     description: "Historical GST summaries, returns, and transaction details."
@@ -145,7 +150,7 @@ export const ADMIN_NAV_ITEMS = [
   {
     path: "/stock-valuation",
     label: "Stock Valuation",
-    icon: Scale,
+    icon: Warehouse,
     roles: [ROLES.ADMIN, ROLES.STORE_MANAGER],
     implemented: true,
     description: "Value remaining inventory from recorded purchase costs."
@@ -153,7 +158,7 @@ export const ADMIN_NAV_ITEMS = [
   {
     path: "/profit-loss",
     label: "Profit & Loss Report",
-    icon: ChartNoAxesCombined,
+    icon: LineChart,
     roles: [ROLES.ADMIN],
     implemented: true,
     description: "Review revenue, cost coverage, expenses, and reported profit."
@@ -185,7 +190,7 @@ export const ADMIN_NAV_ITEMS = [
   {
     path: "/coupon-redemptions",
     label: "Coupon Redemptions",
-    icon: TicketPercent,
+    icon: History,
     roles: [ROLES.ADMIN],
     implemented: true,
     description: "Review coupon redemption history and usage analytics."

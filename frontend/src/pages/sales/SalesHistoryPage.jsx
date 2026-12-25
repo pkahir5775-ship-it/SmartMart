@@ -381,7 +381,7 @@ export const SalesHistoryPage = () => {
 
               {/* Desktop Table */}
               <div
-                className="hidden overflow-x-auto lg:block"
+                className="no-scrollbar hidden overflow-x-auto lg:block"
                 data-pagination-content="sales-history"
               >
                 <table className="sm-table">

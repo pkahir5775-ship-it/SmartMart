@@ -2,15 +2,15 @@ import { motion, useReducedMotion } from "motion/react";
 
 const VARIANTS = {
   primary:
-    "bg-primary-600 text-white shadow-xs hover:bg-primary-700 focus-visible:ring-primary-500",
+    "bg-gradient-to-b from-primary-600 to-primary-700 text-white shadow-[0_1px_2px_rgb(67_56_202_/_0.3),0_4px_12px_-4px_rgb(79_70_229_/_0.45)] ring-1 ring-inset ring-white/15 hover:from-primary-500 hover:to-primary-700 hover:shadow-[0_2px_4px_rgb(67_56_202_/_0.3),0_8px_18px_-4px_rgb(79_70_229_/_0.45)] focus-visible:ring-primary-500",
   secondary:
-    "bg-secondary-100 text-secondary-700 hover:bg-secondary-200 focus-visible:ring-secondary-600",
+    "bg-secondary-100 text-secondary-700 ring-1 ring-inset ring-secondary-200/70 hover:bg-secondary-200/80 focus-visible:ring-secondary-600",
   outline:
-    "border border-outline bg-surface text-neutral-700 shadow-xs hover:border-neutral-300 hover:bg-neutral-50 hover:text-neutral-900 focus-visible:ring-primary-500",
+    "border border-outline bg-surface text-neutral-700 shadow-xs hover:border-primary-200 hover:bg-primary-50/35 hover:text-primary-800 focus-visible:ring-primary-500",
   ghost:
-    "text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900 focus-visible:ring-primary-500",
+    "text-neutral-600 hover:bg-neutral-100/90 hover:text-neutral-900 focus-visible:ring-primary-500",
   danger:
-    "bg-danger-600 text-white shadow-xs hover:bg-danger-700 focus-visible:ring-danger-600"
+    "bg-gradient-to-b from-danger-600 to-danger-700 text-white shadow-[0_1px_2px_rgb(190_18_60_/_0.3),0_4px_12px_-4px_rgb(225_29_72_/_0.4)] ring-1 ring-inset ring-white/15 hover:from-danger-600 hover:to-danger-800 focus-visible:ring-danger-600"
 };
 
 const SIZES = {

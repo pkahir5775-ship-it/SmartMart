@@ -452,7 +452,7 @@ export const CouponsPage = () => {
           ) : (
             <>
               <div
-                className="hidden overflow-x-auto rounded-card border border-outline lg:block"
+                className="no-scrollbar hidden overflow-x-auto rounded-card border border-outline lg:block"
                 data-pagination-content="coupons"
               >
                 <table className="sm-table min-w-[850px]">

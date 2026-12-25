@@ -13,15 +13,21 @@ const assertDbConnected = () => {
   }
 };
 
+const INDIA_TIMEZONE = "Asia/Kolkata";
+const INDIA_UTC_OFFSET = "+05:30";
+
+const startOfIndiaBusinessDay = (date) =>
+  new Date(`${date}T00:00:00.000${INDIA_UTC_OFFSET}`);
+
 const makeSaleMatch = ({ dateFrom = "", dateTo = "" } = {}) => {
   const match = { status: SALE_STATUS.COMPLETED };
   if (dateFrom || dateTo) {
     match.saleDate = {};
     if (dateFrom) {
-      match.saleDate.$gte = new Date(`${dateFrom}T00:00:00.000Z`);
+      match.saleDate.$gte = startOfIndiaBusinessDay(dateFrom);
     }
     if (dateTo) {
-      const exclusiveEnd = new Date(`${dateTo}T00:00:00.000Z`);
+      const exclusiveEnd = startOfIndiaBusinessDay(dateTo);
       exclusiveEnd.setUTCDate(exclusiveEnd.getUTCDate() + 1);
       match.saleDate.$lt = exclusiveEnd;
     }
@@ -34,10 +40,10 @@ const makeReturnMatch = ({ dateFrom = "", dateTo = "" } = {}) => {
   if (dateFrom || dateTo) {
     match.returnDate = {};
     if (dateFrom) {
-      match.returnDate.$gte = new Date(`${dateFrom}T00:00:00.000Z`);
+      match.returnDate.$gte = startOfIndiaBusinessDay(dateFrom);
     }
     if (dateTo) {
-      const exclusiveEnd = new Date(`${dateTo}T00:00:00.000Z`);
+      const exclusiveEnd = startOfIndiaBusinessDay(dateTo);
       exclusiveEnd.setUTCDate(exclusiveEnd.getUTCDate() + 1);
       match.returnDate.$lt = exclusiveEnd;
     }
@@ -604,7 +610,18 @@ export const getSalesAnalyticsSummary = async (filters = {}) => {
   };
 };
 
-export const getSalesTrends = async ({
+const getTrendBucketStartDate = (date, granularity) => {
+  const bucketStart = new Date(`${date}T00:00:00.000Z`);
+  if (granularity === "weekly") {
+    const daysSinceMonday = (bucketStart.getUTCDay() + 6) % 7;
+    bucketStart.setUTCDate(bucketStart.getUTCDate() - daysSinceMonday);
+  } else if (granularity === "monthly") {
+    bucketStart.setUTCDate(1);
+  }
+  return bucketStart.toISOString().slice(0, 10);
+};
+
+export const getSalesTrendsAndSummary = async ({
   dateFrom = "",
   dateTo = "",
   granularity = "daily"
@@ -624,6 +641,7 @@ export const getSalesTrends = async ({
     $dateTrunc: {
       date: dateField,
       unit,
+      timezone: INDIA_TIMEZONE,
       ...(granularity === "weekly" ? { startOfWeek: "monday" } : {})
     }
   });
@@ -635,7 +653,9 @@ export const getSalesTrends = async ({
           _id: dateTrunc("$saleDate"),
           revenue: { $sum: "$totalAmount" },
           salesCount: { $sum: 1 },
-          productsSold: { $sum: totalUnitsExpression }
+          productsSold: { $sum: totalUnitsExpression },
+          totalDiscounts: { $sum: "$totalDiscount" },
+          totalTax: { $sum: "$taxTotal" }
         }
       },
       {
@@ -644,7 +664,9 @@ export const getSalesTrends = async ({
           date: "$_id",
           revenue: { $round: ["$revenue", 2] },
           salesCount: 1,
-          productsSold: 1
+          productsSold: 1,
+          totalDiscounts: { $round: ["$totalDiscounts", 2] },
+          totalTax: { $round: ["$totalTax", 2] }
         }
       },
       { $sort: { date: 1 } }
@@ -654,14 +676,24 @@ export const getSalesTrends = async ({
       {
         $group: {
           _id: dateTrunc("$returnDate"),
-          salesReturns: { $sum: "$refundAmount" }
+          salesReturns: { $sum: "$refundAmount" },
+          pendingRefundTotal: {
+            $sum: {
+              $cond: [
+                { $eq: ["$refundStatus", "pending"] },
+                "$refundAmount",
+                0
+              ]
+            }
+          }
         }
       },
       {
         $project: {
           _id: 0,
           date: "$_id",
-          salesReturns: { $round: ["$salesReturns", 2] }
+          salesReturns: { $round: ["$salesReturns", 2] },
+          pendingRefundTotal: { $round: ["$pendingRefundTotal", 2] }
         }
       },
       { $sort: { date: 1 } }
@@ -674,6 +706,7 @@ export const getSalesTrends = async ({
       ...bucket,
       grossRevenue: bucket.revenue,
       salesReturns: 0,
+      pendingRefundTotal: 0,
       netRevenue: bucket.revenue
     });
   }
@@ -684,16 +717,61 @@ export const getSalesTrends = async ({
       revenue: 0,
       grossRevenue: 0,
       salesCount: 0,
-      productsSold: 0
+      productsSold: 0,
+      totalDiscounts: 0,
+      totalTax: 0,
+      pendingRefundTotal: 0
     };
     current.salesReturns = bucket.salesReturns;
+    current.pendingRefundTotal = bucket.pendingRefundTotal;
     current.netRevenue = round2(current.grossRevenue - bucket.salesReturns);
     buckets.set(key, current);
   }
-  return [...buckets.values()].sort(
+  const sortedBuckets = [...buckets.values()].sort(
     (left, right) => new Date(left.date) - new Date(right.date)
   );
+  const trends = sortedBuckets.map((bucket) => ({
+    date: bucket.date,
+    revenue: bucket.revenue,
+    grossRevenue: bucket.grossRevenue,
+    salesReturns: bucket.salesReturns,
+    netRevenue: bucket.netRevenue,
+    salesCount: bucket.salesCount,
+    productsSold: bucket.productsSold
+  }));
+  const targetBucketKey = dateTo
+    ? startOfIndiaBusinessDay(
+        getTrendBucketStartDate(dateTo, granularity)
+      ).toISOString()
+    : sortedBuckets.length
+      ? new Date(sortedBuckets[sortedBuckets.length - 1].date).toISOString()
+      : "";
+  const selectedBucket = buckets.get(targetBucketKey) || {};
+  const grossSales = selectedBucket.grossRevenue || 0;
+  const salesReturns = selectedBucket.salesReturns || 0;
+  const totalSales = selectedBucket.salesCount || 0;
+
+  return {
+    trends,
+    summary: {
+      totalRevenue: grossSales,
+      grossSales,
+      salesReturns,
+      netSales: round2(grossSales - salesReturns),
+      pendingRefundTotal: selectedBucket.pendingRefundTotal || 0,
+      totalSales,
+      totalProductsSold: selectedBucket.productsSold || 0,
+      averageSaleValue: totalSales
+        ? round2(grossSales / totalSales)
+        : 0,
+      totalDiscounts: selectedBucket.totalDiscounts || 0,
+      totalTax: selectedBucket.totalTax || 0
+    }
+  };
 };
+
+export const getSalesTrends = async (filters = {}) =>
+  (await getSalesTrendsAndSummary(filters)).trends;
 
 export const getTopSellingProducts = async ({
   dateFrom = "",

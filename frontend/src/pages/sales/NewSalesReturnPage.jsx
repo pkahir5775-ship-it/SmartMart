@@ -1,8 +1,24 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { ArrowLeft, Search, RotateCcw } from "lucide-react";
+import {
+  AlertTriangle,
+  ArrowLeft,
+  CalendarDays,
+  History,
+  Info,
+  LoaderCircle,
+  Package,
+  Receipt,
+  RotateCcw,
+  Search,
+  Tag,
+  UserRound,
+  X,
+} from "lucide-react";
 import { createSalesReturn, getReturnableSale } from "../../api/salesReturns.api";
+import { Badge } from "../../components/common/Badge";
 import { Button } from "../../components/common/Button";
+import { EmptyState } from "../../components/common/EmptyState";
 import { ErrorState } from "../../components/common/ErrorState";
 import { LoadingState } from "../../components/common/LoadingState";
 import { NoticeBanner } from "../../components/common/NoticeBanner";
@@ -222,43 +238,94 @@ export const NewSalesReturnPage = () => {
     }
   };
 
+  const submitDisabled =
+    saving ||
+    selectedItems.length === 0 ||
+    hasInvalidQuantity ||
+    hasMissingBatch ||
+    (sale
+      ? selectedItems.some(({ saleItemIndex, batchId }) =>
+          !isReturnBatchSelectionValid(
+            sale.items[saleItemIndex],
+            batchId
+          )
+        )
+      : true);
+
   return (
     <PageTransition>
       <div className="mx-auto w-full max-w-7xl space-y-5 sm:space-y-6">
         <PageBanner
           title="New sales return"
-          subtitle="Find the original completed sale and return eligible quantities at their saved sale values."
+          subtitle="Look up a completed sale invoice and return eligible quantities at their saved historical values."
           actions={
             <Link
               to="/returns"
-              className="inline-flex min-h-10 items-center gap-2 rounded-control border border-outline bg-surface px-4 text-sm font-medium text-neutral-700 shadow-xs transition-colors hover:bg-neutral-50"
+              className="inline-flex min-h-10 items-center gap-2 rounded-control border border-outline bg-surface px-4 text-sm font-medium text-neutral-700 shadow-xs transition-colors hover:border-neutral-300 hover:bg-neutral-50 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
             >
-              <ArrowLeft className="h-4 w-4" />
+              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
               Return history
             </Link>
           }
         />
 
+        {/* Invoice Lookup Card */}
         <form
           onSubmit={handleSaleSearch}
-          className="sm-filter-bar flex flex-col gap-3 sm:flex-row sm:items-end"
+          className="rounded-card border border-outline bg-surface p-4 shadow-card sm:p-5"
         >
-          <label className="min-w-0 flex-1">
-            <span className="mb-1.5 block text-xs font-medium text-content-muted">
-              Original sale number
+          <div className="mb-3 flex items-center gap-2.5">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-control bg-primary-50 text-primary-700 ring-1 ring-inset ring-primary-100">
+              <Receipt className="h-4.5 w-4.5" aria-hidden="true" />
             </span>
-            <input
-              className={inputClassName}
-              value={saleNumberInput}
-              onChange={(event) => setSaleNumberInput(event.target.value)}
-              placeholder="e.g. SALE-20261210-0001"
-              maxLength={40}
-            />
-          </label>
-          <Button type="submit" disabled={!saleNumberInput.trim() || isLoading}>
-            <Search className="h-4 w-4" />
-            Find sale
-          </Button>
+            <div>
+              <h2 className="text-sm font-bold text-content">
+                Find completed sale invoice
+              </h2>
+              <p className="text-xs text-content-muted">
+                Enter the exact sale number printed on the customer receipt.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+            <label className="min-w-0 flex-1">
+              <span className="mb-1.5 block text-xs font-medium text-neutral-700">
+                Original sale number
+              </span>
+              <span className="relative block">
+                <Search
+                  className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-neutral-400"
+                  aria-hidden="true"
+                />
+                <input
+                  className={`${inputClassName} pl-10 font-mono ${saleNumberInput ? "pr-9" : ""}`}
+                  value={saleNumberInput}
+                  onChange={(event) => setSaleNumberInput(event.target.value)}
+                  placeholder="e.g. SALE-20261210-0001"
+                  maxLength={40}
+                />
+                {saleNumberInput && (
+                  <button
+                    type="button"
+                    onClick={() => setSaleNumberInput("")}
+                    aria-label="Clear sale number"
+                    className="absolute top-1/2 right-2.5 inline-flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full text-neutral-400 transition-colors hover:bg-neutral-100 hover:text-neutral-700"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                )}
+              </span>
+            </label>
+            <Button
+              type="submit"
+              disabled={!saleNumberInput.trim() || isLoading}
+              className="h-11 px-5"
+            >
+              <Search className="h-4 w-4" aria-hidden="true" />
+              Find sale
+            </Button>
+          </div>
         </form>
 
         {error && <ErrorState message={error} />}
@@ -271,32 +338,79 @@ export const NewSalesReturnPage = () => {
         )}
         {isLoading && <LoadingState label="Loading original sale..." />}
 
+        {!sale && !isLoading && !error && (
+          <EmptyState
+            icon={Receipt}
+            title="Search for an invoice to start a return"
+            description="Once you find a completed sale, you can select eligible items, choose restock batches, and calculate the exact refund amount."
+          />
+        )}
+
         {sale && !isLoading && (
           <>
-            <section className="rounded-card border border-outline bg-surface p-4 shadow-card sm:p-5">
-              <div className="flex flex-wrap items-start justify-between gap-3 border-b border-outline pb-4">
-                <div>
-                  <p className="text-xs font-medium uppercase tracking-wide text-content-muted">
-                    Original completed sale
-                  </p>
-                  <h2 className="mt-1 font-mono text-lg font-bold text-content">
+            <section className="overflow-hidden rounded-card border border-outline bg-surface shadow-card">
+              {/* Invoice Header & Customer Details */}
+              <div className="flex flex-col gap-4 border-b border-outline bg-surface-muted/50 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
+                <div className="min-w-0 space-y-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-[11px] font-semibold uppercase tracking-wider text-content-muted">
+                      Original completed sale
+                    </span>
+                    <Badge tone="success" className="min-h-5 px-2 text-[10px]">
+                      Completed
+                    </Badge>
+                    {sale.coupon && (
+                      <Badge tone="info" className="min-h-5 px-2 text-[10px]">
+                        <Tag className="h-3 w-3" aria-hidden="true" />
+                        {sale.coupon.code}
+                      </Badge>
+                    )}
+                  </div>
+                  <h2 className="font-mono text-xl font-bold tracking-tight text-content sm:text-2xl">
                     {sale.saleNumber}
                   </h2>
-                  <p className="mt-1 text-sm text-content-muted">
-                    {formatDateTime(sale.saleDate)} · {sale.customerName || "Walk-in Customer"}
-                  </p>
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-content-muted sm:text-sm">
+                    <span className="inline-flex items-center gap-1.5">
+                      <CalendarDays className="h-4 w-4 text-neutral-400" aria-hidden="true" />
+                      {formatDateTime(sale.saleDate)}
+                    </span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <UserRound className="h-4 w-4 text-neutral-400" aria-hidden="true" />
+                      {sale.customerName || "Walk-in Customer"}
+                    </span>
+                  </div>
                 </div>
-                <div className="rounded-card border border-primary-200/70 bg-primary-50 px-4 py-3 text-right">
-                  <p className="text-xs font-medium text-primary-700">Original total</p>
-                  <p className="text-lg font-bold text-primary-900 tabular-nums">
+
+                <div className="shrink-0 rounded-card border border-primary-200 bg-primary-50 px-5 py-3.5 text-left sm:text-right">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-primary-700">
+                    Original total
+                  </p>
+                  <p className="mt-0.5 text-2xl font-bold tracking-tight text-primary-900 tabular-nums">
                     {formatCurrency(sale.totalAmount)}
                   </p>
                 </div>
               </div>
 
-              <form onSubmit={handleSubmitReturn} className="mt-4 space-y-4">
+              <form onSubmit={handleSubmitReturn} className="space-y-5 p-4 sm:p-5">
+                {/* Item Selection Header */}
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <Package className="h-4 w-4 text-primary-700" aria-hidden="true" />
+                    <h3 className="text-sm font-bold text-content">
+                      Select items to return
+                    </h3>
+                    <Badge tone={selectedItems.length > 0 ? "info" : "neutral"} className="min-h-5 px-2 text-[11px]">
+                      {selectedItems.length} selected
+                    </Badge>
+                  </div>
+                  <p className="text-xs text-content-muted">
+                    Enter quantities within remaining eligible units.
+                  </p>
+                </div>
+
+                {/* Product Selection Table */}
                 <div className="sm-table-wrap shadow-none">
-                  <table className="sm-table min-w-[900px]">
+                  <table className="sm-table min-w-[920px]">
                     <thead>
                       <tr>
                         <th>Product</th>
@@ -314,25 +428,74 @@ export const NewSalesReturnPage = () => {
                       {sale.items.map((item, index) => {
                         const preview = returnPreviews[index];
                         const remaining = getRemainingReturnableQuantity(item);
+                        const isSelected = Boolean(preview && !preview.invalid);
                         return (
-                          <tr key={`${item.productId}-${index}`}>
+                          <tr
+                            key={`${item.productId}-${index}`}
+                            className={
+                              preview?.invalid
+                                ? "bg-danger-50/40"
+                                : isSelected
+                                  ? "bg-primary-50/35"
+                                  : remaining === 0
+                                    ? "bg-neutral-50/60 opacity-75"
+                                    : ""
+                            }
+                          >
                             <td>
-                              <p className="font-medium text-content">{item.productName}</p>
-                              <p className="mt-0.5 font-mono text-xs text-content-muted">{item.sku}</p>
+                              <p className="font-semibold text-content">
+                                {item.productName}
+                              </p>
+                              <p className="mt-0.5 font-mono text-xs text-content-muted">
+                                {item.sku}
+                              </p>
                               {preview?.invalid && (
-                                <p className="mt-1 text-xs text-danger-600">
+                                <p className="mt-1 flex items-center gap-1 text-xs font-medium text-danger-700" role="alert">
+                                  <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                                   Enter a whole quantity from 1 to {remaining}.
                                 </p>
                               )}
+                              {remaining === 0 && (
+                                <span className="mt-1 inline-flex items-center rounded-full bg-neutral-100 px-2 py-0.5 text-[10px] font-semibold text-neutral-600">
+                                  Fully returned
+                                </span>
+                              )}
+                              {isSelected && (
+                                <p className="mt-1 text-[11px] font-semibold text-primary-700 tabular-nums">
+                                  Est. refund: {formatCurrency(preview.refundAmount)}
+                                </p>
+                              )}
                             </td>
-                            <td className="text-right tabular-nums">{item.quantity}</td>
-                            <td className="text-right tabular-nums">{item.returnedQuantity}</td>
-                            <td className="text-right font-semibold tabular-nums">{remaining}</td>
-                            <td className="text-right whitespace-nowrap tabular-nums">{formatCurrency(item.unitSellingPrice)}</td>
-                            <td className="text-right whitespace-nowrap tabular-nums">{formatCurrency(item.lineDiscount)}</td>
+                            <td className="text-right font-medium tabular-nums">
+                              {item.quantity}
+                            </td>
+                            <td className="text-right text-content-muted tabular-nums">
+                              {item.returnedQuantity}
+                            </td>
+                            <td className="text-right tabular-nums">
+                              <span
+                                className={`inline-flex min-w-7 items-center justify-center rounded-full px-2 py-0.5 text-xs font-bold ${
+                                  remaining > 0
+                                    ? "bg-success-50 text-success-700"
+                                    : "bg-neutral-100 text-neutral-500"
+                                }`}
+                              >
+                                {remaining}
+                              </span>
+                            </td>
                             <td className="text-right whitespace-nowrap tabular-nums">
-                              {formatCurrency(item.taxBreakdown?.totalTax)}
-                              <span className="block text-xs text-content-muted">{item.taxRate}%</span>
+                              {formatCurrency(item.unitSellingPrice)}
+                            </td>
+                            <td className="text-right whitespace-nowrap text-success-700 tabular-nums">
+                              {formatCurrency(item.lineDiscount)}
+                            </td>
+                            <td className="text-right whitespace-nowrap tabular-nums">
+                              <span className="font-medium text-content">
+                                {formatCurrency(item.taxBreakdown?.totalTax)}
+                              </span>
+                              <span className="block text-xs text-content-muted">
+                                {item.taxRate}%
+                              </span>
                               {item.taxBreakdown?.taxType === "intrastate" && (
                                 <span className="block text-[10px] text-content-muted">
                                   CGST {formatCurrency(item.taxBreakdown.cgstAmount)} · SGST {formatCurrency(item.taxBreakdown.sgstAmount)}
@@ -347,7 +510,13 @@ export const NewSalesReturnPage = () => {
                             <td className="text-right">
                               <input
                                 aria-label={`Return quantity for ${item.productName}`}
-                                className={`${inputClassName} ml-auto w-24 text-right`}
+                                className={`${inputClassName} ml-auto w-24 text-right font-semibold tabular-nums ${
+                                  preview?.invalid
+                                    ? "border-danger-600 focus:border-danger-600"
+                                    : isSelected
+                                      ? "border-primary-500 bg-surface"
+                                      : ""
+                                }`}
                                 type="number"
                                 min="1"
                                 max={remaining}
@@ -368,7 +537,7 @@ export const NewSalesReturnPage = () => {
                                 <>
                                   <select
                                     aria-label={`Restock batch for ${item.productName}`}
-                                    className={inputClassName}
+                                    className={`${inputClassName} min-w-[200px]`}
                                     value={batchSelections[index] || ""}
                                     disabled={item.returnBatchOptions.length === 1}
                                     onChange={(event) =>
@@ -391,14 +560,20 @@ export const NewSalesReturnPage = () => {
                                     ))}
                                   </select>
                                   {item.returnBatchOptions.length === 1 && (
-                                    <p className="mt-1 text-xs text-content-muted">
-                                      Only eligible batch: {item.returnBatchOptions[0].batchNo}
+                                    <p className="mt-1 text-[11px] text-content-muted">
+                                      Only eligible batch:{" "}
+                                      <span className="font-mono font-medium text-neutral-700">
+                                        {item.returnBatchOptions[0].batchNo}
+                                      </span>
                                     </p>
                                   )}
                                 </>
                               ) : (
-                                <p className="max-w-52 text-xs text-danger-700">
-                                  {item.returnBatchError || "No eligible existing batch is available."}
+                                <p className="flex max-w-56 items-start gap-1.5 text-xs font-medium text-danger-700">
+                                  <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                                  <span>
+                                    {item.returnBatchError || "No eligible existing batch is available."}
+                                  </span>
                                 </p>
                               )}
                             </td>
@@ -409,99 +584,154 @@ export const NewSalesReturnPage = () => {
                   </table>
                 </div>
 
-                <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(240px,0.7fr)]">
-                  <label>
-                    <span className="mb-1.5 block text-xs font-medium text-content-muted">
-                      Return reason
-                    </span>
-                    <textarea
-                      className="sm-input min-h-24 py-2"
-                      value={reason}
-                      maxLength={120}
-                      onChange={(event) => setReason(event.target.value)}
-                      placeholder="Optional: describe why the items are being returned"
-                    />
-                  </label>
-                  <dl className="space-y-2 rounded-card border border-outline bg-surface-muted/70 p-4 text-sm">
-                    {sale.coupon && (
-                      <div className="flex justify-between gap-4">
-                        <dt className="text-content-muted">
-                          Coupon {sale.coupon.code} ({sale.coupon.discountType})
-                        </dt>
-                        <dd className="font-medium tabular-nums">
-                          {formatCurrency(sale.coupon.discountAmount)}
-                        </dd>
-                      </div>
-                    )}
-                    <div className="flex justify-between gap-4">
-                      <dt className="text-content-muted">Returned subtotal</dt>
-                      <dd className="font-medium tabular-nums">{formatCurrency(totals.subtotalAmount)}</dd>
-                    </div>
-                    <div className="flex justify-between gap-4">
-                      <dt className="text-content-muted">Original discounts</dt>
-                      <dd className="font-medium tabular-nums">−{formatCurrency(totals.discountAmount)}</dd>
-                    </div>
-                    <div className="flex justify-between gap-4">
-                      <dt className="text-content-muted">GST returned</dt>
-                      <dd className="font-medium tabular-nums">{formatCurrency(totals.taxTotal)}</dd>
-                    </div>
-                    <div className="flex justify-between gap-4 border-t border-outline pt-2 text-base">
-                      <dt className="font-semibold text-content">Refund amount</dt>
-                      <dd className="font-bold text-primary-700 tabular-nums">{formatCurrency(totals.refundAmount)}</dd>
-                    </div>
-                    <p className="text-xs leading-relaxed text-content-muted">
-                      Amounts are derived from the saved sale. Refunds remain pending/manual. Returned stock is added to the selected existing, non-expired inventory batch.
+                {/* Return Reason + Refund Summary Grid */}
+                <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(320px,400px)]">
+                  <div className="flex flex-col gap-3 rounded-card border border-outline bg-surface-muted/50 p-4">
+                    <label className="block flex-1">
+                      <span className="mb-1.5 flex items-center justify-between gap-2 text-xs font-semibold text-neutral-700">
+                        <span>Return reason</span>
+                        <span className="font-normal text-content-muted tabular-nums">
+                          {reason.length}/120
+                        </span>
+                      </span>
+                      <textarea
+                        className="sm-input min-h-28 resize-y py-2.5"
+                        value={reason}
+                        maxLength={120}
+                        onChange={(event) => setReason(event.target.value)}
+                        placeholder="Optional: describe why the items are being returned"
+                      />
+                    </label>
+                    <p className="flex items-start gap-2 rounded-control border border-primary-100 bg-primary-50/60 px-3 py-2.5 text-xs leading-relaxed text-primary-800">
+                      <Info className="mt-0.5 h-4 w-4 shrink-0 text-primary-700" aria-hidden="true" />
+                      <span>
+                        Amounts are derived from the saved sale. Refunds remain pending/manual. Returned stock is added to the selected existing, non-expired inventory batch.
+                      </span>
                     </p>
-                  </dl>
-                </div>
-                <div className="flex justify-end">
-                  <Button
-                    type="submit"
-                    disabled={
-                      saving ||
-                      selectedItems.length === 0 ||
-                      hasInvalidQuantity ||
-                      hasMissingBatch ||
-                      selectedItems.some(({ saleItemIndex, batchId }) =>
-                        !isReturnBatchSelectionValid(
-                          sale.items[saleItemIndex],
-                          batchId
-                        )
-                      )
-                    }
-                  >
-                    {saving ? (
-                      "Recording return..."
-                    ) : (
-                      <>
-                        <RotateCcw className="h-4 w-4" />
-                        Record return
-                      </>
-                    )}
-                  </Button>
+                  </div>
+
+                  <div className="flex flex-col justify-between rounded-card border border-outline bg-surface p-4 shadow-xs">
+                    <div>
+                      <div className="mb-3 flex items-center justify-between gap-2 border-b border-neutral-100 pb-2.5">
+                        <h3 className="text-sm font-bold text-content">
+                          Return summary
+                        </h3>
+                        <Badge tone={selectedItems.length > 0 ? "info" : "neutral"} className="min-h-5 px-2 text-[11px]">
+                          {selectedItems.length} {selectedItems.length === 1 ? "item" : "items"}
+                        </Badge>
+                      </div>
+
+                      <dl className="space-y-2.5 text-sm">
+                        {sale.coupon && (
+                          <div className="flex justify-between gap-4 rounded-control bg-surface-muted px-2.5 py-2 text-xs">
+                            <dt className="text-content-muted">
+                              Coupon <span className="font-mono font-semibold text-neutral-700">{sale.coupon.code}</span> ({sale.coupon.discountType})
+                            </dt>
+                            <dd className="font-semibold text-neutral-700 tabular-nums">
+                              {formatCurrency(sale.coupon.discountAmount)}
+                            </dd>
+                          </div>
+                        )}
+                        <div className="flex justify-between gap-4">
+                          <dt className="text-content-muted">Returned subtotal</dt>
+                          <dd className="font-semibold text-content tabular-nums">
+                            {formatCurrency(totals.subtotalAmount)}
+                          </dd>
+                        </div>
+                        <div className="flex justify-between gap-4">
+                          <dt className="text-content-muted">Original discounts</dt>
+                          <dd className="font-semibold text-success-700 tabular-nums">
+                            −{formatCurrency(totals.discountAmount)}
+                          </dd>
+                        </div>
+                        <div className="flex justify-between gap-4">
+                          <dt className="text-content-muted">GST returned</dt>
+                          <dd className="font-semibold text-content tabular-nums">
+                            {formatCurrency(totals.taxTotal)}
+                          </dd>
+                        </div>
+                        <div className="flex items-center justify-between gap-4 rounded-card border border-primary-200 bg-primary-50 px-3.5 py-3">
+                          <dt className="text-xs font-semibold uppercase tracking-wide text-primary-700">
+                            Refund amount
+                          </dt>
+                          <dd className="text-2xl font-bold tracking-tight text-primary-800 tabular-nums">
+                            {formatCurrency(totals.refundAmount)}
+                          </dd>
+                        </div>
+                      </dl>
+                    </div>
+
+                    <div className="mt-4">
+                      <Button
+                        type="submit"
+                        size="lg"
+                        className="h-12 w-full text-sm font-semibold shadow-sm shadow-primary-600/20 sm:text-base"
+                        disabled={submitDisabled}
+                      >
+                        {saving ? (
+                          <>
+                            <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" />
+                            Recording return...
+                          </>
+                        ) : (
+                          <>
+                            <RotateCcw className="h-4 w-4" aria-hidden="true" />
+                            Record return
+                          </>
+                        )}
+                      </Button>
+                    </div>
+                  </div>
                 </div>
               </form>
             </section>
 
+            {/* Previous Returns History */}
             <section className="rounded-card border border-outline bg-surface p-4 shadow-card sm:p-5">
-              <h2 className="font-semibold text-content">Previous returns</h2>
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-neutral-100 pb-3">
+                <h2 className="flex items-center gap-2 text-sm font-bold text-content sm:text-base">
+                  <History className="h-4 w-4 text-primary-700" aria-hidden="true" />
+                  Previous returns
+                </h2>
+                <Badge tone="neutral" className="min-h-5 px-2 text-[11px]">
+                  {saleData.previousReturns.length}
+                </Badge>
+              </div>
+
               {saleData.previousReturns.length === 0 ? (
-                <p className="mt-2 text-sm text-content-muted">No returns have been recorded for this sale.</p>
+                <p className="mt-3 text-sm text-content-muted">
+                  No returns have been recorded for this sale.
+                </p>
               ) : (
-                <div className="mt-3 divide-y divide-outline">
+                <div className="mt-3 divide-y divide-neutral-100">
                   {saleData.previousReturns.map((previousReturn) => (
-                    <div key={previousReturn._id} className="flex flex-wrap items-center justify-between gap-3 py-3">
-                      <div>
-                        <p className="font-mono text-sm font-semibold text-content">
-                          {previousReturn.returnNumber}
-                        </p>
+                    <div
+                      key={previousReturn._id}
+                      className="flex flex-wrap items-center justify-between gap-3 rounded-control px-2 py-3 transition-colors hover:bg-surface-muted/60"
+                    >
+                      <div className="min-w-0 space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-mono text-sm font-bold text-content">
+                            {previousReturn.returnNumber}
+                          </span>
+                          <Badge tone="warning" className="min-h-5 px-2 text-[10px]">
+                            Refund {previousReturn.refundStatus}
+                          </Badge>
+                        </div>
                         <p className="text-xs text-content-muted">
-                          {formatDateTime(previousReturn.returnDate)} · {previousReturn.items.map((item) => `${item.productName} × ${item.quantity} (${returnStatusLabel(item)})`).join(", ")}
+                          {formatDateTime(previousReturn.returnDate)} ·{" "}
+                          {previousReturn.items
+                            .map(
+                              (item) =>
+                                `${item.productName} × ${item.quantity} (${returnStatusLabel(item)})`
+                            )
+                            .join(", ")}
                         </p>
                       </div>
                       <div className="text-right">
-                        <p className="font-semibold text-content tabular-nums">{formatCurrency(previousReturn.refundAmount)}</p>
-                        <p className="text-xs font-medium text-warning-700">Refund {previousReturn.refundStatus}</p>
+                        <p className="text-base font-bold text-content tabular-nums">
+                          {formatCurrency(previousReturn.refundAmount)}
+                        </p>
                       </div>
                     </div>
                   ))}

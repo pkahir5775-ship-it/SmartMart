@@ -1,7 +1,8 @@
-const MAX_SCANNER_KEY_GAP_MS = 50;
+const MAX_SCANNER_KEY_GAP_MS = 100;
 const MAX_SCANNER_ENTER_DELAY_MS = 150;
 const MIN_SCANNER_BARCODE_LENGTH = 4;
 const MAX_SCANNER_BARCODE_LENGTH = 64;
+export const BARCODE_SCAN_IDLE_TIMEOUT_MS = 125;
 const RETRYABLE_DECODE_ERROR_KINDS = new Set([
   "NotFoundException",
   "ChecksumException",
@@ -15,27 +16,36 @@ export const isRetryableBarcodeDecodeError = (error) =>
   RETRYABLE_DECODE_ERROR_KINDS.has(getBarcodeDecodeErrorKind(error));
 
 export const createBarcodeScanDeduplicator = (cooldownMs = 1500) => {
-  let lastBarcode = "";
-  let lastScannedAt = 0;
+  const lastSeenByBarcode = new Map();
+  const maxTrackedBarcodes = 256;
 
   const isNewScan = (barcode, now = Date.now()) => {
+    for (const [trackedBarcode, lastSeenAt] of lastSeenByBarcode) {
+      if (now >= lastSeenAt && now - lastSeenAt >= cooldownMs) {
+        lastSeenByBarcode.delete(trackedBarcode);
+      }
+    }
+
+    const lastScannedAt = lastSeenByBarcode.get(barcode);
     if (
-      barcode === lastBarcode &&
+      lastScannedAt !== undefined &&
       now >= lastScannedAt &&
       now - lastScannedAt < cooldownMs
     ) {
-      lastScannedAt = now;
+      lastSeenByBarcode.set(barcode, now);
       return false;
     }
 
-    lastBarcode = barcode;
-    lastScannedAt = now;
+    if (lastSeenByBarcode.size >= maxTrackedBarcodes) {
+      const oldestBarcode = lastSeenByBarcode.keys().next().value;
+      lastSeenByBarcode.delete(oldestBarcode);
+    }
+    lastSeenByBarcode.set(barcode, now);
     return true;
   };
 
   isNewScan.reset = () => {
-    lastBarcode = "";
-    lastScannedAt = 0;
+    lastSeenByBarcode.clear();
   };
 
   return isNewScan;
@@ -58,13 +68,23 @@ export const getRetailBarcodeFormats = (BarcodeFormat) => [
   BarcodeFormat.AZTEC
 ];
 
-export const createBarcodeScanQueue = () => {
-  let queue = Promise.resolve();
+export const createBarcodeLookupCoordinator = (lookupProduct) => {
+  const inFlightLookups = new Map();
 
-  return (scan) => {
-    const result = queue.then(scan);
-    queue = result.catch(() => {});
-    return result;
+  return (barcode) => {
+    const pendingLookup = inFlightLookups.get(barcode);
+    if (pendingLookup) return pendingLookup;
+
+    const request = Promise.resolve()
+      .then(() => lookupProduct(barcode))
+      .finally(() => {
+        if (inFlightLookups.get(barcode) === request) {
+          inFlightLookups.delete(barcode);
+        }
+      });
+
+    inFlightLookups.set(barcode, request);
+    return request;
   };
 };
 
@@ -114,7 +134,7 @@ export const createBarcodeScanDetector = () => {
       ? event.timeStamp
       : Date.now();
 
-    if (event.key === "Enter") {
+    if (event.key === "Enter" || event.key === "Tab") {
       const current = candidate;
       reset();
       if (
@@ -163,7 +183,28 @@ export const createBarcodeScanDetector = () => {
     return null;
   };
 
-  return { handleKeyDown, reset };
+  const flush = (timeStamp) => {
+    const current = candidate;
+    reset();
+    const completedAt =
+      timeStamp ?? current?.lastKeyAt + MAX_SCANNER_KEY_GAP_MS + 1;
+    if (
+      !current ||
+      completedAt < current.lastKeyAt ||
+      completedAt - current.lastKeyAt > MAX_SCANNER_ENTER_DELAY_MS ||
+      current.value.length < MIN_SCANNER_BARCODE_LENGTH ||
+      current.value.length > MAX_SCANNER_BARCODE_LENGTH
+    ) {
+      return null;
+    }
+
+    return {
+      barcode: current.value,
+      inputSnapshot: current.inputSnapshot
+    };
+  };
+
+  return { handleKeyDown, flush, reset };
 };
 
 export const restoreScannedInput = (inputSnapshot) => {

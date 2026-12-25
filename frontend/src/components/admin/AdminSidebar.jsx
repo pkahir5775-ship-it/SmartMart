@@ -53,10 +53,10 @@ export const SidebarNavList = ({ collapsed = false, onNavigate }) => {
         <section key={group.label}>
           {collapsed ? (
             groupIndex > 0 && (
-              <div aria-hidden="true" className="mx-auto mb-2 h-px w-8 bg-outline" />
+              <div aria-hidden="true" className="mx-auto mb-2.5 h-px w-8 bg-outline" />
             )
           ) : (
-            <h2 className="mb-1.5 px-3 text-[10px] font-semibold uppercase tracking-[0.12em] text-neutral-500">
+            <h2 className="mb-1.5 px-3 text-[10px] font-bold uppercase tracking-[0.12em] text-neutral-400">
               {group.label}
             </h2>
           )}
@@ -69,12 +69,12 @@ export const SidebarNavList = ({ collapsed = false, onNavigate }) => {
                   onClick={onNavigate}
                   title={collapsed ? label : undefined}
                   className={({ isActive }) =>
-                    `group relative flex min-h-10 items-center gap-3 rounded-control px-3 text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 ${
+                    `group relative flex min-h-9.5 items-center gap-3 rounded-xl px-3 text-[13.5px] font-medium transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 ${
                       collapsed ? "justify-center px-0" : ""
                     } ${
                       isActive
-                        ? "bg-primary-50 text-primary-700 ring-1 ring-inset ring-primary-100"
-                        : "text-neutral-600 hover:bg-neutral-100/70 hover:text-content"
+                        ? "bg-primary-50/90 text-primary-700 font-semibold ring-1 ring-inset ring-primary-200/70 shadow-[0_1px_2px_rgb(79_70_229_/_0.06)]"
+                        : "text-neutral-600 hover:bg-neutral-100/80 hover:text-content"
                     }`
                   }
                 >
@@ -83,15 +83,15 @@ export const SidebarNavList = ({ collapsed = false, onNavigate }) => {
                       {!collapsed && isActive && (
                         <motion.span
                           layoutId={reducedMotion ? undefined : "admin-nav-indicator"}
-                          transition={{ type: "spring", stiffness: 420, damping: 32 }}
+                          transition={{ type: "spring", stiffness: 460, damping: 34 }}
                           aria-hidden="true"
-                          className="absolute left-0 top-1/2 h-5 w-0.5 -translate-y-1/2 rounded-r-full bg-primary-600"
+                          className="absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-r-full bg-gradient-to-b from-primary-500 to-primary-700"
                         />
                       )}
                       <Icon
                         aria-hidden="true"
-                        className={`h-[18px] w-[18px] shrink-0 transition-colors ${
-                          isActive ? "text-primary-700" : "text-neutral-500 group-hover:text-primary-700"
+                        className={`h-[17px] w-[17px] shrink-0 transition-colors duration-150 ${
+                          isActive ? "text-primary-700" : "text-neutral-400 group-hover:text-primary-600"
                         }`}
                       />
                       {collapsed ? (
@@ -113,32 +113,36 @@ export const SidebarNavList = ({ collapsed = false, onNavigate }) => {
 
 export const AdminSidebar = ({ collapsed, onToggleCollapse }) => {
   const reducedMotion = useReducedMotion();
-  const sidebarWidth = collapsed ? 76 : 252;
+  const sidebarWidth = collapsed ? 76 : 256;
 
   return (
     <motion.aside
       initial={false}
       animate={{ width: sidebarWidth }}
-      transition={{ duration: reducedMotion ? 0 : 0.18, ease: "easeOut" }}
+      transition={{ duration: reducedMotion ? 0 : 0.2, ease: [0.22, 1, 0.36, 1] }}
       aria-label="Admin sidebar"
-      className="sticky top-0 hidden h-dvh shrink-0 flex-col self-start overflow-hidden border-r border-outline bg-surface md:flex"
+      className="sticky top-0 hidden h-dvh shrink-0 flex-col self-start overflow-hidden border-r border-outline bg-surface shadow-[1px_0_0_rgb(15_23_42_/_0.02)] md:flex"
     >
       <div
         className={`flex h-16 shrink-0 items-center border-b border-outline ${
-          collapsed ? "justify-center gap-0 px-1" : "justify-between px-4"
+          collapsed ? "justify-center gap-1 px-1.5" : "justify-between px-4"
         }`}
       >
         <div className="flex min-w-0 items-center gap-2.5">
-          <span className={`flex shrink-0 items-center justify-center rounded-control bg-primary-600 text-white ${collapsed ? "h-8 w-8" : "h-9 w-9"}`}>
+          <span
+            className={`flex shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-primary-500 to-primary-700 text-white shadow-[0_2px_8px_-2px_rgb(79_70_229_/_0.45)] ring-1 ring-inset ring-white/20 ${
+              collapsed ? "h-8 w-8" : "h-9 w-9"
+            }`}
+          >
             <ShoppingBag className="h-[18px] w-[18px]" aria-hidden="true" />
           </span>
           {!collapsed && (
             <div className="min-w-0">
-              <p className="truncate text-sm font-semibold tracking-tight text-content">
+              <p className="truncate text-[15px] font-bold tracking-[-0.02em] text-content">
                 SmartMart
               </p>
-              <p className="mt-0.5 text-[10px] font-medium uppercase tracking-[0.1em] text-content-muted">
-                Admin suite
+              <p className="mt-0.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-primary-600">
+                Admin Suite
               </p>
             </div>
           )}
@@ -147,7 +151,9 @@ export const AdminSidebar = ({ collapsed, onToggleCollapse }) => {
         <button
           type="button"
           onClick={onToggleCollapse}
-          className={`inline-flex shrink-0 items-center justify-center rounded-control text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-primary-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 ${collapsed ? "h-8 w-8" : "h-9 w-9"}`}
+          className={`inline-flex shrink-0 items-center justify-center rounded-lg text-neutral-400 transition-colors hover:bg-neutral-100 hover:text-primary-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 ${
+            collapsed ? "h-7 w-7" : "h-8 w-8"
+          }`}
           aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
           title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
         >
@@ -159,21 +165,31 @@ export const AdminSidebar = ({ collapsed, onToggleCollapse }) => {
         </button>
       </div>
 
-      <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-2.5 py-4">
+      <div className="no-scrollbar min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-2.5 py-4">
         <SidebarNavList collapsed={collapsed} />
       </div>
 
       <div className="shrink-0 border-t border-outline p-3">
         <div
-          className={`flex min-h-10 items-center rounded-control border border-outline bg-neutral-50 px-3 text-xs font-medium text-neutral-600 ${
-            collapsed ? "justify-center px-1" : "gap-2"
+          className={`flex min-h-10 items-center rounded-xl border border-outline/80 bg-surface-muted/80 px-3 text-xs font-medium text-neutral-600 ${
+            collapsed ? "justify-center px-1" : "justify-between gap-2"
           }`}
-          title={collapsed ? "SmartMart Retail v1.0" : undefined}
+          title={collapsed ? "SmartMart Retail v1.0 — Online" : undefined}
         >
-          <span className="h-2 w-2 shrink-0 rounded-full bg-success-600" aria-hidden="true" />
-          <span className={collapsed ? "sr-only" : "truncate"}>
-            {collapsed ? "v1" : "SmartMart Retail v1.0"}
+          <span className={`inline-flex items-center ${collapsed ? "" : "gap-2 min-w-0"}`}>
+            <span className="relative flex h-2 w-2 shrink-0" aria-hidden="true">
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-success-600 opacity-50 motion-reduce:hidden" />
+              <span className="relative inline-flex h-2 w-2 rounded-full bg-success-600" />
+            </span>
+            <span className={collapsed ? "sr-only" : "truncate font-semibold text-neutral-700"}>
+              {collapsed ? "v1" : "System Online"}
+            </span>
           </span>
+          {!collapsed && (
+            <span className="rounded-md bg-surface px-1.5 py-0.5 font-mono text-[10px] font-semibold text-neutral-500 ring-1 ring-inset ring-outline">
+              v1.0
+            </span>
+          )}
         </div>
       </div>
     </motion.aside>

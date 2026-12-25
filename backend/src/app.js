@@ -12,7 +12,25 @@ import { env } from "./config/env.js";
 const app = express();
 
 // Security & HTTP middleware
-app.use(helmet());
+app.use(
+  helmet({
+    contentSecurityPolicy: {
+      directives: {
+        scriptSrc: ["'self'", "https://checkout.razorpay.com"],
+        frameSrc: [
+          "'self'",
+          "https://api.razorpay.com",
+          "https://checkout.razorpay.com"
+        ],
+        connectSrc: [
+          "'self'",
+          "https://api.razorpay.com",
+          "https://checkout.razorpay.com"
+        ]
+      }
+    }
+  })
+);
 app.use(cors(corsOptions));
 if (env.trustProxy > 0) {
   app.set("trust proxy", env.trustProxy);
@@ -24,6 +42,10 @@ app.use(
     standardHeaders: true,
     legacyHeaders: false,
   }),
+);
+app.use(
+  "/api/v1/payments/webhook",
+  express.raw({ type: "application/json", limit: "1mb" })
 );
 app.use(express.json({ limit: "1mb" }));
 app.use(express.urlencoded({ extended: true }));

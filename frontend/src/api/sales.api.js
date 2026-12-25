@@ -10,8 +10,8 @@ export const getSaleInvoicePdf = (saleId) =>
 export const getSalesAnalytics = (params = {}) =>
   axiosClient.get("/sales/analytics", { params });
 
-export const getSalesAnalyticsTrends = (params = {}) =>
-  axiosClient.get("/sales/analytics/trends", { params });
+export const getSalesAnalyticsTrends = (params = {}, config = {}) =>
+  axiosClient.get("/sales/analytics/trends", { ...config, params });
 
 export const getSalesAnalyticsTopProducts = (params = {}) =>
   axiosClient.get("/sales/analytics/top-products", { params });
@@ -19,8 +19,8 @@ export const getSalesAnalyticsTopProducts = (params = {}) =>
 export const getSalesAnalyticsCategories = (params = {}) =>
   axiosClient.get("/sales/analytics/categories", { params });
 
-export const getSalesReport = (params = {}) =>
-  axiosClient.get("/sales/analytics/report", { params });
+export const getSalesReport = (params = {}, config = {}) =>
+  axiosClient.get("/sales/analytics/report", { ...config, params });
 
 export const getGstReport = (params = {}) =>
   axiosClient.get("/sales/analytics/gst-report", { params });

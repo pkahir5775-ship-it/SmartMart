@@ -1,0 +1,424 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import mongoose from "mongoose";
+import { Counter } from "../src/models/Counter.js";
+import { Product } from "../src/models/Product.js";
+import { PurchaseOrder } from "../src/models/PurchaseOrder.js";
+import { Supplier } from "../src/models/Supplier.js";
+import { User } from "../src/models/User.js";
+import {
+  createPurchaseOrder,
+  processPurchaseOrderEmail,
+  resendPurchaseOrderEmail
+} from "../src/services/purchase.service.js";
+import { renderPurchaseOrderEmail } from "../src/services/purchaseOrderEmail.service.js";
+import { env } from "../src/config/env.js";
+import { sendEmail } from "../src/services/email.service.js";
+
+const createPurchaseOrderRecord = (email = "orders@supplier.test") => ({
+  _id: new mongoose.Types.ObjectId(),
+  poNumber: "PO-20261223-0001",
+  supplierId: {
+    name: "Supplier & Sons",
+    companyName: "Supplier & Sons Ltd",
+    email
+  },
+  items: [{
+    productName: "Tea <Premium>",
+    sku: "TEA-001",
+    quantityOrdered: 4,
+    unit: "box",
+    unitCost: 125,
+    taxRate: 5,
+    lineTax: 25,
+    lineTotal: 525
+  }],
+  subtotal: 500,
+  taxAmount: 25,
+  totalAmount: 525,
+  status: "approved",
+  orderDate: new Date("2026-12-23T00:00:00.000Z"),
+  expectedDeliveryDate: new Date("2026-12-30T00:00:00.000Z"),
+  notes: "Deliver before <noon> & call",
+  emailDelivery: {
+    status: "pending",
+    recipient: "",
+    attemptCount: 0,
+    lastAttemptAt: null,
+    sentAt: null,
+    lastError: ""
+  }
+});
+
+const queryFor = (value) => ({
+  populate() {
+    return this;
+  },
+  then(resolve, reject) {
+    return Promise.resolve(value).then(resolve, reject);
+  }
+});
+
+const withPurchaseOrderStub = async (initialRecord, callback) => {
+  const originals = {
+    create: PurchaseOrder.create,
+    findOneAndUpdate: PurchaseOrder.findOneAndUpdate,
+    findById: PurchaseOrder.findById,
+    findByIdAndUpdate: PurchaseOrder.findByIdAndUpdate,
+    findOne: PurchaseOrder.findOne,
+    supplierFindById: Supplier.findById,
+    productFind: Product.find,
+    counterFindOneAndUpdate: Counter.findOneAndUpdate,
+    userFind: User.find,
+    readyState: Object.getOwnPropertyDescriptor(mongoose.connection, "readyState")
+  };
+  let record = initialRecord;
+  const updates = [];
+  Object.defineProperty(mongoose.connection, "readyState", {
+    configurable: true,
+    get: () => 1
+  });
+  const applySet = (set = {}) => {
+    for (const [path, value] of Object.entries(set)) {
+      const [parent, key] = path.split(".");
+      record[parent][key] = value;
+    }
+  };
+  PurchaseOrder.findOneAndUpdate = (filter, update) => {
+    if (record._id.toString() !== filter._id.toString()) return queryFor(null);
+    if (record.emailDelivery.status !== filter["emailDelivery.status"]) {
+      return queryFor(null);
+    }
+    applySet(update.$set);
+    record.emailDelivery.attemptCount += update.$inc["emailDelivery.attemptCount"];
+    return queryFor(record);
+  };
+  PurchaseOrder.create = async (data) => {
+    Object.assign(record, data);
+    record.emailDelivery = record.emailDelivery || createPurchaseOrderRecord().emailDelivery;
+    return record;
+  };
+  PurchaseOrder.findById = () => queryFor(record);
+  PurchaseOrder.findByIdAndUpdate = async (_id, update) => {
+    updates.push(update);
+    applySet(update.$set);
+    return record;
+  };
+  try {
+    await callback({ record, updates });
+  } finally {
+    PurchaseOrder.findOneAndUpdate = originals.findOneAndUpdate;
+    PurchaseOrder.findById = originals.findById;
+    PurchaseOrder.findByIdAndUpdate = originals.findByIdAndUpdate;
+    PurchaseOrder.findOne = originals.findOne;
+    Supplier.findById = originals.supplierFindById;
+    Product.find = originals.productFind;
+    Counter.findOneAndUpdate = originals.counterFindOneAndUpdate;
+    User.find = originals.userFind;
+    PurchaseOrder.create = originals.create;
+    if (originals.readyState) {
+      Object.defineProperty(mongoose.connection, "readyState", originals.readyState);
+    } else {
+      delete mongoose.connection.readyState;
+    }
+  }
+};
+
+test("purchase order email template contains complete GST, totals, dates and escaped notes", () => {
+  const record = createPurchaseOrderRecord();
+  record.discountAmount = 20;
+  record.additionalCharges = 10;
+  record.deliveryAddress = "Warehouse <North>";
+  record.paymentTerms = "Net 30 & confirmed";
+  const { subject, html, text } = renderPurchaseOrderEmail(
+    record,
+    {
+      ...record.supplierId,
+      contactPerson: "A & B",
+      phone: "+91 98765 43210",
+      alternatePhone: "+91 98765 00000",
+      address: "12 Market Road",
+      city: "Pune",
+      state: "Maharashtra",
+      postalCode: "411001",
+      gstin: "27ABCDE1234F1Z5"
+    }
+  );
+  assert.equal(subject, "New Purchase Order - PO-20261223-0001 - SmartMart");
+  assert.match(html, /Supplier &amp; Sons Ltd/);
+  assert.match(html, /Status/);
+  assert.match(html, /Approved/);
+  assert.match(html, /Contact: A &amp; B/);
+  assert.match(html, /12 Market Road/);
+  assert.match(html, /Pune, Maharashtra/);
+  assert.match(html, /411001/);
+  assert.match(html, /GSTIN: 27ABCDE1234F1Z5/);
+  assert.match(html, /TEA-001/);
+  assert.match(html, /4/);
+  assert.match(html, />box</);
+  assert.match(html, /5%/);
+  assert.match(html, /₹525/);
+  assert.match(html, /Discount/);
+  assert.match(html, /Additional charges/);
+  assert.match(html, /Warehouse &lt;North&gt;/);
+  assert.match(html, /Net 30 &amp; confirmed/);
+  assert.match(html, /Deliver before &lt;noon&gt; &amp; call/);
+  assert.doesNotMatch(html, /Tea <Premium>/);
+  assert.match(text, /Expected delivery:/);
+  assert.match(text, /Grand total: ₹525/);
+  assert.match(text, /Discount: ₹20/);
+  assert.match(text, /Payment terms: Net 30 & confirmed/);
+});
+
+test("purchase order email safely omits unavailable optional information", () => {
+  const record = createPurchaseOrderRecord();
+  record.expectedDeliveryDate = null;
+  record.notes = "";
+  record.items[0].unit = "";
+  const { html } = renderPurchaseOrderEmail(record, {
+    name: "Basic Supplier",
+    email: "basic@supplier.test"
+  });
+
+  assert.match(html, /Basic Supplier/);
+  assert.match(html, />—</);
+  assert.doesNotMatch(html, /Expected delivery/);
+  assert.doesNotMatch(html, /Delivery address/);
+  assert.doesNotMatch(html, /Payment terms/);
+  assert.doesNotMatch(html, /Purchase notes/);
+  assert.doesNotMatch(html, /Discount/);
+  assert.doesNotMatch(html, /Additional charges/);
+});
+
+test("creating a purchase order sends its saved item details and idempotent retries do not resend", async () => {
+  const record = createPurchaseOrderRecord();
+  const supplier = {
+    _id: new mongoose.Types.ObjectId(),
+    name: "Supplier & Sons",
+    companyName: "Supplier & Sons Ltd",
+    email: "orders@supplier.test",
+    isActive: true
+  };
+  const productId = new mongoose.Types.ObjectId();
+
+  await withPurchaseOrderStub(record, async ({ record: savedPo }) => {
+    let createCount = 0;
+    let sendCount = 0;
+    Supplier.findById = () => ({ lean: async () => supplier });
+    Product.find = () => ({
+      lean: async () => [{ _id: productId, name: "Tea", sku: "TEA-001" }]
+    });
+    Counter.findOneAndUpdate = async () => ({ seq: 1 });
+    User.find = () => ({
+      select() {
+        return this;
+      },
+      lean: async () => []
+    });
+    PurchaseOrder.create = async (data) => {
+      createCount += 1;
+      Object.assign(savedPo, data, { supplierId: supplier });
+      savedPo.emailDelivery = createPurchaseOrderRecord().emailDelivery;
+      return savedPo;
+    };
+    let requestLookupCount = 0;
+    PurchaseOrder.findOne = async () => (
+      requestLookupCount++ === 0 ? null : { _id: savedPo._id }
+    );
+
+    const request = {
+      supplierId: supplier._id,
+      items: [{
+        productId: productId.toString(),
+        quantityOrdered: 4,
+        unitCost: 125,
+        taxRate: 5
+      }],
+      requestKey: "client-retry-key-create-123456",
+      userId: new mongoose.Types.ObjectId()
+    };
+    const first = await createPurchaseOrder(request, {
+      emailSender: async (po, emailSupplier) => {
+        sendCount += 1;
+        assert.equal(po.items[0].productName, "Tea");
+        assert.equal(po.items[0].sku, "TEA-001");
+        assert.equal(po.totalAmount, 525);
+        assert.equal(emailSupplier.email, "orders@supplier.test");
+      }
+    });
+    const retried = await createPurchaseOrder(request);
+
+    assert.equal(first.emailDelivery.status, "sent");
+    assert.equal(retried.poNumber, first.poNumber);
+    assert.equal(createCount, 1);
+    assert.equal(sendCount, 1);
+  });
+});
+
+test("valid supplier address sends once and records sent status", async () => {
+  await withPurchaseOrderStub(createPurchaseOrderRecord(), async ({ record }) => {
+    let sendCount = 0;
+    const result = await processPurchaseOrderEmail(record._id, {
+      sendEmail: async (po, supplier) => {
+        sendCount += 1;
+        assert.equal(po.poNumber, record.poNumber);
+        assert.equal(supplier.email, "orders@supplier.test");
+      }
+    });
+    assert.equal(sendCount, 1);
+    assert.equal(result.emailDelivery.status, "sent");
+    assert.equal(result.emailDelivery.recipient, "orders@supplier.test");
+    assert.equal(result.emailDelivery.attemptCount, 1);
+
+    await processPurchaseOrderEmail(record._id, {
+      sendEmail: async () => {
+        sendCount += 1;
+      }
+    });
+    assert.equal(sendCount, 1);
+  });
+});
+
+test("missing supplier email and SMTP failures keep the order and record failure", async () => {
+  await withPurchaseOrderStub(createPurchaseOrderRecord(" "), async ({ record }) => {
+    let sendCount = 0;
+    const result = await processPurchaseOrderEmail(record._id, {
+      sendEmail: async () => {
+        sendCount += 1;
+      }
+    });
+    assert.equal(sendCount, 0);
+    assert.equal(result.emailDelivery.status, "failed");
+    assert.match(result.emailDelivery.lastError, /missing or invalid/);
+    assert.equal(record.poNumber, "PO-20261223-0001");
+  });
+
+  await withPurchaseOrderStub(createPurchaseOrderRecord(), async ({ record }) => {
+    const result = await processPurchaseOrderEmail(record._id, {
+      sendEmail: async () => {
+        const error = new Error("sensitive SMTP server detail");
+        error.code = "EAUTH";
+        throw error;
+      }
+    });
+    assert.equal(result.emailDelivery.status, "failed");
+    assert.match(result.emailDelivery.lastError, /Check SMTP configuration/);
+    assert.doesNotMatch(result.emailDelivery.lastError, /sensitive/);
+    assert.equal(record.poNumber, "PO-20261223-0001");
+  });
+});
+
+test("Admin resend processes only failed email attempts and records the retry", async () => {
+  const record = createPurchaseOrderRecord();
+  record.emailDelivery.status = "failed";
+  record.emailDelivery.attemptCount = 1;
+  await withPurchaseOrderStub(record, async ({ record: savedPo }) => {
+    const result = await resendPurchaseOrderEmail(savedPo._id, {
+      sendEmail: async () => {}
+    });
+    assert.equal(result.emailDelivery.status, "sent");
+    assert.equal(result.emailDelivery.attemptCount, 2);
+    let secondSendCount = 0;
+    await resendPurchaseOrderEmail(savedPo._id, {
+      sendEmail: async () => {
+        secondSendCount += 1;
+      }
+    });
+    assert.equal(secondSendCount, 0);
+  });
+});
+
+test("email service rejects missing or placeholder SMTP configuration", async () => {
+  const originalSettings = {
+    smtpHost: env.smtpHost,
+    smtpUser: env.smtpUser,
+    smtpPassword: env.smtpPassword,
+    smtpFrom: env.smtpFrom
+  };
+  env.smtpHost = "your_smtp_host";
+  env.smtpUser = "";
+  env.smtpPassword = "";
+  env.smtpFrom = "";
+  try {
+    await assert.rejects(
+      sendEmail({
+        to: "orders@supplier.test",
+        subject: "Purchase order",
+        html: "<p>PO</p>",
+        text: "PO"
+      }),
+      /SMTP settings are incomplete/
+    );
+  } finally {
+    Object.assign(env, originalSettings);
+  }
+});
+
+test("concurrent delivery claims prevent duplicate sends", async () => {
+  await withPurchaseOrderStub(createPurchaseOrderRecord(), async ({ record }) => {
+    let sendCount = 0;
+    let finishSend;
+    const sendEmail = () => {
+      sendCount += 1;
+      return new Promise((resolve) => {
+        finishSend = resolve;
+      });
+    };
+    const first = processPurchaseOrderEmail(record._id, { sendEmail });
+    const second = processPurchaseOrderEmail(record._id, { sendEmail });
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(sendCount, 1);
+    finishSend();
+    await Promise.all([first, second]);
+    assert.equal(record.emailDelivery.status, "sent");
+  });
+});
+
+test("repeating a create request key returns the existing purchase order", async () => {
+  const record = createPurchaseOrderRecord();
+  record.emailDelivery.status = "sent";
+  await withPurchaseOrderStub(record, async ({ record: savedPo }) => {
+    let supplierLookupCount = 0;
+    Supplier.findById = () => {
+      supplierLookupCount += 1;
+      throw new Error("An idempotent retry must not start a new order.");
+    };
+    PurchaseOrder.findOne = async () => ({ _id: savedPo._id });
+
+    const result = await createPurchaseOrder({
+      supplierId: new mongoose.Types.ObjectId(),
+      items: [],
+      requestKey: "client-retry-key-123456",
+      userId: new mongoose.Types.ObjectId()
+    });
+    assert.equal(result.poNumber, savedPo.poNumber);
+    assert.equal(supplierLookupCount, 0);
+  });
+});
+
+test("idempotent retry completes a pending delivery without creating another order", async () => {
+  const record = createPurchaseOrderRecord();
+  await withPurchaseOrderStub(record, async ({ record: savedPo }) => {
+    let sendCount = 0;
+    Supplier.findById = () => {
+      throw new Error("An idempotent retry must not recreate its supplier lookup.");
+    };
+    PurchaseOrder.findOne = async () => ({ _id: savedPo._id, emailDelivery: savedPo.emailDelivery });
+
+    const result = await createPurchaseOrder(
+      {
+        supplierId: new mongoose.Types.ObjectId(),
+        items: [],
+        requestKey: "client-retry-key-pending-123456",
+        userId: new mongoose.Types.ObjectId()
+      },
+      {
+        emailSender: async () => {
+          sendCount += 1;
+        }
+      }
+    );
+    assert.equal(sendCount, 1);
+    assert.equal(result.emailDelivery.status, "sent");
+  });
+});

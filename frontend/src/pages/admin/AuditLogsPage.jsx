@@ -340,7 +340,7 @@ export const AuditLogsPage = () => {
         ) : (
           <section className="overflow-hidden rounded-card border border-outline bg-surface shadow-card">
             <div
-              className="hidden overflow-x-auto lg:block"
+              className="no-scrollbar hidden overflow-x-auto lg:block"
               data-pagination-content="audit-logs"
             >
               <table className="sm-table min-w-[900px]">

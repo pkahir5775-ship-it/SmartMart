@@ -52,9 +52,15 @@ const SaleTaxBreakdown = ({ entries }) => {
   );
 };
 
-// TODO: Implement payment methods and payment processing in a future phase.
 export const SaleConfirmation = ({ sale, cashier, onStartNewSale }) => {
   const saleDate = sale.saleDate || sale.createdAt;
+  const payment = sale.payments?.[0];
+  const paymentMethodLabel =
+    payment?.mode === "razorpay"
+      ? "Razorpay"
+      : payment?.mode
+        ? `${payment.mode[0].toUpperCase()}${payment.mode.slice(1)}`
+        : "Unpaid";
   const discountLabel =
     sale.discount?.type === "percentage"
       ? ` (${sale.discount.value}%)`
@@ -69,24 +75,32 @@ export const SaleConfirmation = ({ sale, cashier, onStartNewSale }) => {
       aria-label="Sale confirmation"
       className="mb-5 overflow-hidden rounded-panel border border-success-200 bg-surface shadow-card"
     >
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-success-100 bg-success-50/70 px-4 py-4 sm:px-6">
-        <div>
-          <h2 className="flex items-center gap-2 text-lg font-semibold text-success-800">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-success-200/70 bg-gradient-to-r from-success-50 via-emerald-50/60 to-surface px-4 py-4 sm:px-6">
+        <div className="flex items-start gap-3">
+          <span
+            aria-hidden="true"
+            className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-success-600 text-white shadow-xs ring-4 ring-success-100"
+          >
             <CheckCircle2 className="h-5 w-5" />
-            Sale {sale.saleNumber} confirmed
-          </h2>
-          <p className="mt-1 text-sm text-success-800">
-            {formatDateTime(saleDate)} · {sale.customerName}
-            {sale.customerMobile ? ` · ${sale.customerMobile}` : ""}
-          </p>
-          {sale.notes && (
-            <p className="mt-1 text-xs text-success-800">
-              Notes: {sale.notes}
+          </span>
+          <div>
+            <h2 className="text-lg font-bold tracking-[-0.02em] text-success-800">
+              Sale {sale.saleNumber} confirmed
+            </h2>
+            <p className="mt-0.5 text-sm text-success-800/90">
+              {formatDateTime(saleDate)} · {sale.customerName}
+              {sale.customerMobile ? ` · ${sale.customerMobile}` : ""}
             </p>
-          )}
-          <p className="mt-1 text-xs text-success-800">
-            No payment method was selected or payment processed.
-          </p>
+            {sale.notes && (
+              <p className="mt-1 text-xs text-success-800/80">
+                Notes: {sale.notes}
+              </p>
+            )}
+            <p className="mt-1 text-xs text-success-800/75">
+              Payment: {paymentMethodLabel}
+              {payment?.reference ? ` · Ref ${payment.reference}` : ""}
+            </p>
+          </div>
         </div>
         <div className="no-print flex flex-wrap gap-2">
           {sale._id && (
@@ -156,6 +170,16 @@ export const SaleConfirmation = ({ sale, cashier, onStartNewSale }) => {
               <dt>Quantity</dt>
               <dd>{sale.items?.reduce((total, item) => total + item.quantity, 0) ?? "—"}</dd>
             </div>
+            <div className="flex justify-between gap-3 text-neutral-600">
+              <dt>Payment method</dt>
+              <dd>{paymentMethodLabel}</dd>
+            </div>
+            {payment?.reference && (
+              <div className="flex justify-between gap-3 break-all text-xs text-content-muted">
+                <dt>Payment reference</dt>
+                <dd className="text-right font-mono">{payment.reference}</dd>
+              </div>
+            )}
             <div className="flex justify-between gap-3 text-neutral-600">
               <dt>Subtotal</dt>
               <dd>{formatCurrency(sale.subtotal)}</dd>

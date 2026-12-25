@@ -1,6 +1,9 @@
 import { ApiResponse } from "../utils/ApiResponse.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import {
+  approveSalesReturnRefund,
+} from "../services/payments.service.js";
+import {
   createSalesReturn,
   getReturnableSale,
   getSalesReturnById,
@@ -38,4 +41,14 @@ export const getReturnDetails = asyncHandler(async (req, res) => {
   res
     .status(200)
     .json(new ApiResponse(200, { salesReturn }, "Sales return details retrieved"));
+});
+
+export const approveReturnRefund = asyncHandler(async (req, res) => {
+  const result = await approveSalesReturnRefund({
+    returnId: req.params.returnId,
+    actor: req.user
+  });
+  res
+    .status(200)
+    .json(new ApiResponse(200, result, "Razorpay refund request processed"));
 });

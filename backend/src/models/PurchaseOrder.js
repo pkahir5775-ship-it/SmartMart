@@ -59,6 +59,41 @@ const purchaseOrderItemSchema = new mongoose.Schema(
   { _id: false }
 );
 
+const purchaseOrderEmailDeliverySchema = new mongoose.Schema(
+  {
+    status: {
+      type: String,
+      enum: ["pending", "sending", "sent", "failed"],
+      default: "pending"
+    },
+    recipient: {
+      type: String,
+      trim: true,
+      default: ""
+    },
+    attemptCount: {
+      type: Number,
+      min: 0,
+      default: 0
+    },
+    lastAttemptAt: {
+      type: Date,
+      default: null
+    },
+    sentAt: {
+      type: Date,
+      default: null
+    },
+    lastError: {
+      type: String,
+      trim: true,
+      maxlength: 300,
+      default: ""
+    }
+  },
+  { _id: false }
+);
+
 const purchaseOrderSchema = new mongoose.Schema(
   {
     poNumber: {
@@ -67,6 +102,15 @@ const purchaseOrderSchema = new mongoose.Schema(
       unique: true,
       trim: true,
       uppercase: true
+    },
+    createRequestKey: {
+      type: String,
+      trim: true,
+      select: false
+    },
+    emailDelivery: {
+      type: purchaseOrderEmailDeliverySchema,
+      default: () => ({})
     },
     supplierId: {
       type: mongoose.Schema.Types.ObjectId,
@@ -157,5 +201,12 @@ const purchaseOrderSchema = new mongoose.Schema(
 purchaseOrderSchema.index({ supplierId: 1, createdAt: -1 });
 purchaseOrderSchema.index({ status: 1, createdAt: -1 });
 purchaseOrderSchema.index({ supplierId: 1, status: 1, orderDate: -1 });
+purchaseOrderSchema.index(
+  { createdBy: 1, createRequestKey: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { createRequestKey: { $type: "string" } }
+  }
+);
 
 export const PurchaseOrder = mongoose.model("PurchaseOrder", purchaseOrderSchema);

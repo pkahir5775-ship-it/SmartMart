@@ -12,6 +12,8 @@ import {
 } from "./usePosCartStore";
 import { useHeldBillsStore } from "./useHeldBillsStore";
 
+let bootstrapRequest = null;
+
 const syncPosCartOwner = (user) => {
   const ownerId = getPosCartOwnerId(user);
   if (ownerId) {
@@ -30,10 +32,17 @@ export const useAuthStore = create(
       user: null,
       isBootstrapping: false,
       isVerifyingSession: false,
+      isAuthInitialized: false,
 
       setAuth: ({ token, user }) => {
         syncPosCartOwner(user);
-        set({ token, user, isBootstrapping: false, isVerifyingSession: false });
+        set({
+          token,
+          user,
+          isBootstrapping: false,
+          isVerifyingSession: false,
+          isAuthInitialized: true
+        });
       },
 
       clearAuth: () => {
@@ -42,7 +51,8 @@ export const useAuthStore = create(
           token: null,
           user: null,
           isBootstrapping: false,
-          isVerifyingSession: false
+          isVerifyingSession: false,
+          isAuthInitialized: true
         });
       },
 
@@ -50,7 +60,13 @@ export const useAuthStore = create(
         const response = await loginUser(credentials);
         const { token, user } = response.data;
         syncPosCartOwner(user);
-        set({ token, user, isBootstrapping: false, isVerifyingSession: false });
+        set({
+          token,
+          user,
+          isBootstrapping: false,
+          isVerifyingSession: false,
+          isAuthInitialized: true
+        });
         return user;
       },
 
@@ -58,58 +74,84 @@ export const useAuthStore = create(
         const response = await setupInitialAdmin(payload);
         const { token, user } = response.data;
         syncPosCartOwner(user);
-        set({ token, user, isBootstrapping: false, isVerifyingSession: false });
+        set({
+          token,
+          user,
+          isBootstrapping: false,
+          isVerifyingSession: false,
+          isAuthInitialized: true
+        });
         return user;
       },
 
-      bootstrapAuth: async () => {
-        const { token, user } = get();
+      bootstrapAuth: () => {
+        const { token } = get();
         if (!token) {
-          set({ isBootstrapping: false, isVerifyingSession: false });
-          return;
+          set({
+            isBootstrapping: false,
+            isVerifyingSession: false,
+            isAuthInitialized: true
+          });
+          return Promise.resolve();
         }
 
-        // Only block route rendering when no cached user profile is available yet.
         set({
-          isBootstrapping: !user,
-          isVerifyingSession: true
+          isBootstrapping: true,
+          isVerifyingSession: true,
+          isAuthInitialized: false
         });
-        try {
-          const response = await getCurrentUser();
-          if (get().token !== token) return;
-          syncPosCartOwner(response.data.user);
-          set({
-            user: response.data.user,
-            isBootstrapping: false,
-            isVerifyingSession: false
-          });
-        } catch {
-          if (get().token !== token) return;
-          syncPosCartOwner(null);
-          set({
-            token: null,
-            user: null,
-            isBootstrapping: false,
-            isVerifyingSession: false
-          });
+
+        if (bootstrapRequest?.token === token) {
+          return bootstrapRequest.promise;
         }
+
+        const request = { token, promise: null };
+        request.promise = (async () => {
+          try {
+            const response = await getCurrentUser();
+            if (get().token !== token) return;
+            syncPosCartOwner(response.data.user);
+            set({
+              user: response.data.user,
+              isBootstrapping: false,
+              isVerifyingSession: false,
+              isAuthInitialized: true
+            });
+          } catch {
+            if (get().token !== token) return;
+            syncPosCartOwner(null);
+            set({
+              token: null,
+              user: null,
+              isBootstrapping: false,
+              isVerifyingSession: false,
+              isAuthInitialized: true
+            });
+          } finally {
+            if (bootstrapRequest === request) bootstrapRequest = null;
+          }
+        })();
+        bootstrapRequest = request;
+        return request.promise;
       },
 
       logout: async () => {
+        const { token } = get();
+        syncPosCartOwner(null);
+        set({
+          token: null,
+          user: null,
+          isBootstrapping: false,
+          isVerifyingSession: false,
+          isAuthInitialized: true
+        });
+
         try {
-          if (get().token) {
-            await logoutUser();
+          if (token) {
+            await logoutUser(token);
           }
         } catch {
           // Always clear client session even if token already expired
-        } finally {
-          syncPosCartOwner(null);
-          set({
-            token: null,
-            user: null,
-            isBootstrapping: false,
-            isVerifyingSession: false
-          });
         }
       }
     }),

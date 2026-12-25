@@ -11,6 +11,7 @@ import { TAX_TYPES } from "../src/constants/sales.js";
 import { InventoryBatch } from "../src/models/InventoryBatch.js";
 import { Product } from "../src/models/Product.js";
 import { Sale } from "../src/models/Sale.js";
+import { Payment } from "../src/models/Payment.js";
 import { Coupon } from "../src/models/Coupon.js";
 import { CouponRedemption } from "../src/models/CouponRedemption.js";
 import { Customer } from "../src/models/Customer.js";
@@ -584,6 +585,7 @@ const withCheckoutStubs = async (
     batchFind: InventoryBatch.find,
     batchFindOneAndUpdate: InventoryBatch.findOneAndUpdate,
     saleFindOne: Sale.findOne,
+    paymentCreate: Payment.create,
     customerFindOne: Customer.findOne,
     customerCreate: Customer.create,
     customerFindOneAndUpdate: Customer.findOneAndUpdate,
@@ -616,6 +618,7 @@ const withCheckoutStubs = async (
   const couponRedemptions = [];
   const customers = initialCustomers.map((customer) => ({ ...customer }));
   const sales = [];
+  const payments = [];
   const loyaltyTransactions = [];
   const movements = [];
   const operationSessions = [];
@@ -642,6 +645,7 @@ const withCheckoutStubs = async (
         couponRedemptions: couponRedemptions.map((redemption) => ({ ...redemption })),
         customers: customers.map((customer) => ({ ...customer })),
         sales: [...sales],
+        payments: [...payments],
         loyaltyTransactions: [...loyaltyTransactions],
         movements: [...movements],
         sequence
@@ -661,6 +665,7 @@ const withCheckoutStubs = async (
         );
         customers.splice(0, customers.length, ...snapshot.customers);
         sales.splice(0, sales.length, ...snapshot.sales);
+        payments.splice(0, payments.length, ...snapshot.payments);
         loyaltyTransactions.splice(
           0,
           loyaltyTransactions.length,
@@ -889,6 +894,15 @@ const withCheckoutStubs = async (
     sales.push(...created);
     return created;
   };
+  Payment.create = async (entries, options) => {
+    operationSessions.push(options?.session || null);
+    const created = entries.map((entry) => ({
+      ...entry,
+      _id: new mongoose.Types.ObjectId()
+    }));
+    payments.push(...created);
+    return created;
+  };
   StockMovement.create = async (entries, options) => {
     operationSessions.push(options?.session || null);
     if (failMovement) throw new Error("Stock movement write failed");
@@ -910,6 +924,7 @@ const withCheckoutStubs = async (
       customers,
       loyaltyTransactions,
       sales,
+      payments,
       movements,
       operationSessions,
       session
@@ -930,6 +945,7 @@ const withCheckoutStubs = async (
     Coupon.findOne = originals.couponFindOne;
     Coupon.findOneAndUpdate = originals.couponFindOneAndUpdate;
     Sale.create = originals.saleCreate;
+    Payment.create = originals.paymentCreate;
     StockMovement.create = originals.movementCreate;
     Counter.findOneAndUpdate = originals.counterFindOneAndUpdate;
     User.find = originals.userFind;
@@ -988,6 +1004,39 @@ test("Sale schema validates snapshots and rejects invalid quantities", async () 
   sale.items[0].quantity = 1.5;
   await assert.rejects(sale.validate(), (error) =>
     Boolean(error.errors["items.0.quantity"])
+  );
+});
+
+test("cash checkout records a paid sale and an idempotent separate payment once", async () => {
+  const product = makeProduct({ totalStock: 2, sellingPrice: 100, gstRate: 18 });
+  const request = {
+    items: [{ productId: product._id.toString(), quantity: 1 }],
+    soldBy: new mongoose.Types.ObjectId(),
+    role: ROLES.CASHIER,
+    paymentMethod: "cash",
+    idempotencyKey: "cash-checkout-0001"
+  };
+
+  await withCheckoutStubs(
+    {
+      products: [product],
+      batches: [makeBatch({ productId: product._id, batchNo: "CASH", quantity: 2 })]
+    },
+    async ({ sales, payments, operationSessions, session }) => {
+      const result = await checkoutSale(request);
+      assert.equal(result.sale.paymentStatus, PAYMENT_STATUS.PAID);
+      assert.equal(result.sale.payments[0].mode, "cash");
+      assert.equal(result.sale.payments[0].amount, 118);
+      assert.equal(payments.length, 1);
+      assert.equal(payments[0].paymentMethod, "cash");
+      assert.equal(payments[0].status, "captured");
+      assert.ok(operationSessions.every((usedSession) => usedSession === session));
+
+      const replay = await checkoutSale(request);
+      assert.equal(replay.idempotentReplay, true);
+      assert.equal(sales.length, 1);
+      assert.equal(payments.length, 1);
+    }
   );
 });
 

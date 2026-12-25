@@ -1,4 +1,6 @@
+import { memo } from "react";
 import {
+  Area,
   CartesianGrid,
   ComposedChart,
   Line,
@@ -8,26 +10,11 @@ import {
   XAxis,
   YAxis
 } from "recharts";
+import { TrendingUp } from "lucide-react";
 import { AnimatedCard } from "../motion/AnimatedCard";
+import { ErrorState } from "../common/ErrorState";
 import { formatCurrency } from "../../utils/formatCurrency";
-
-const formatBucket = (value, granularity) => {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "—";
-  if (granularity === "monthly") {
-    return new Intl.DateTimeFormat("en-IN", {
-      month: "short",
-      year: "2-digit",
-      timeZone: "UTC"
-    }).format(date);
-  }
-  return new Intl.DateTimeFormat("en-IN", {
-    day: "2-digit",
-    month: "short",
-    ...(granularity === "weekly" ? { year: "2-digit" } : {}),
-    timeZone: "UTC"
-  }).format(date);
-};
+import { formatSalesTrendBucket } from "../../utils/salesTrend";
 
 const formatCompactCurrency = (value) => {
   const amount = Number(value) || 0;
@@ -40,31 +27,62 @@ const formatCompactCurrency = (value) => {
   return `₹${Math.round(amount)}`;
 };
 
-export const SalesTrendChart = ({
+export const SalesTrendChart = memo(({
   data = [],
   granularity = "daily",
   title = "Revenue and transactions",
-  revenueLabel = "Revenue"
+  revenueLabel = "Revenue",
+  loading = false,
+  error = "",
+  onRetry
 }) => (
-  <AnimatedCard className="flex flex-col">
-    <div className="mb-4">
-      <h2 className="text-base font-semibold text-content">{title}</h2>
-      <p className="text-xs text-content-muted">
-        {revenueLabel} and completed sales for this date range.
-      </p>
+  <AnimatedCard className="flex h-full flex-col">
+    <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
+      <div>
+        <h2 className="text-base font-bold tracking-[-0.015em] text-content">{title}</h2>
+        <p className="mt-0.5 text-xs text-content-muted">
+          {revenueLabel} and completed sales for this date range.
+        </p>
+      </div>
+      <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-primary-50 text-primary-700 ring-1 ring-inset ring-primary-200/70">
+        <TrendingUp className="h-4 w-4" aria-hidden="true" />
+      </span>
     </div>
-    {data.length === 0 ? (
-      <div className="flex h-64 items-center justify-center text-sm text-content-muted">
+    {error ? (
+      <div className="flex h-64 items-center justify-center sm:h-72">
+        <ErrorState message={error} onRetry={onRetry} />
+      </div>
+    ) : loading ? (
+      <div
+        className="flex h-64 flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-outline bg-surface-muted/60 text-sm text-content-muted sm:h-72"
+        role="status"
+        aria-live="polite"
+        aria-busy="true"
+      >
+        <div className="sm-shimmer h-28 w-4/5 rounded-xl" />
+        <span className="text-xs font-medium">Updating trend data...</span>
+      </div>
+    ) : data.length === 0 ? (
+      <div className="flex h-64 items-center justify-center rounded-xl border border-dashed border-outline bg-surface-muted/50 text-sm text-content-muted sm:h-72">
         No sales in this date range.
       </div>
     ) : (
       <div className="h-64 w-full sm:h-72">
         <ResponsiveContainer width="100%" height="100%">
-          <ComposedChart data={data} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
-            <CartesianGrid strokeDasharray="3 3" stroke="#eef2f6" vertical={false} />
+          <ComposedChart data={data} margin={{ top: 10, right: 12, left: 0, bottom: 0 }}>
+            <defs>
+              <linearGradient id="smartmartTrendRevenueFill" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="#4f46e5" stopOpacity={0.22} />
+                <stop offset="55%" stopColor="#6366f1" stopOpacity={0.07} />
+                <stop offset="100%" stopColor="#6366f1" stopOpacity={0} />
+              </linearGradient>
+            </defs>
+            <CartesianGrid strokeDasharray="3 3" stroke="#e9eef5" vertical={false} />
             <XAxis
               dataKey="date"
-              tickFormatter={(value) => formatBucket(value, granularity)}
+              tickFormatter={(value) =>
+                formatSalesTrendBucket(value, granularity)
+              }
               tick={{ fontSize: 11, fill: "#64748b" }}
               axisLine={false}
               tickLine={false}
@@ -76,7 +94,7 @@ export const SalesTrendChart = ({
               tick={{ fontSize: 11, fill: "#64748b" }}
               axisLine={false}
               tickLine={false}
-              width={52}
+              width={54}
             />
             <YAxis
               yAxisId="sales"
@@ -88,46 +106,59 @@ export const SalesTrendChart = ({
               width={32}
             />
             <Tooltip
-              labelFormatter={(value) => formatBucket(value, granularity)}
+              labelFormatter={(value) =>
+                formatSalesTrendBucket(value, granularity)
+              }
               formatter={(value, name) => [
                 name === "revenue" ? formatCurrency(value) : value,
                 name === "revenue" ? revenueLabel : "Transactions"
               ]}
+              cursor={{ stroke: "#c7d2fe", strokeWidth: 1, strokeDasharray: "4 4" }}
               contentStyle={{
-                backgroundColor: "#ffffff",
+                backgroundColor: "rgba(255, 255, 255, 0.98)",
                 borderRadius: "12px",
                 border: "1px solid #e2e8f0",
-                boxShadow: "0 10px 25px -5px rgb(15 23 42 / 0.1)",
-                fontSize: "12px"
+                boxShadow: "0 14px 32px -8px rgb(15 23 42 / 0.14)",
+                fontSize: "12px",
+                padding: "10px 12px"
+              }}
+              labelStyle={{
+                fontWeight: 700,
+                color: "#0f172a",
+                marginBottom: "4px"
               }}
             />
             <Legend
-              wrapperStyle={{ fontSize: "12px" }}
+              wrapperStyle={{ fontSize: "12px", paddingTop: "8px" }}
+              iconType="circle"
               formatter={(value) =>
                 value === "revenue" ? revenueLabel : "Transactions"
               }
             />
-            <Line
+            <Area
               yAxisId="revenue"
               type="monotone"
               dataKey="revenue"
               stroke="#4f46e5"
               strokeWidth={2.5}
-              dot={false}
-              activeDot={{ r: 4 }}
+              fill="url(#smartmartTrendRevenueFill)"
+              fillOpacity={1}
+              activeDot={{ r: 5, fill: "#4f46e5", stroke: "#ffffff", strokeWidth: 2 }}
+              animationDuration={650}
             />
             <Line
               yAxisId="sales"
               type="monotone"
               dataKey="salesCount"
-              stroke="#10b981"
+              stroke="#059669"
               strokeWidth={2}
               dot={false}
-              activeDot={{ r: 4 }}
+              activeDot={{ r: 4, fill: "#059669", stroke: "#ffffff", strokeWidth: 2 }}
+              animationDuration={750}
             />
           </ComposedChart>
         </ResponsiveContainer>
       </div>
     )}
   </AnimatedCard>
-);
+));

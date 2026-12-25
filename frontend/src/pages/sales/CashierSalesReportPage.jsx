@@ -420,7 +420,7 @@ export const CashierSalesReportPage = () => {
                                         </p>
                                       ) : (
                                         <div
-                                          className="overflow-x-auto"
+                                          className="no-scrollbar overflow-x-auto"
                                           data-pagination-content="cashier-transactions"
                                         >
                                           <table className="sm-table min-w-[650px]">

@@ -13,8 +13,12 @@ export const LoadingState = ({ label, message }) => {
 };
 
 export const DashboardSkeleton = ({ cards = 4 }) => (
-  <div aria-hidden="true" className="space-y-4 animate-pulse motion-reduce:animate-none">
-    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+  <div aria-hidden="true" className="space-y-4">
+    <div
+      className={`grid grid-cols-1 gap-3 sm:grid-cols-2 ${
+        cards === 3 ? "xl:grid-cols-3" : "xl:grid-cols-4"
+      }`}
+    >
       {Array.from({ length: cards }).map((_, idx) => (
         <div
           key={idx}
@@ -22,25 +26,25 @@ export const DashboardSkeleton = ({ cards = 4 }) => (
         >
           <div className="flex items-start justify-between gap-3">
             <div className="space-y-2.5">
-              <div className="h-3 w-24 rounded bg-neutral-200/80" />
-              <div className="h-7 w-28 rounded bg-neutral-200" />
+              <div className="sm-shimmer h-3 w-24 rounded-md" />
+              <div className="sm-shimmer h-7 w-28 rounded-md" />
             </div>
-            <div className="h-10 w-10 rounded-control bg-neutral-100" />
+            <div className="sm-shimmer h-10 w-10 rounded-control" />
           </div>
-          <div className="mt-3 h-3 w-36 rounded bg-neutral-100" />
+          <div className="sm-shimmer mt-3 h-3 w-36 rounded-md" />
         </div>
       ))}
     </div>
-    <div className="h-64 rounded-card border border-outline bg-surface p-4 shadow-card" />
+    <div className="sm-shimmer h-64 rounded-card border border-outline shadow-card" />
   </div>
 );
 
 export const TableSkeleton = ({ rows = 6, columns = 5 }) => (
-  <div aria-hidden="true" className="sm-table-wrap animate-pulse motion-reduce:animate-none">
+  <div aria-hidden="true" className="sm-table-wrap">
     <div className="border-b border-outline bg-surface-muted px-4 py-3">
       <div className="grid gap-4" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
         {Array.from({ length: columns }).map((_, idx) => (
-          <div key={idx} className="h-3 w-20 rounded bg-neutral-200/90" />
+          <div key={idx} className="sm-shimmer h-3 w-20 rounded-md" />
         ))}
       </div>
     </div>
@@ -54,7 +58,7 @@ export const TableSkeleton = ({ rows = 6, columns = 5 }) => (
           {Array.from({ length: columns }).map((_, colIdx) => (
             <div
               key={colIdx}
-              className={`h-3.5 rounded bg-neutral-100 ${colIdx === 0 ? "w-3/4 bg-neutral-200/80" : "w-2/3"}`}
+              className={`sm-shimmer h-3.5 rounded-md ${colIdx === 0 ? "w-3/4" : "w-2/3"}`}
             />
           ))}
         </div>

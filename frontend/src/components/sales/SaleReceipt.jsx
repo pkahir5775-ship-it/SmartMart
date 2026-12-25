@@ -53,6 +53,13 @@ const TaxDetails = ({ entries }) => {
 
 export const SaleReceipt = ({ sale, cashier }) => {
   const items = Array.isArray(sale.items) ? sale.items : [];
+  const payment = sale.payments?.[0];
+  const paymentMethodLabel =
+    payment?.mode === "razorpay"
+      ? "Razorpay"
+      : payment?.mode
+        ? `${payment.mode[0].toUpperCase()}${payment.mode.slice(1)}`
+        : "Unpaid";
   const quantity = items.reduce((total, item) => total + item.quantity, 0);
 
   return (
@@ -92,6 +99,17 @@ export const SaleReceipt = ({ sale, cashier }) => {
             </p>
           )}
         </div>
+      </section>
+      <section className="flex flex-wrap justify-between gap-2 border-b border-outline py-2.5 text-xs">
+        <span>
+          <strong>Payment method:</strong> {paymentMethodLabel}
+        </span>
+        {payment?.reference && (
+          <span className="font-mono break-all">
+            <strong className="font-sans">Payment reference:</strong>{" "}
+            {payment.reference}
+          </span>
+        )}
       </section>
 
       {sale.notes && (
@@ -231,6 +249,18 @@ export const SaleReceipt = ({ sale, cashier }) => {
             <dt>Total tax</dt>
             <dd>{formatCurrency(sale.taxTotal)}</dd>
           </div>
+          <div className="flex justify-between gap-4 text-neutral-600">
+            <dt>Payment method</dt>
+            <dd>{paymentMethodLabel}</dd>
+          </div>
+          {payment?.reference && (
+            <div className="flex justify-between gap-4 text-xs text-content-muted">
+              <dt>Payment reference</dt>
+              <dd className="break-all text-right font-mono">
+                {payment.reference}
+              </dd>
+            </div>
+          )}
           {sale.loyaltyRedeemedAmount > 0 && (
             <div className="flex justify-between gap-4 text-warning-700">
               <dt>Loyalty points redemption ({sale.loyaltyRedeemedPoints})</dt>

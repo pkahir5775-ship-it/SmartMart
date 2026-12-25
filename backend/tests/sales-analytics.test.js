@@ -18,6 +18,7 @@ import {
   getSalesAnalyticsSummary,
   getSalesReport,
   getSalesTrends,
+  getSalesTrendsAndSummary,
   getTopSellingProducts
 } from "../src/services/salesAnalytics.service.js";
 import { gstReportQuerySchema } from "../src/validators/salesAnalytics.validator.js";
@@ -56,33 +57,39 @@ const withAnalyticsStubs = async (callback) => {
     },
     trends: [
       {
-        date: new Date("2026-04-15T00:00:00.000Z"),
+        date: new Date("2026-04-14T18:30:00.000Z"),
         revenue: 354,
         grossRevenue: 354,
         salesReturns: 35,
         netRevenue: 319,
         salesCount: 2,
-        productsSold: 3
+        productsSold: 3,
+        totalDiscounts: 20,
+        totalTax: 54
       },
       {
-        date: new Date("2026-04-16T00:00:00.000Z"),
+        date: new Date("2026-04-15T18:30:00.000Z"),
         revenue: 0,
         grossRevenue: 0,
         salesReturns: 5,
         netRevenue: -5,
         salesCount: 0,
-        productsSold: 0
+        productsSold: 0,
+        totalDiscounts: 0,
+        totalTax: 0
       }
     ],
     returnSummary: [{ salesReturns: 40, pendingRefundTotal: 25 }],
     returnTrends: [
       {
-        date: new Date("2026-04-15T00:00:00.000Z"),
-        salesReturns: 35
+        date: new Date("2026-04-14T18:30:00.000Z"),
+        salesReturns: 35,
+        pendingRefundTotal: 25
       },
       {
-        date: new Date("2026-04-16T00:00:00.000Z"),
-        salesReturns: 5
+        date: new Date("2026-04-15T18:30:00.000Z"),
+        salesReturns: 5,
+        pendingRefundTotal: 0
       }
     ],
     products: [
@@ -305,8 +312,8 @@ test("sales summary subtracts accepted return snapshots once and tracks pending 
     assert.deepEqual(pipeline[0].$match, {
       status: "completed",
       saleDate: {
-        $gte: new Date("2026-04-01T00:00:00.000Z"),
-        $lt: new Date("2026-05-01T00:00:00.000Z")
+        $gte: new Date("2026-03-31T18:30:00.000Z"),
+        $lt: new Date("2026-04-30T18:30:00.000Z")
       }
     });
     assert.equal(pipeline[1].$group.totalRevenue.$sum, "$totalAmount");
@@ -319,8 +326,8 @@ test("sales summary subtracts accepted return snapshots once and tracks pending 
     });
     const returnsPipeline = returnCalls[0];
     assert.deepEqual(returnsPipeline[0].$match.returnDate, {
-      $gte: new Date("2026-04-01T00:00:00.000Z"),
-      $lt: new Date("2026-05-01T00:00:00.000Z")
+      $gte: new Date("2026-03-31T18:30:00.000Z"),
+      $lt: new Date("2026-04-30T18:30:00.000Z")
     });
     assert.equal(returnsPipeline[1].$group.salesReturns.$sum, "$refundAmount");
     assert.equal(
@@ -357,15 +364,30 @@ test("daily, weekly, and monthly trends include saved return amounts in net reve
         dateTo: "2026-04-30",
         granularity
       });
-      assert.deepEqual(trends, outputs.trends);
+      assert.deepEqual(
+        trends,
+        outputs.trends.map(({ totalDiscounts, totalTax, ...trend }) => trend)
+      );
       const trunc = calls[calls.length - 1][1].$group._id.$dateTrunc;
       assert.equal(trunc.unit, granularity === "daily" ? "day" : granularity === "weekly" ? "week" : "month");
       assert.equal(trunc.date, "$saleDate");
+      assert.equal(trunc.timezone, "Asia/Kolkata");
       if (granularity === "weekly") assert.equal(trunc.startOfWeek, "monday");
-      assert.equal(calls[calls.length - 1][0].$match.status, "completed");
+      assert.deepEqual(calls[calls.length - 1][0].$match, {
+        status: "completed",
+        saleDate: {
+          $gte: new Date("2026-03-31T18:30:00.000Z"),
+          $lt: new Date("2026-04-30T18:30:00.000Z")
+        }
+      });
       const returnTrunc =
         returnCalls[returnCalls.length - 1][1].$group._id.$dateTrunc;
       assert.equal(returnTrunc.date, "$returnDate");
+      assert.equal(returnTrunc.timezone, "Asia/Kolkata");
+      assert.deepEqual(returnCalls[returnCalls.length - 1][0].$match.returnDate, {
+        $gte: new Date("2026-03-31T18:30:00.000Z"),
+        $lt: new Date("2026-04-30T18:30:00.000Z")
+      });
       assert.equal(
         returnCalls[returnCalls.length - 1][1].$group.salesReturns.$sum,
         "$refundAmount"
@@ -375,6 +397,144 @@ test("daily, weekly, and monthly trends include saved return amounts in net reve
       getSalesTrends({ granularity: "quarterly" }),
       (error) => error.statusCode === 400
     );
+  });
+});
+
+test("trend summaries match the selected end bucket and keep selected date boundaries", async () => {
+  await withAnalyticsStubs(async ({ calls, returnCalls }) => {
+    const cases = [
+      {
+        granularity: "daily",
+        dateFrom: "2026-04-10",
+        dateTo: "2026-04-15",
+        bucketStart: "2026-04-15",
+        revenue: 180
+      },
+      {
+        granularity: "weekly",
+        dateFrom: "2026-04-30",
+        dateTo: "2026-05-03",
+        bucketStart: "2026-04-27",
+        revenue: 270
+      },
+      {
+        granularity: "monthly",
+        dateFrom: "2026-04-30",
+        dateTo: "2026-05-01",
+        bucketStart: "2026-05-01",
+        revenue: 450
+      }
+    ];
+
+    Sale.aggregate = async (pipeline) => {
+      calls.push(pipeline);
+      const { unit } = pipeline[1].$group._id.$dateTrunc;
+      const result = cases.find(({ granularity }) =>
+        granularity === "daily"
+          ? unit === "day"
+          : granularity === "weekly"
+            ? unit === "week"
+            : unit === "month"
+      );
+      return [{
+        date: new Date(`${result.bucketStart}T00:00:00.000+05:30`),
+        revenue: result.revenue,
+        salesCount: 3,
+        productsSold: 5,
+        totalDiscounts: 30,
+        totalTax: 45
+      }];
+    };
+    SalesReturn.aggregate = async (pipeline) => {
+      returnCalls.push(pipeline);
+      const { unit } = pipeline[1].$group._id.$dateTrunc;
+      const result = cases.find(({ granularity }) =>
+        granularity === "daily"
+          ? unit === "day"
+          : granularity === "weekly"
+            ? unit === "week"
+            : unit === "month"
+      );
+      return [{
+        date: new Date(`${result.bucketStart}T00:00:00.000+05:30`),
+        salesReturns: 12,
+        pendingRefundTotal: 4
+      }];
+    };
+
+    for (const {
+      granularity,
+      dateFrom,
+      dateTo,
+      revenue
+    } of cases) {
+      const { trends, summary } = await getSalesTrendsAndSummary({
+        dateFrom,
+        dateTo,
+        granularity
+      });
+
+      assert.equal(trends.length, 1);
+      assert.deepEqual(summary, {
+        totalRevenue: revenue,
+        grossSales: revenue,
+        salesReturns: 12,
+        netSales: revenue - 12,
+        pendingRefundTotal: 4,
+        totalSales: 3,
+        totalProductsSold: 5,
+        averageSaleValue: Math.round((revenue / 3) * 100) / 100,
+        totalDiscounts: 30,
+        totalTax: 45
+      });
+
+      const expectedStart = new Date(`${dateFrom}T00:00:00.000+05:30`);
+      const expectedEnd = new Date(`${dateTo}T00:00:00.000+05:30`);
+      expectedEnd.setUTCDate(expectedEnd.getUTCDate() + 1);
+      const salesMatch = calls[calls.length - 1][0].$match.saleDate;
+      assert.deepEqual(salesMatch, {
+        $gte: expectedStart,
+        $lt: expectedEnd
+      });
+      assert.deepEqual(returnCalls[returnCalls.length - 1][0].$match.returnDate, {
+        $gte: expectedStart,
+        $lt: expectedEnd
+      });
+    }
+
+    Sale.aggregate = async (pipeline) => {
+      calls.push(pipeline);
+      return [{
+        date: new Date("2026-04-13T18:30:00.000Z"),
+        revenue: 90,
+        salesCount: 1,
+        productsSold: 1,
+        totalDiscounts: 2,
+        totalTax: 10
+      }];
+    };
+    SalesReturn.aggregate = async (pipeline) => {
+      returnCalls.push(pipeline);
+      return [];
+    };
+    const emptyEndBucket = await getSalesTrendsAndSummary({
+      dateFrom: "2026-04-10",
+      dateTo: "2026-04-15",
+      granularity: "daily"
+    });
+    assert.equal(emptyEndBucket.trends.length, 1);
+    assert.deepEqual(emptyEndBucket.summary, {
+      totalRevenue: 0,
+      grossSales: 0,
+      salesReturns: 0,
+      netSales: 0,
+      pendingRefundTotal: 0,
+      totalSales: 0,
+      totalProductsSold: 0,
+      averageSaleValue: 0,
+      totalDiscounts: 0,
+      totalTax: 0
+    });
   });
 });
 
@@ -452,8 +612,8 @@ test("GST report uses stored sale and return tax snapshots with date, rate, and 
 
     const pipeline = calls[0];
     assert.deepEqual(pipeline[0].$match.saleDate, {
-      $gte: new Date("2026-04-01T00:00:00.000Z"),
-      $lt: new Date("2026-05-01T00:00:00.000Z")
+      $gte: new Date("2026-03-31T18:30:00.000Z"),
+      $lt: new Date("2026-04-30T18:30:00.000Z")
     });
     assert.deepEqual(pipeline[0].$match.taxBreakdown, {
       $elemMatch: { taxRate: 18 }
@@ -470,8 +630,8 @@ test("GST report uses stored sale and return tax snapshots with date, rate, and 
       as: "sale"
     });
     assert.deepEqual(union.pipeline[0].$match.returnDate, {
-      $gte: new Date("2026-04-01T00:00:00.000Z"),
-      $lt: new Date("2026-05-01T00:00:00.000Z")
+      $gte: new Date("2026-03-31T18:30:00.000Z"),
+      $lt: new Date("2026-04-30T18:30:00.000Z")
     });
     assert.equal(union.pipeline[2].$project.finalAmount, "$refundAmount");
     assert.equal(union.pipeline[2].$project.saleReference, "$saleNumber");
@@ -546,8 +706,8 @@ test("cashier report groups completed saved sale totals by POS staff and date ra
     assert.deepEqual(pipeline[0].$match, {
       status: "completed",
       saleDate: {
-        $gte: new Date("2026-04-01T00:00:00.000Z"),
-        $lt: new Date("2026-05-01T00:00:00.000Z")
+        $gte: new Date("2026-03-31T18:30:00.000Z"),
+        $lt: new Date("2026-04-30T18:30:00.000Z")
       }
     });
     assert.equal(pipeline[1].$group._id, "$soldBy");
@@ -579,8 +739,8 @@ test("cashier sales details are paginated by cashier and filtered completed sale
     assert.deepEqual(filter, {
       status: "completed",
       saleDate: {
-        $gte: new Date("2026-04-01T00:00:00.000Z"),
-        $lt: new Date("2026-05-01T00:00:00.000Z")
+        $gte: new Date("2026-03-31T18:30:00.000Z"),
+        $lt: new Date("2026-04-30T18:30:00.000Z")
       },
       soldBy: ids.Cashier.toString()
     });
@@ -618,6 +778,17 @@ test("analytics APIs preserve manager access while cashier reports are Admin-onl
       );
       assert.equal(summaryResponse.status, 200);
       assert.equal((await summaryResponse.json()).data.summary.totalRevenue, 354);
+
+      const trendSummaryResponse = await fetch(
+        `${baseUrl}/analytics/trends?granularity=daily&dateFrom=2026-04-01&dateTo=2026-04-15`,
+        { headers: adminHeaders }
+      );
+      assert.equal(trendSummaryResponse.status, 200);
+      const trendSummary = (await trendSummaryResponse.json()).data.summary;
+      assert.equal(trendSummary.totalRevenue, 354);
+      assert.equal(trendSummary.averageSaleValue, 177);
+      assert.equal(trendSummary.totalDiscounts, 20);
+      assert.equal(trendSummary.totalTax, 54);
 
       for (const endpoint of [
         "/analytics/trends?granularity=weekly&dateFrom=2026-04-01&dateTo=2026-04-30",

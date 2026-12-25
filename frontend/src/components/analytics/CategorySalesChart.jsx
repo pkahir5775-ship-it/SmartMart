@@ -1,3 +1,4 @@
+import { memo } from "react";
 import {
   Bar,
   BarChart,
@@ -7,6 +8,7 @@ import {
   XAxis,
   YAxis
 } from "recharts";
+import { BarChart3 } from "lucide-react";
 import { AnimatedCard } from "../motion/AnimatedCard";
 import { formatCurrency } from "../../utils/formatCurrency";
 
@@ -21,16 +23,21 @@ const formatCompactCurrency = (value) => {
   return `₹${Math.round(amount)}`;
 };
 
-export const CategorySalesChart = ({ data = [] }) => (
-  <AnimatedCard className="flex flex-col">
-    <div className="mb-4">
-      <h2 className="text-base font-semibold text-content">Category revenue</h2>
-      <p className="text-xs text-content-muted">
-        Sales are grouped using each product&apos;s current category.
-      </p>
+export const CategorySalesChart = memo(({ data = [] }) => (
+  <AnimatedCard className="flex h-full flex-col">
+    <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
+      <div>
+        <h2 className="text-base font-bold tracking-[-0.015em] text-content">Category revenue</h2>
+        <p className="mt-0.5 text-xs text-content-muted">
+          Sales are grouped using each product&apos;s current category.
+        </p>
+      </div>
+      <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-primary-50 text-primary-700 ring-1 ring-inset ring-primary-200/70">
+        <BarChart3 className="h-4 w-4" aria-hidden="true" />
+      </span>
     </div>
     {data.length === 0 ? (
-      <div className="flex h-64 items-center justify-center text-sm text-content-muted">
+      <div className="flex h-64 items-center justify-center rounded-xl border border-dashed border-outline bg-surface-muted/50 text-sm text-content-muted sm:h-72">
         No category sales in this date range.
       </div>
     ) : (
@@ -41,7 +48,13 @@ export const CategorySalesChart = ({ data = [] }) => (
             layout="vertical"
             margin={{ top: 0, right: 16, left: 8, bottom: 0 }}
           >
-            <CartesianGrid strokeDasharray="3 3" stroke="#eef2f6" horizontal={false} />
+            <defs>
+              <linearGradient id="smartmartCategoryBarFill" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0%" stopColor="#4f46e5" />
+                <stop offset="100%" stopColor="#818cf8" />
+              </linearGradient>
+            </defs>
+            <CartesianGrid strokeDasharray="3 3" stroke="#e9eef5" horizontal={false} />
             <XAxis
               type="number"
               tickFormatter={formatCompactCurrency}
@@ -53,24 +66,37 @@ export const CategorySalesChart = ({ data = [] }) => (
               type="category"
               dataKey="categoryName"
               width={130}
-              tick={{ fontSize: 11, fill: "#64748b" }}
+              tick={{ fontSize: 11, fill: "#475569", fontWeight: 500 }}
               axisLine={false}
               tickLine={false}
             />
             <Tooltip
+              cursor={{ fill: "rgb(238 242 255 / 0.5)" }}
               formatter={(value) => [formatCurrency(value), "Revenue"]}
               contentStyle={{
-                backgroundColor: "#ffffff",
+                backgroundColor: "rgba(255, 255, 255, 0.98)",
                 borderRadius: "12px",
                 border: "1px solid #e2e8f0",
-                boxShadow: "0 10px 25px -5px rgb(15 23 42 / 0.1)",
-                fontSize: "12px"
+                boxShadow: "0 14px 32px -8px rgb(15 23 42 / 0.14)",
+                fontSize: "12px",
+                padding: "10px 12px"
+              }}
+              labelStyle={{
+                fontWeight: 700,
+                color: "#0f172a",
+                marginBottom: "4px"
               }}
             />
-            <Bar dataKey="revenue" fill="#6366f1" radius={[0, 6, 6, 0]} maxBarSize={24} />
+            <Bar
+              dataKey="revenue"
+              fill="url(#smartmartCategoryBarFill)"
+              radius={[0, 8, 8, 0]}
+              maxBarSize={24}
+              animationDuration={650}
+            />
           </BarChart>
         </ResponsiveContainer>
       </div>
     )}
   </AnimatedCard>
-);
+));

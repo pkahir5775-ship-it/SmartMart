@@ -69,6 +69,7 @@ export const checkoutRequestSchema = z
         "Customer mobile must be 10 digits"
       )
       .optional(),
+    paymentMethod: z.enum(["cash"]).optional(),
     redeemPoints: z.number().int().min(0).max(1_000_000_000).optional().default(0),
     notes: z.string().trim().max(500).optional()
   })

@@ -1,22 +1,31 @@
 import { useCallback, useEffect, useState } from "react";
-import { getPurchaseOrderById } from "../../api/purchase.api";
+import { Mail, RotateCw } from "lucide-react";
+import {
+  getPurchaseOrderById,
+  resendPurchaseOrderEmail
+} from "../../api/purchase.api";
 import { formatCurrency } from "../../utils/formatCurrency";
 import { formatDate } from "../../utils/formatDate";
 import { Modal } from "../common/Modal";
 import { LoadingState } from "../common/LoadingState";
 import { ErrorState } from "../common/ErrorState";
 import { Button } from "../common/Button";
+import { Badge } from "../common/Badge";
 import { PoStatusBadge } from "./PoStatusBadge";
 import { DASHBOARD_EVENTS } from "../../constants/dashboardEvents";
 import { useDashboardSync } from "../../providers/RealtimeContext";
+import { useAuthStore } from "../../store/useAuthStore";
 
 export const PurchaseOrderDetailModal = ({
   purchaseOrderId,
   onClose,
-  onReceiveGoods
+  onReceiveGoods,
+  onEmailResent
 }) => {
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
+  const [emailActionMessage, setEmailActionMessage] = useState("");
+  const [resendingEmail, setResendingEmail] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
   const refreshOrder = useCallback(
     () => setRefreshKey((current) => current + 1),
@@ -54,6 +63,27 @@ export const PurchaseOrderDetailModal = ({
 
   const loading = Boolean(purchaseOrderId) && !data && !error;
   const po = data?.purchaseOrder;
+  const isAdmin = useAuthStore((state) => state.user?.role === "Admin");
+  const resendEmail = async () => {
+    if (!po || resendingEmail) return;
+    setResendingEmail(true);
+    setEmailActionMessage("");
+    try {
+      const response = await resendPurchaseOrderEmail(po._id);
+      const updatedPo = response.data.purchaseOrder;
+      setData((current) => ({ ...current, purchaseOrder: updatedPo }));
+      setEmailActionMessage(
+        updatedPo.emailDelivery?.status === "sent"
+          ? `Purchase order emailed to ${updatedPo.emailDelivery.recipient}.`
+          : updatedPo.emailDelivery?.lastError || "Email delivery failed.",
+      );
+      onEmailResent?.();
+    } catch (requestError) {
+      setEmailActionMessage(requestError.message || "Unable to resend the email.");
+    } finally {
+      setResendingEmail(false);
+    }
+  };
 
   return (
     <Modal
@@ -85,6 +115,24 @@ export const PurchaseOrderDetailModal = ({
                   Expected Delivery: {formatDate(po.expectedDeliveryDate)}
                 </p>
               )}
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                <Badge
+                  tone={
+                    po.emailDelivery?.status === "sent"
+                      ? "success"
+                      : po.emailDelivery?.status === "failed"
+                        ? "danger"
+                        : "warning"
+                  }
+                >
+                  Supplier email {po.emailDelivery?.status || "pending"}
+                </Badge>
+                {po.emailDelivery?.recipient && (
+                  <span className="text-xs text-content-muted">
+                    {po.emailDelivery.recipient}
+                  </span>
+                )}
+              </div>
             </div>
             <div className="flex items-center gap-2">
               <PoStatusBadge status={po.status} />
@@ -102,6 +150,36 @@ export const PurchaseOrderDetailModal = ({
                 )}
             </div>
           </div>
+
+          {po.emailDelivery?.lastError && (
+            <p className="text-sm text-danger-700">{po.emailDelivery.lastError}</p>
+          )}
+          {emailActionMessage && (
+            <p
+              role="status"
+              className={`text-sm ${
+                po.emailDelivery?.status === "sent"
+                  ? "text-success-700"
+                  : "text-danger-700"
+              }`}
+            >
+              {emailActionMessage}
+            </p>
+          )}
+          {isAdmin && po.emailDelivery?.status === "failed" && (
+            <Button
+              variant="outline"
+              onClick={resendEmail}
+              disabled={resendingEmail}
+            >
+              {resendingEmail ? (
+                <RotateCw className="h-4 w-4 animate-spin" />
+              ) : (
+                <Mail className="h-4 w-4" />
+              )}
+              {resendingEmail ? "Resending..." : "Resend Purchase Order Email"}
+            </Button>
+          )}
 
           {/* Items */}
           <div className="sm-table-wrap shadow-none">

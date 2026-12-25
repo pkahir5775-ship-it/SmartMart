@@ -389,7 +389,7 @@ export const CouponRedemptionsPage = () => {
                     No coupon redemptions in this date range.
                   </p>
                 ) : (
-                  <div className="overflow-x-auto">
+                  <div className="no-scrollbar overflow-x-auto">
                     <table className="sm-table min-w-[420px]">
                       <thead>
                         <tr>
@@ -452,7 +452,7 @@ export const CouponRedemptionsPage = () => {
                   No coupon records are available.
                 </p>
               ) : (
-                <div className="overflow-x-auto">
+                <div className="no-scrollbar overflow-x-auto">
                   <table className="sm-table min-w-[480px]">
                     <thead>
                       <tr>
@@ -498,7 +498,7 @@ export const CouponRedemptionsPage = () => {
         ) : (
           <section className="overflow-hidden rounded-card border border-outline bg-surface shadow-card">
             <div
-              className="hidden overflow-x-auto lg:block"
+              className="no-scrollbar hidden overflow-x-auto lg:block"
               data-pagination-content="coupon-redemptions"
             >
               <table className="sm-table min-w-[900px]">

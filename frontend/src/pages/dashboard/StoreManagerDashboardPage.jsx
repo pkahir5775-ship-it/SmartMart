@@ -4,12 +4,14 @@ import {
   AlertTriangle,
   ArrowRight,
   Boxes,
+  FileSpreadsheet,
   IndianRupee,
   Package,
   Receipt,
-  Scale,
+  ShoppingBag,
   ShoppingCart,
-  Wallet
+  TrendingUp,
+  Warehouse
 } from "lucide-react";
 import {
   getInventoryOverview,
@@ -56,10 +58,18 @@ const getLast30Days = () => {
 const MANAGER_SHORTCUTS = [
   { to: "/pos", label: "POS Terminal", icon: ShoppingCart },
   { to: "/inventory", label: "Inventory & Batches", icon: Boxes },
-  { to: "/purchases", label: "Purchases & GRN", icon: Wallet },
-  { to: "/stock-valuation", label: "Stock Valuation", icon: Scale },
-  { to: "/gst-report", label: "GST Report", icon: Receipt }
+  { to: "/purchases", label: "Purchases & GRN", icon: ShoppingBag },
+  { to: "/stock-valuation", label: "Stock Valuation", icon: Warehouse },
+  { to: "/gst-report", label: "GST Report", icon: FileSpreadsheet }
 ];
+
+const formatBannerDate = () =>
+  new Intl.DateTimeFormat("en-IN", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric"
+  }).format(new Date());
 
 export const StoreManagerDashboardPage = () => {
   const user = useAuthStore((state) => state.user);
@@ -227,18 +237,19 @@ export const StoreManagerDashboardPage = () => {
   const salesMetrics = salesSummary
     ? [
         {
+          title: "Net Sales",
+          value: formatCurrency(salesSummary.netSales),
+          subtitle: "Gross sales less returns",
+          icon: TrendingUp,
+          tone: "success",
+          featured: true
+        },
+        {
           title: "Gross Sales",
           value: formatCurrency(salesSummary.grossSales),
           subtitle: "Completed sales before returns",
           icon: IndianRupee,
           tone: "primary"
-        },
-        {
-          title: "Net Sales",
-          value: formatCurrency(salesSummary.netSales),
-          subtitle: "Gross sales less returns",
-          icon: IndianRupee,
-          tone: "success"
         },
         {
           title: "Completed Sales",
@@ -252,7 +263,7 @@ export const StoreManagerDashboardPage = () => {
           value: formatCurrency(salesSummary.averageSaleValue),
           subtitle: "Per completed sale",
           icon: ShoppingCart,
-          tone: "primary"
+          tone: "violet"
         },
         {
           title: "Sales Returns",
@@ -265,7 +276,7 @@ export const StoreManagerDashboardPage = () => {
           title: "Tax Collected",
           value: formatCurrency(salesSummary.totalTax),
           subtitle: "Saved sale tax totals",
-          icon: Scale,
+          icon: FileSpreadsheet,
           tone: "success"
         }
       ]
@@ -273,36 +284,50 @@ export const StoreManagerDashboardPage = () => {
 
   return (
     <PageTransition>
-      <div className="mx-auto w-full max-w-7xl space-y-6">
-        <section className="rounded-panel border border-outline bg-surface p-4 shadow-card sm:p-6">
-          <PageHeader
-            title="Store Manager Dashboard"
-            subtitle={`Welcome back, ${user?.name || "Store Manager"}. Monitor store sales, stock health, and incoming restocks.`}
-            className="mb-0"
-            actions={
-              <div className="flex flex-wrap items-center gap-2">
-                <Badge tone="neutral">Last 30 days</Badge>
-                <Badge tone="success">
-                  <span className="inline-flex items-center gap-1.5">
-                    <span className="h-2 w-2 rounded-full bg-success-600" aria-hidden="true" />
-                    Store Operations
-                  </span>
-                </Badge>
-              </div>
-            }
+      <div className="mx-auto w-full max-w-[1440px] space-y-5 sm:space-y-6">
+        <section className="sm-surface-banner p-4 sm:p-6">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -top-20 -right-16 h-56 w-56 rounded-full bg-primary-100/50 blur-3xl"
           />
+          <div className="relative">
+            <PageHeader
+              title="Store Manager Dashboard"
+              subtitle={`Welcome back, ${user?.name || "Store Manager"}. Monitor store sales, stock health, and incoming restocks.`}
+              className="mb-0"
+              actions={
+                <div className="flex flex-wrap items-center gap-2">
+                  <Badge tone="neutral">{formatBannerDate()}</Badge>
+                  <Badge tone="success" dot>
+                    Store Operations
+                  </Badge>
+                  <Link
+                    to="/pos"
+                    className="inline-flex h-10 items-center gap-2 rounded-xl bg-gradient-to-b from-primary-600 to-primary-700 px-4 text-xs font-semibold text-white shadow-[0_1px_2px_rgb(67_56_202_/_0.25),0_6px_14px_-4px_rgb(79_70_229_/_0.45)] ring-1 ring-inset ring-white/15 transition-all hover:from-primary-500 hover:to-primary-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 sm:text-sm"
+                  >
+                    <ShoppingCart className="h-4 w-4" aria-hidden="true" />
+                    Open POS
+                    <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  </Link>
+                </div>
+              }
+            />
 
-          <div className="mt-4 flex flex-wrap gap-2 border-t border-neutral-100 pt-4">
-            {MANAGER_SHORTCUTS.map(({ to, label, icon: Icon }) => (
-              <Link
-                key={to}
-                to={to}
-                className="inline-flex min-h-9 items-center gap-2 rounded-control border border-outline bg-surface-muted px-3 py-1.5 text-xs font-semibold text-neutral-700 transition-colors hover:border-primary-200 hover:bg-primary-50/70 hover:text-primary-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
-              >
-                <Icon className="h-3.5 w-3.5 text-primary-600" aria-hidden="true" />
-                {label}
-              </Link>
-            ))}
+            <div className="no-scrollbar mt-4 flex items-center gap-2 overflow-x-auto border-t border-outline/70 pt-4">
+              <span className="shrink-0 pr-1 text-[10px] font-bold uppercase tracking-[0.1em] text-neutral-400">
+                Quick Access
+              </span>
+              {MANAGER_SHORTCUTS.map(({ to, label, icon: Icon }) => (
+                <Link
+                  key={to}
+                  to={to}
+                  className="group inline-flex min-h-9 shrink-0 items-center gap-2 rounded-xl border border-outline bg-surface/90 px-3 py-1.5 text-xs font-semibold text-neutral-700 shadow-xs transition-all hover:-translate-y-px hover:border-primary-200 hover:bg-primary-50/70 hover:text-primary-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+                >
+                  <Icon className="h-3.5 w-3.5 text-primary-600 transition-transform group-hover:scale-110" aria-hidden="true" />
+                  {label}
+                </Link>
+              ))}
+            </div>
           </div>
         </section>
 
@@ -311,7 +336,7 @@ export const StoreManagerDashboardPage = () => {
             id="manager-sales-title"
             title="Sales performance"
             description="Store sales, returns, and tax totals over the last 30 days."
-            badge={<Badge tone="info">Last 30 days</Badge>}
+            badge={<Badge tone="info" dot>Last 30 days</Badge>}
           />
 
           {salesResult.error ? (
@@ -324,166 +349,197 @@ export const StoreManagerDashboardPage = () => {
               description="There is no sales summary to display for this period."
             />
           ) : (
-            <>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                {salesMetrics.map((metric, idx) => (
-                  <DashboardStatCard key={metric.title} {...metric} delay={idx * 0.03} />
-                ))}
-              </div>
-              <SalesTrendChart
-                data={salesResult.trends}
-                granularity="daily"
-                title="Daily net sales overview"
-                revenueLabel="Net sales"
-              />
-            </>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+              {salesMetrics.map((metric, idx) => (
+                <DashboardStatCard key={metric.title} {...metric} delay={idx * 0.03} />
+              ))}
+            </div>
           )}
         </section>
 
         <section aria-labelledby="manager-inventory-title" className="space-y-4">
           <SectionHeading
             id="manager-inventory-title"
-            title="Inventory & expiry health"
-            description="Live stock levels, reorder alerts, and near-expiry batches."
-            badge={<Badge tone="info">Live inventory</Badge>}
+            title="Revenue trend & inventory health"
+            description="Daily net sales velocity alongside live stock levels, reorder alerts, and near-expiry batches."
+            badge={<Badge tone="info" dot>Live inventory</Badge>}
           />
 
-          {inventoryError ? (
-            <ErrorState message={inventoryError} onRetry={retryAll} />
-          ) : loadingInventory ? (
-            <DashboardSkeleton cards={3} />
-          ) : !inventoryStats ? (
-            <EmptyState
-              title="Inventory overview unavailable"
-              description="There is no inventory summary to display."
-            />
-          ) : (
-            <>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                <DashboardStatCard
-                  title="Total Products"
-                  value={String(inventoryStats.totalProducts)}
-                  subtitle={`${inventoryStats.totalStockUnits ?? 0} total units`}
-                  icon={Package}
-                  tone="success"
-                  delay={0}
+          <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
+            <div className="min-w-0 xl:col-span-8">
+              {salesResult.error ? (
+                <ErrorState message={salesResult.error} onRetry={retryAll} />
+              ) : salesResult.loading ? (
+                <div className="sm-shimmer h-[22rem] rounded-card border border-outline shadow-card" />
+              ) : (
+                <SalesTrendChart
+                  data={salesResult.trends}
+                  granularity="daily"
+                  title="Daily net sales overview"
+                  revenueLabel="Net sales"
                 />
-                <DashboardStatCard
-                  title="Low / Out of Stock"
-                  value={String(lowAndOutCount)}
-                  subtitle={`${inventoryStats.outOfStockCount} out of stock; needs attention`}
-                  icon={AlertTriangle}
-                  tone={lowAndOutCount > 0 ? "warning" : "success"}
-                  delay={0.04}
-                />
-                <NearExpiryCard count={String(inventoryStats.expiringSoonCount ?? 0)} />
-              </div>
+              )}
+            </div>
 
-              <LowStockOverview items={lowStockItems} />
-            </>
-          )}
+            <div className="flex min-w-0 flex-col gap-3 xl:col-span-4">
+              {inventoryError ? (
+                <ErrorState message={inventoryError} onRetry={retryAll} />
+              ) : loadingInventory ? (
+                <div className="space-y-3">
+                  <div className="sm-shimmer h-28 rounded-card border border-outline shadow-card" />
+                  <div className="sm-shimmer h-28 rounded-card border border-outline shadow-card" />
+                  <div className="sm-shimmer h-36 rounded-card border border-outline shadow-card" />
+                </div>
+              ) : !inventoryStats ? (
+                <EmptyState
+                  title="Inventory overview unavailable"
+                  description="There is no inventory summary to display."
+                />
+              ) : (
+                <>
+                  <DashboardStatCard
+                    title="Total Products"
+                    value={String(inventoryStats.totalProducts)}
+                    subtitle={`${inventoryStats.totalStockUnits ?? 0} total units`}
+                    icon={Package}
+                    tone="success"
+                    delay={0}
+                  />
+                  <DashboardStatCard
+                    title="Low / Out of Stock"
+                    value={String(lowAndOutCount)}
+                    subtitle={`${inventoryStats.outOfStockCount} out of stock; needs attention`}
+                    icon={AlertTriangle}
+                    tone={lowAndOutCount > 0 ? "warning" : "success"}
+                    delay={0.04}
+                  />
+                  <NearExpiryCard count={String(inventoryStats.expiringSoonCount ?? 0)} />
+                </>
+              )}
+            </div>
+          </div>
         </section>
 
-        <section aria-labelledby="manager-purchases-title" className="space-y-4">
-          <SectionHeading
-            id="manager-purchases-title"
-            title="Recent purchase orders"
-            description="Latest vendor orders and receiving status."
-            badge={
-              <Link
-                to="/purchases"
-                className="inline-flex min-h-8 items-center gap-1 rounded-control px-2.5 text-xs font-semibold text-primary-700 transition-colors hover:bg-primary-50"
-              >
-                Manage Purchases
-                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-              </Link>
-            }
-          />
+        <section
+          aria-labelledby="manager-purchases-title"
+          className="grid grid-cols-1 gap-4 xl:grid-cols-12"
+        >
+          <div className="min-w-0 xl:col-span-5">
+            {!inventoryError && !loadingInventory && inventoryStats ? (
+              <LowStockOverview items={lowStockItems} />
+            ) : loadingInventory ? (
+              <div className="sm-shimmer h-72 rounded-card border border-outline shadow-card" />
+            ) : null}
+          </div>
 
-          {purchaseResult.error ? (
-            <ErrorState message={purchaseResult.error} onRetry={retryAll} />
-          ) : purchaseResult.loading ? (
-            <div className="rounded-card border border-outline bg-surface">
-              <LoadingState label="Loading recent purchase orders..." />
-            </div>
-          ) : purchaseResult.orders.length === 0 ? (
-            <EmptyState
-              title="No purchase orders yet"
-              description="Create a purchase order in Purchases to restock inventory."
-              action={
+          <div className="min-w-0 space-y-3 xl:col-span-7">
+            <div className="flex h-full flex-col overflow-hidden rounded-card border border-outline bg-surface shadow-card">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-outline/80 px-4 py-3.5 sm:px-5">
+                <div>
+                  <h2 id="manager-purchases-title" className="text-base font-bold tracking-[-0.015em] text-content">
+                    Recent purchase orders
+                  </h2>
+                  <p className="mt-0.5 text-xs text-content-muted">
+                    Latest vendor orders and receiving status.
+                  </p>
+                </div>
                 <Link
                   to="/purchases"
-                  className="inline-flex min-h-9 items-center gap-1.5 rounded-control bg-primary-600 px-3.5 text-xs font-semibold text-white transition-colors hover:bg-primary-700"
+                  className="inline-flex min-h-9 items-center gap-1 rounded-control border border-outline bg-surface px-3 text-xs font-semibold text-primary-700 transition-colors hover:border-primary-200 hover:bg-primary-50"
                 >
-                  Open Purchases
+                  Manage Purchases
                   <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                 </Link>
-              }
-            />
-          ) : (
-            <div className="overflow-hidden rounded-card border border-outline bg-surface shadow-card">
-              <div className="hidden overflow-x-auto md:block">
-                <table className="sm-table">
-                  <thead>
-                    <tr>
-                      <th>PO Number</th>
-                      <th>Supplier</th>
-                      <th>Order Date</th>
-                      <th className="text-right">Total</th>
-                      <th className="text-right">Status</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {purchaseResult.orders.map((po) => (
-                      <tr key={po._id}>
-                        <td className="font-mono text-xs font-semibold text-content">
-                          {po.poNumber}
-                        </td>
-                        <td className="font-medium text-neutral-700">
-                          {po.supplierId?.name || "—"}
-                        </td>
-                        <td className="text-xs text-content-muted">
-                          {formatDate(po.orderDate)}
-                        </td>
-                        <td className="text-right font-semibold text-content tabular-nums">
-                          {formatCurrency(po.totalAmount)}
-                        </td>
-                        <td className="text-right">
-                          <PoStatusBadge status={po.status} />
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
               </div>
 
-              <div className="divide-y divide-neutral-100 md:hidden">
-                {purchaseResult.orders.map((po) => (
-                  <div key={po._id} className="flex items-center justify-between gap-3 p-4">
-                    <div className="min-w-0">
-                      <p className="font-mono text-xs font-semibold text-content">
-                        {po.poNumber}
-                      </p>
-                      <p className="mt-0.5 truncate text-sm font-medium text-neutral-700">
-                        {po.supplierId?.name || "—"}
-                      </p>
-                      <p className="mt-0.5 text-xs text-content-muted">
-                        {formatDate(po.orderDate)}
-                      </p>
-                    </div>
-                    <div className="shrink-0 text-right">
-                      <p className="text-sm font-semibold text-content tabular-nums">
-                        {formatCurrency(po.totalAmount)}
-                      </p>
-                      <div className="mt-1">
-                        <PoStatusBadge status={po.status} />
-                      </div>
-                    </div>
+              {purchaseResult.error ? (
+                <div className="p-4">
+                  <ErrorState message={purchaseResult.error} onRetry={retryAll} />
+                </div>
+              ) : purchaseResult.loading ? (
+                <LoadingState label="Loading recent purchase orders..." />
+              ) : purchaseResult.orders.length === 0 ? (
+                <div className="p-4">
+                  <EmptyState
+                    title="No purchase orders yet"
+                    description="Create a purchase order in Purchases to restock inventory."
+                    action={
+                      <Link
+                        to="/purchases"
+                        className="inline-flex min-h-9 items-center gap-1.5 rounded-control bg-primary-600 px-3.5 text-xs font-semibold text-white transition-colors hover:bg-primary-700"
+                      >
+                        Open Purchases
+                        <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                      </Link>
+                    }
+                  />
+                </div>
+              ) : (
+                <>
+                  <div className="no-scrollbar hidden overflow-x-auto md:block">
+                    <table className="sm-table">
+                      <thead>
+                        <tr>
+                          <th>PO Number</th>
+                          <th>Supplier</th>
+                          <th>Order Date</th>
+                          <th className="text-right">Total</th>
+                          <th className="text-right">Status</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {purchaseResult.orders.map((po) => (
+                          <tr key={po._id}>
+                            <td className="font-mono text-xs font-semibold text-content">
+                              {po.poNumber}
+                            </td>
+                            <td className="font-medium text-neutral-700">
+                              {po.supplierId?.name || "—"}
+                            </td>
+                            <td className="text-xs text-content-muted">
+                              {formatDate(po.orderDate)}
+                            </td>
+                            <td className="text-right font-semibold text-content tabular-nums">
+                              {formatCurrency(po.totalAmount)}
+                            </td>
+                            <td className="text-right">
+                              <PoStatusBadge status={po.status} />
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
                   </div>
-                ))}
-              </div>
+
+                  <div className="divide-y divide-neutral-100 md:hidden">
+                    {purchaseResult.orders.map((po) => (
+                      <div key={po._id} className="flex items-center justify-between gap-3 p-4">
+                        <div className="min-w-0">
+                          <p className="font-mono text-xs font-semibold text-content">
+                            {po.poNumber}
+                          </p>
+                          <p className="mt-0.5 truncate text-sm font-medium text-neutral-700">
+                            {po.supplierId?.name || "—"}
+                          </p>
+                          <p className="mt-0.5 text-xs text-content-muted">
+                            {formatDate(po.orderDate)}
+                          </p>
+                        </div>
+                        <div className="shrink-0 text-right">
+                          <p className="text-sm font-semibold text-content tabular-nums">
+                            {formatCurrency(po.totalAmount)}
+                          </p>
+                          <div className="mt-1">
+                            <PoStatusBadge status={po.status} />
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </>
+              )}
             </div>
-          )}
+          </div>
         </section>
       </div>
     </PageTransition>

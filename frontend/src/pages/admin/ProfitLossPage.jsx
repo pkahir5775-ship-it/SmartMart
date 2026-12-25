@@ -1,8 +1,21 @@
-import { useCallback, useDeferredValue, useEffect, useMemo, useState } from "react";
-import { AnimatePresence, animate, motion, useReducedMotion } from "motion/react";
 import {
-  Area,
-  AreaChart,
+  useCallback,
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
+import { createPortal } from "react-dom";
+import {
+  AnimatePresence,
+  MotionConfig,
+  animate,
+  motion,
+  useReducedMotion,
+} from "motion/react";
+import {
   Bar,
   BarChart,
   CartesianGrid,
@@ -16,25 +29,25 @@ import {
   ResponsiveContainer,
   Tooltip,
   XAxis,
-  YAxis
+  YAxis,
 } from "recharts";
 import {
-  ArrowDownRight,
-  ArrowUpRight,
   CalendarDays,
+  Check,
+  ChevronDown,
+  CircleAlert,
   ChartNoAxesCombined,
   Download,
   FileSpreadsheet,
-  IndianRupee,
   LoaderCircle,
   Pencil,
   Plus,
   RefreshCw,
   Search,
+  SlidersHorizontal,
   Trash2,
-  TrendingDown,
-  TrendingUp,
-  Wallet
+  Wallet,
+  X,
 } from "lucide-react";
 import { useDashboardSync } from "../../providers/RealtimeContext";
 import { DASHBOARD_EVENTS } from "../../constants/dashboardEvents";
@@ -44,7 +57,7 @@ import {
   getExpenses,
   getProfitLossPdf,
   getProfitLossReport,
-  updateExpense
+  updateExpense,
 } from "../../api/profitLoss.api";
 import { Button } from "../../components/common/Button";
 import { ConfirmDialog } from "../../components/common/ConfirmDialog";
@@ -52,7 +65,7 @@ import { EmptyState } from "../../components/common/EmptyState";
 import { ErrorState } from "../../components/common/ErrorState";
 import {
   DashboardSkeleton,
-  TableSkeleton
+  TableSkeleton,
 } from "../../components/common/LoadingState";
 import { Modal } from "../../components/common/Modal";
 import { NoticeBanner } from "../../components/common/NoticeBanner";
@@ -62,7 +75,7 @@ import { Pagination } from "../../components/common/Pagination";
 import { formatCurrency } from "../../utils/formatCurrency";
 import {
   getIndiaFiscalYearStart,
-  getIndiaTodayDate
+  getIndiaTodayDate,
 } from "../../utils/indiaBusinessDate";
 import { createProfitLossWorkbook } from "../../utils/profitLossExcel";
 import "./ProfitLossPage.css";
@@ -76,7 +89,7 @@ const EXPENSE_CATEGORIES = [
   "Transportation",
   "Packaging",
   "Marketing",
-  "Other Expenses"
+  "Other Expenses",
 ];
 
 const PAYMENT_METHODS = [
@@ -85,10 +98,34 @@ const PAYMENT_METHODS = [
   ["card", "Card"],
   ["bank_transfer", "Bank transfer"],
   ["cheque", "Cheque"],
-  ["other", "Other"]
+  ["other", "Other"],
 ];
 
 const inputClass = "sm-input";
+
+// Palette matched to the reference dashboard: teal-blue, gold, brick red,
+// plum, green, slate and a neutral grey. Used for charts and legends only.
+const CHART_COLORS = {
+  blue: "#0b7aa3",
+  gold: "#e3ac1f",
+  red: "#a93b2e",
+  plum: "#8a4a7d",
+  green: "#3ba55d",
+  slate: "#4a5a75",
+  grey: "#b8bcc4",
+  grid: "#e5e9f0",
+  axis: "#4b5563",
+};
+
+const PIE_COLORS = [
+  CHART_COLORS.blue,
+  CHART_COLORS.red,
+  CHART_COLORS.gold,
+  CHART_COLORS.plum,
+  CHART_COLORS.green,
+  CHART_COLORS.slate,
+  CHART_COLORS.grey,
+];
 
 const todayDate = () => getIndiaTodayDate();
 
@@ -100,9 +137,10 @@ const fiscalYearRange = (startYear, today = todayDate()) => {
   const fullYearEnd = `${startYear + 1}-03-31`;
   return {
     dateFrom,
-    dateTo: startYear === currentFiscalYearStart() && today < fullYearEnd
-      ? today
-      : fullYearEnd
+    dateTo:
+      startYear === currentFiscalYearStart() && today < fullYearEnd
+        ? today
+        : fullYearEnd,
   };
 };
 
@@ -120,7 +158,7 @@ const formatExpenseDate = (value) => {
   if (Number.isNaN(date.getTime())) return "—";
   return new Intl.DateTimeFormat("en-IN", {
     dateStyle: "medium",
-    timeZone: "UTC"
+    timeZone: "UTC",
   }).format(date);
 };
 
@@ -128,7 +166,7 @@ const formatMonth = (value) =>
   new Intl.DateTimeFormat("en-IN", {
     month: "short",
     year: "2-digit",
-    timeZone: "UTC"
+    timeZone: "UTC",
   }).format(new Date(`${value}T00:00:00.000Z`));
 
 const compactCurrency = (value) => {
@@ -143,6 +181,16 @@ const compactCurrency = (value) => {
   return `₹${Math.round(amount)}`;
 };
 
+// Display-only ratio used for the margin figures; never sent anywhere.
+const percentOf = (part, whole) => {
+  if (part == null || whole == null) return null;
+  const base = Number(whole);
+  if (!Number.isFinite(base) || base <= 0) return null;
+  return `${((Number(part) / base) * 100).toFixed(1)}%`;
+};
+
+const formatPercentTick = (value) => `${value}%`;
+
 const downloadBlob = (blob, filename) => {
   const url = window.URL.createObjectURL(blob);
   const anchor = document.createElement("a");
@@ -155,89 +203,711 @@ const downloadBlob = (blob, filename) => {
   window.setTimeout(() => window.URL.revokeObjectURL(url), 1000);
 };
 
-const SummaryCard = ({ icon: Icon, title, description, value, tone = "indigo" }) => {
+/* -------------------------------------------------------------------------- */
+/*  Quick ranges popup (date filter shortcut)                                  */
+/* -------------------------------------------------------------------------- */
+
+const isoToUtc = (iso) => new Date(`${iso}T00:00:00.000Z`);
+const utcToIso = (date) => date.toISOString().slice(0, 10);
+const shiftDays = (iso, days) => {
+  const date = isoToUtc(iso);
+  date.setUTCDate(date.getUTCDate() + days);
+  return utcToIso(date);
+};
+const monthStart = (iso) => `${iso.slice(0, 7)}-01`;
+
+const buildQuickRanges = (today) => {
+  const thisMonthStart = monthStart(today);
+  const lastMonthEnd = shiftDays(thisMonthStart, -1);
+  const month = Number(today.slice(5, 7));
+  const quarterStartMonth =
+    month >= 4 ? 4 + 3 * Math.floor((month - 4) / 3) : 1;
+  const quarterStart = `${today.slice(0, 4)}-${String(quarterStartMonth).padStart(2, "0")}-01`;
+  return [
+    {
+      id: "today",
+      label: "Today",
+      hint: "Sales recorded today",
+      dateFrom: today,
+      dateTo: today,
+    },
+    {
+      id: "7d",
+      label: "Last 7 days",
+      hint: "Including today",
+      dateFrom: shiftDays(today, -6),
+      dateTo: today,
+    },
+    {
+      id: "30d",
+      label: "Last 30 days",
+      hint: "Including today",
+      dateFrom: shiftDays(today, -29),
+      dateTo: today,
+    },
+    {
+      id: "month",
+      label: "This month",
+      hint: "Month to date",
+      dateFrom: thisMonthStart,
+      dateTo: today,
+    },
+    {
+      id: "lastMonth",
+      label: "Last month",
+      hint: "Full previous month",
+      dateFrom: monthStart(lastMonthEnd),
+      dateTo: lastMonthEnd,
+    },
+    {
+      id: "quarter",
+      label: "This quarter",
+      hint: "Financial quarter to date",
+      dateFrom: quarterStart,
+      dateTo: today,
+    },
+  ];
+};
+
+const QuickRangeMenu = ({ range, onSelect, disabled }) => {
+  const reducedMotion = useReducedMotion();
+  const [open, setOpen] = useState(false);
+  const wrapperRef = useRef(null);
+  const triggerRef = useRef(null);
+  const options = useMemo(() => buildQuickRanges(todayDate()), []);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const onPointerDown = (event) => {
+      if (wrapperRef.current && !wrapperRef.current.contains(event.target)) {
+        setOpen(false);
+      }
+    };
+    const onKeyDown = (event) => {
+      if (event.key === "Escape") {
+        setOpen(false);
+        triggerRef.current?.focus();
+      }
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("touchstart", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("touchstart", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [open]);
+
+  const choose = (option) => {
+    onSelect({ dateFrom: option.dateFrom, dateTo: option.dateTo });
+    setOpen(false);
+    triggerRef.current?.focus();
+  };
+
+  return (
+    <div ref={wrapperRef} className="relative w-full sm:w-auto">
+      <Button
+        ref={triggerRef}
+        variant="outline"
+        onClick={() => setOpen((current) => !current)}
+        disabled={disabled}
+        aria-haspopup="true"
+        aria-expanded={open}
+        aria-controls="profit-loss-quick-ranges"
+        className="h-[var(--spacing-control)]! w-full sm:w-auto"
+      >
+        <CalendarDays aria-hidden="true" />
+        Quick ranges
+        <ChevronDown
+          aria-hidden="true"
+          className={`transition-transform duration-150 ${open ? "rotate-180" : ""}`}
+        />
+      </Button>
+      <AnimatePresence>
+        {open && (
+          <motion.div
+            key="quick-ranges"
+            id="profit-loss-quick-ranges"
+            role="group"
+            aria-label="Quick date ranges"
+            initial={reducedMotion ? false : { opacity: 0, y: -6, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={
+              reducedMotion ? undefined : { opacity: 0, y: -6, scale: 0.98 }
+            }
+            transition={{ duration: reducedMotion ? 0 : 0.14, ease: "easeOut" }}
+            className="absolute left-0 right-0 top-full z-30 mt-2 origin-top sm:right-auto rounded-card border border-outline bg-surface p-1.5 shadow-overlay sm:w-72 lg:left-auto lg:right-0"
+          >
+            <p className="px-3 pb-1 pt-2 text-xs font-medium text-content-muted">
+              Set the report period
+            </p>
+            <ul className="space-y-0.5">
+              {options.map((option) => {
+                const active =
+                  option.dateFrom === range.dateFrom &&
+                  option.dateTo === range.dateTo;
+                return (
+                  <li key={option.id}>
+                    <button
+                      type="button"
+                      onClick={() => choose(option)}
+                      aria-pressed={active}
+                      className={`flex w-full cursor-pointer items-center justify-between gap-3 rounded-control px-3 py-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 ${
+                        active
+                          ? "bg-primary-50 text-primary-700"
+                          : "text-neutral-700 hover:bg-neutral-50"
+                      }`}
+                    >
+                      <span className="min-w-0">
+                        <span className="block text-sm font-medium">
+                          {option.label}
+                        </span>
+                        <span className="block text-xs text-content-muted">
+                          {option.dateFrom === option.dateTo
+                            ? option.dateFrom
+                            : `${option.dateFrom} to ${option.dateTo}`}
+                        </span>
+                      </span>
+                      {active && (
+                        <Check
+                          className="h-4 w-4 shrink-0"
+                          aria-hidden="true"
+                        />
+                      )}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+};
+
+/* -------------------------------------------------------------------------- */
+/*  Responsive and motion helpers                                             */
+/* -------------------------------------------------------------------------- */
+
+// Matches everything below Tailwind's `sm` breakpoint (phones only).
+const MOBILE_QUERY = "(max-width: 639.98px)";
+
+const subscribeToMobile = (onChange) => {
+  const media = window.matchMedia(MOBILE_QUERY);
+  media.addEventListener("change", onChange);
+  return () => media.removeEventListener("change", onChange);
+};
+
+const useIsMobile = () =>
+  useSyncExternalStore(
+    subscribeToMobile,
+    () => window.matchMedia(MOBILE_QUERY).matches,
+    () => false,
+  );
+
+const EASE_OUT = [0.22, 1, 0.36, 1];
+
+// Fade and slide up. `order` staggers neighbouring elements.
+const reveal = (reducedMotion, order = 0, inView = false) => {
+  const shown = { opacity: 1, y: 0 };
+  return {
+    initial: reducedMotion ? false : { opacity: 0, y: 12 },
+    ...(inView
+      ? { whileInView: shown, viewport: { once: true, amount: 0.05 } }
+      : { animate: shown }),
+    transition: {
+      duration: reducedMotion ? 0 : 0.35,
+      delay: reducedMotion ? 0 : order * 0.06,
+      ease: EASE_OUT,
+    },
+  };
+};
+
+// These use the CSS `translate` / `scale` properties, so they never fight the
+// `transform` that motion writes for the entrance animation.
+const cardHover =
+  "motion-safe:transition-[translate,box-shadow] motion-safe:duration-200 motion-safe:hover:-translate-y-0.5 hover:shadow-overlay";
+const pressable = "motion-safe:active:scale-[0.97]";
+const iconPressable = "motion-safe:transition motion-safe:active:scale-90";
+
+/* -------------------------------------------------------------------------- */
+/*  Mobile filter bottom sheet                                                */
+/* -------------------------------------------------------------------------- */
+
+const FOCUSABLE =
+  'button:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+// Holds a draft copy of the filters. Nothing is requested until Apply.
+const MobileFilterSheet = ({
+  values,
+  fiscalYearOptions,
+  onApply,
+  onReset,
+  onClose,
+}) => {
+  const reducedMotion = useReducedMotion();
+  const [draft, setDraft] = useState(values);
+  const panelRef = useRef(null);
+  const closeRef = useRef(null);
+  const onCloseRef = useRef(onClose);
+  const quickRanges = useMemo(() => buildQuickRanges(todayDate()), []);
+  const invalid = Boolean(
+    draft.dateFrom && draft.dateTo && draft.dateFrom > draft.dateTo,
+  );
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
+
+  useEffect(() => {
+    const previousFocus = document.activeElement;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    closeRef.current?.focus();
+
+    const onKeyDown = (event) => {
+      if (event.key === "Escape") {
+        onCloseRef.current();
+        return;
+      }
+      if (event.key !== "Tab" || !panelRef.current) return;
+      const items = panelRef.current.querySelectorAll(FOCUSABLE);
+      const first = items[0];
+      const last = items[items.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      document.body.style.overflow = previousOverflow;
+      previousFocus?.focus?.();
+    };
+  }, []);
+
+  const update = (changes) =>
+    setDraft((current) => ({ ...current, ...changes }));
+
+  const selectYear = (value) =>
+    update({
+      financialYear: value,
+      ...(value !== "custom" ? fiscalYearRange(Number(value)) : {}),
+    });
+
+  // 16px text stops iOS from zooming the page when a field is focused.
+  const fieldClass = `${inputClass} w-full min-w-0 text-base!`;
+  const labelClass =
+    "block min-w-0 space-y-1.5 text-xs font-medium text-content";
+
+  return (
+    <div className="fixed inset-0 z-[70] flex items-end sm:hidden">
+      <motion.div
+        data-testid="filter-backdrop"
+        className="absolute inset-0 bg-black/45"
+        aria-hidden="true"
+        onClick={onClose}
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        exit={{ opacity: 0 }}
+        transition={{ duration: reducedMotion ? 0 : 0.2 }}
+      />
+      <motion.div
+        ref={panelRef}
+        id="profit-loss-filter-sheet"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="profit-loss-filter-title"
+        className="relative flex max-h-[90dvh] w-full flex-col overflow-hidden rounded-t-2xl border-t border-outline bg-surface shadow-overlay"
+        initial={reducedMotion ? false : { y: "100%" }}
+        animate={{ y: 0 }}
+        exit={reducedMotion ? { opacity: 0 } : { y: "100%" }}
+        transition={{ duration: reducedMotion ? 0 : 0.28, ease: EASE_OUT }}
+      >
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-outline px-4 py-3">
+          <h2
+            id="profit-loss-filter-title"
+            className="text-base font-semibold text-content"
+          >
+            Filters
+          </h2>
+          <button
+            ref={closeRef}
+            type="button"
+            className={`sm-icon-btn ${iconPressable}`}
+            aria-label="Close filters"
+            onClick={onClose}
+          >
+            <X className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </div>
+
+        <form
+          className="flex min-h-0 flex-1 flex-col"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (!invalid) onApply(draft);
+          }}
+        >
+          <div className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-4 py-4">
+            <div className="space-y-3">
+              <p className="text-xs font-semibold text-content">
+                Report period
+              </p>
+              <label className={labelClass}>
+                Financial year
+                <select
+                  className={fieldClass}
+                  value={draft.financialYear}
+                  onChange={(event) => selectYear(event.target.value)}
+                >
+                  {fiscalYearOptions.map((startYear) => (
+                    <option key={startYear} value={String(startYear)}>
+                      FY {startYear}–{String(startYear + 1).slice(-2)}
+                    </option>
+                  ))}
+                  <option value="custom">Custom date range</option>
+                </select>
+              </label>
+              <div className="grid grid-cols-1 gap-3 min-[360px]:grid-cols-2">
+                <label className={labelClass}>
+                  Start date
+                  <input
+                    className={fieldClass}
+                    type="date"
+                    value={draft.dateFrom}
+                    onChange={(event) =>
+                      update({
+                        dateFrom: event.target.value,
+                        financialYear: "custom",
+                      })
+                    }
+                  />
+                </label>
+                <label className={labelClass}>
+                  End date
+                  <input
+                    className={fieldClass}
+                    type="date"
+                    value={draft.dateTo}
+                    onChange={(event) =>
+                      update({
+                        dateTo: event.target.value,
+                        financialYear: "custom",
+                      })
+                    }
+                  />
+                </label>
+              </div>
+              {invalid && (
+                <p role="alert" className="text-xs font-medium text-danger-700">
+                  End date must be on or after start date.
+                </p>
+              )}
+              <div
+                role="group"
+                aria-label="Quick date ranges"
+                className="grid grid-cols-2 gap-2"
+              >
+                {quickRanges.map((option) => {
+                  const active =
+                    option.dateFrom === draft.dateFrom &&
+                    option.dateTo === draft.dateTo;
+                  return (
+                    <button
+                      key={option.id}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() =>
+                        update({
+                          dateFrom: option.dateFrom,
+                          dateTo: option.dateTo,
+                          financialYear: "custom",
+                        })
+                      }
+                      className={`min-h-10 cursor-pointer rounded-control border px-3 py-2 text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 ${pressable} ${
+                        active
+                          ? "border-primary-100 bg-primary-50 text-primary-700"
+                          : "border-outline text-neutral-700"
+                      }`}
+                    >
+                      {option.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="space-y-3 border-t border-outline pt-4">
+              <p className="text-xs font-semibold text-content">
+                Operating expenses
+              </p>
+              <label className={labelClass}>
+                Search expenses
+                <input
+                  className={fieldClass}
+                  type="search"
+                  placeholder="Search title, vendor, or reference"
+                  value={draft.search}
+                  onChange={(event) => update({ search: event.target.value })}
+                />
+              </label>
+              <label className={labelClass}>
+                Category
+                <select
+                  className={fieldClass}
+                  value={draft.category}
+                  onChange={(event) => update({ category: event.target.value })}
+                >
+                  <option value="all">All categories</option>
+                  {EXPENSE_CATEGORIES.map((category) => (
+                    <option key={category} value={category}>
+                      {category}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+          </div>
+
+          <div className="grid shrink-0 grid-cols-2 gap-3 border-t border-outline px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={onReset}
+              className={`w-full ${pressable}`}
+            >
+              Reset Filters
+            </Button>
+            <Button
+              type="submit"
+              disabled={invalid}
+              className={`w-full ${pressable}`}
+            >
+              Apply Filters
+            </Button>
+          </div>
+        </form>
+      </motion.div>
+    </div>
+  );
+};
+
+/* -------------------------------------------------------------------------- */
+/*  KPI cards                                                                  */
+/* -------------------------------------------------------------------------- */
+
+const useAnimatedCurrency = (value) => {
   const reducedMotion = useReducedMotion();
   const [displayValue, setDisplayValue] = useState(currencyText(value));
-  const isProfit = title === "Gross Profit" || title === "Net Profit / Loss";
-  const isLoss = isProfit && typeof value === "number" && value < 0;
-  const tones = {
-    indigo: "bg-primary-50 text-primary-700 ring-primary-200/80",
-    violet: "bg-violet-50 text-violet-700 ring-violet-200/80",
-    emerald: "bg-success-50 text-success-700 ring-success-200/80",
-    rose: "bg-danger-50 text-danger-700 ring-danger-200/80",
-    amber: "bg-warning-50 text-warning-700 ring-warning-200/80",
-    blue: "bg-sky-50 text-sky-700 ring-sky-200/80"
-  };
 
   useEffect(() => {
     if (value == null || reducedMotion) return undefined;
     const controls = animate(0, Number(value), {
       duration: 0.65,
       ease: "easeOut",
-      onUpdate: (current) => setDisplayValue(formatCurrency(current))
+      onUpdate: (current) => setDisplayValue(formatCurrency(current)),
     });
     return () => controls.stop();
   }, [reducedMotion, value]);
-  const shownValue =
-    value == null
-      ? "Unavailable"
-      : reducedMotion
-        ? formatCurrency(Number(value))
-        : displayValue;
+
+  if (value == null) return "Unavailable";
+  return reducedMotion ? formatCurrency(Number(value)) : displayValue;
+};
+
+const KpiCard = ({ label, value, text, signed, order }) => {
+  const reducedMotion = useReducedMotion();
+  const animated = useAnimatedCurrency(text === undefined ? value : null);
+  const shown = text !== undefined ? text : animated;
+  const unavailable = text === undefined && value == null;
+  const negative = typeof value === "number" && value < 0;
+
+  let tone = "text-content";
+  if (unavailable) tone = "text-neutral-500";
+  else if (signed && text === undefined) {
+    tone = negative ? "text-danger-700" : "text-success-700";
+  }
 
   return (
     <motion.article
-      initial={reducedMotion ? false : { opacity: 0, y: 10 }}
-      animate={{ opacity: 1, y: 0 }}
-      whileHover={reducedMotion ? undefined : { y: -2 }}
-      transition={{ duration: reducedMotion ? 0 : 0.22 }}
-      className="flex min-h-36 min-w-0 flex-col justify-between rounded-card border border-outline bg-surface p-4 shadow-card transition-shadow hover:shadow-[var(--shadow-card-hover)] sm:p-5"
+      {...reveal(reducedMotion, order)}
+      className={`flex h-full min-h-24 min-w-0 flex-col justify-center rounded-card border border-outline bg-surface p-4 shadow-card sm:p-5 ${cardHover}`}
     >
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-xs font-medium text-content-muted">{title}</p>
-          <p
-            className={`mt-2 break-words text-xl font-bold tracking-tight tabular-nums sm:text-2xl ${
-              isLoss ? "text-danger-700" : isProfit ? "text-success-700" : "text-content"
-            }`}
-            aria-label={`${title}: ${shownValue}`}
-          >
-            {shownValue}
-          </p>
-        </div>
-        <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ring-1 ${tones[tone]}`}>
-          <Icon className="h-5 w-5" aria-hidden="true" />
-        </span>
-      </div>
-      <div className="mt-2 flex items-center gap-1.5 text-[11px] leading-relaxed text-content-muted">
-        {isProfit && value != null ? (
-          isLoss ? (
-            <ArrowDownRight className="h-3.5 w-3.5 shrink-0 text-danger-600" aria-hidden="true" />
-          ) : (
-            <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-success-600" aria-hidden="true" />
-          )
-        ) : null}
-        <span>{description}</span>
-      </div>
+      <p className="text-sm leading-5 text-content-muted">{label}</p>
+      <p
+        className={`mt-1.5 [overflow-wrap:anywhere] text-2xl max-sm:text-xl leading-8 font-bold tracking-tight tabular-nums ${tone}`}
+        aria-label={`${label}: ${shown}`}
+      >
+        {shown}
+      </p>
     </motion.article>
   );
 };
 
-const ChartPanel = ({ title, subtitle, children }) => (
-  <section className="min-w-0 overflow-hidden rounded-card border border-outline bg-surface p-4 shadow-card sm:p-5">
-    <div className="mb-4">
-      <h2 className="text-sm font-semibold text-content sm:text-base">{title}</h2>
-      <p className="mt-1 text-xs text-content-muted">{subtitle}</p>
+/* -------------------------------------------------------------------------- */
+/*  Statement: the eight figures, laid out the way an accountant reads them    */
+/* -------------------------------------------------------------------------- */
+
+const StatementRow = ({ label, hint, value, deduction, emphasis, signed }) => {
+  const unavailable = value == null;
+  const negative = typeof value === "number" && value < 0;
+  const shown = unavailable
+    ? "Unavailable"
+    : deduction && Number(value) > 0
+      ? `− ${formatCurrency(Number(value))}`
+      : formatCurrency(Number(value));
+
+  let valueTone = "text-content";
+  if (unavailable) valueTone = "text-neutral-500";
+  else if (signed)
+    valueTone = negative ? "text-danger-700" : "text-success-700";
+  else if (deduction) valueTone = "text-neutral-700";
+
+  return (
+    <li
+      className={`flex items-baseline justify-between gap-4 px-4 py-3 sm:px-5 ${
+        emphasis ? "bg-surface-muted" : ""
+      }`}
+    >
+      <div className="min-w-0">
+        <p
+          className={`text-sm ${
+            emphasis
+              ? "font-semibold text-content"
+              : "font-medium text-neutral-700"
+          }`}
+        >
+          {label}
+        </p>
+        <p className="mt-0.5 text-xs leading-relaxed text-content-muted">
+          {hint}
+        </p>
+      </div>
+      <p
+        className={`shrink-0 text-right tabular-nums ${valueTone} ${
+          emphasis ? "text-base font-bold sm:text-lg" : "text-sm font-semibold"
+        }`}
+        aria-label={`${label}: ${shown}`}
+      >
+        {shown}
+      </p>
+    </li>
+  );
+};
+
+const StatementPanel = ({ summary, reducedMotion }) => (
+  <motion.section
+    {...reveal(reducedMotion, 0, true)}
+    aria-label="Profit and loss summary"
+    className="min-w-0 overflow-hidden rounded-card border border-outline bg-surface shadow-card"
+  >
+    <div className="border-b border-outline px-4 py-4 sm:px-5">
+      <h2 className="text-base font-semibold leading-6 text-content">
+        Profit and loss statement
+      </h2>
+      <p className="mt-1 text-xs leading-5 text-content-muted">
+        From sales to net result. Deductions are shown with a minus sign.
+      </p>
     </div>
-    {children}
-  </section>
+    <ul className="divide-y divide-outline">
+      <StatementRow
+        label="Total revenue"
+        hint="Sales before discounts, returns, and GST"
+        value={summary.totalRevenue}
+      />
+      <StatementRow
+        label="Sales returns"
+        hint="Accepted returns, excluding GST"
+        value={summary.salesReturns}
+        deduction
+      />
+      <StatementRow
+        label="Total discounts"
+        hint="Recorded sale and coupon discounts"
+        value={summary.totalDiscounts}
+        deduction
+      />
+      <StatementRow
+        label="Net revenue"
+        hint="Revenue less returns and discounts"
+        value={summary.netRevenue}
+        emphasis
+      />
+      <StatementRow
+        label="Cost of goods sold"
+        hint="Original batch costs, net of returned goods"
+        value={summary.costOfGoodsSold}
+        deduction
+      />
+      <StatementRow
+        label="Gross profit"
+        hint="Net revenue less cost of goods sold"
+        value={summary.grossProfit}
+        emphasis
+        signed
+      />
+      <StatementRow
+        label="Operating expenses"
+        hint="Recorded expenses in the selected period"
+        value={summary.operatingExpenses}
+        deduction
+      />
+      <StatementRow
+        label="Net profit / loss"
+        hint="Gross profit less operating expenses"
+        value={summary.netProfit}
+        emphasis
+        signed
+      />
+    </ul>
+  </motion.section>
+);
+
+/* -------------------------------------------------------------------------- */
+/*  Charts                                                                     */
+/* -------------------------------------------------------------------------- */
+
+const ChartPanel = ({ title, subtitle, children, order = 0 }) => {
+  const reducedMotion = useReducedMotion();
+
+  return (
+    <motion.section
+      {...reveal(reducedMotion, order, true)}
+      className={`flex h-full min-w-0 flex-col overflow-hidden rounded-card border border-outline bg-surface p-4 shadow-card sm:p-5 ${cardHover}`}
+    >
+      <div className="mb-4">
+        <h2 className="text-base font-semibold leading-6 text-content">
+          {title}
+        </h2>
+        <p className="mt-1 text-xs leading-5 text-content-muted">{subtitle}</p>
+      </div>
+      {children}
+    </motion.section>
+  );
+};
+
+// Fills the remaining height of its panel so neighbouring cards line up.
+const ChartBox = ({ children, className = "min-h-64 flex-1 sm:min-h-72" }) => (
+  <div className={`relative min-w-0 ${className}`}>
+    <div className="absolute inset-0">{children}</div>
+  </div>
 );
 
 const ChartEmpty = ({ description }) => (
-  <div className="flex h-64 items-center justify-center rounded-xl bg-surface-muted px-4 text-center text-sm text-content-muted">
+  <div className="flex min-h-64 flex-1 items-center justify-center rounded-control bg-surface-muted px-4 text-center text-sm text-content-muted sm:min-h-72">
     {description}
   </div>
 );
+
+/* -------------------------------------------------------------------------- */
+/*  Expense dialog and rows                                                    */
+/* -------------------------------------------------------------------------- */
 
 const ExpenseDialog = ({
   isOpen,
@@ -245,8 +915,9 @@ const ExpenseDialog = ({
   onClose,
   onSubmit,
   saving,
-  error
+  error,
 }) => {
+  const reducedMotion = useReducedMotion();
   const [form, setForm] = useState(() => ({
     title: expense?.title || "",
     category: expense?.category || EXPENSE_CATEGORIES[0],
@@ -257,7 +928,7 @@ const ExpenseDialog = ({
     paymentMethod: expense?.paymentMethod || "cash",
     paidTo: expense?.paidTo || "",
     referenceNumber: expense?.referenceNumber || "",
-    description: expense?.description || ""
+    description: expense?.description || "",
   }));
 
   const updateField = (field, value) =>
@@ -272,105 +943,158 @@ const ExpenseDialog = ({
       centered
     >
       <form
-        className="max-h-[70dvh] space-y-4 overflow-y-auto pr-1"
+        className="max-h-[70dvh] space-y-4 overflow-x-hidden overflow-y-auto overscroll-contain pr-1 max-sm:[&_input]:text-base! max-sm:[&_select]:text-base! max-sm:[&_textarea]:text-base! [&_fieldset]:min-w-0 [&_label]:min-w-0"
         onSubmit={(event) => {
           event.preventDefault();
           onSubmit(form);
         }}
       >
-        <div className="grid gap-4 sm:grid-cols-2">
-          <label className="space-y-1.5 text-xs font-medium text-content sm:col-span-2">
-            Expense title
-            <input
-              className={inputClass}
-              value={form.title}
-              onChange={(event) => updateField("title", event.target.value)}
-              maxLength={120}
-              required
-              autoFocus
-            />
-          </label>
-          <label className="space-y-1.5 text-xs font-medium text-content">
-            Category
-            <select
-              className={inputClass}
-              value={form.category}
-              onChange={(event) => updateField("category", event.target.value)}
-              required
+        <fieldset className="space-y-4" disabled={saving}>
+          <legend className="text-xs font-semibold text-content">
+            What was it for?
+          </legend>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <label className="space-y-1.5 text-xs font-medium text-content sm:col-span-2">
+              Expense title
+              <input
+                className={inputClass}
+                value={form.title}
+                onChange={(event) => updateField("title", event.target.value)}
+                maxLength={120}
+                required
+                autoFocus
+              />
+            </label>
+            <label className="space-y-1.5 text-xs font-medium text-content">
+              Category
+              <select
+                className={inputClass}
+                value={form.category}
+                onChange={(event) =>
+                  updateField("category", event.target.value)
+                }
+                required
+              >
+                {EXPENSE_CATEGORIES.map((category) => (
+                  <option key={category} value={category}>
+                    {category}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="space-y-1.5 text-xs font-medium text-content">
+              Amount (INR)
+              <input
+                className={inputClass}
+                type="number"
+                min="0.01"
+                step="0.01"
+                inputMode="decimal"
+                value={form.amount}
+                onChange={(event) => updateField("amount", event.target.value)}
+                required
+              />
+            </label>
+            <label className="space-y-1.5 text-xs font-medium text-content">
+              Expense date
+              <input
+                className={inputClass}
+                type="date"
+                value={form.expenseDate}
+                onChange={(event) =>
+                  updateField("expenseDate", event.target.value)
+                }
+                required
+              />
+            </label>
+          </div>
+        </fieldset>
+
+        <fieldset
+          className="space-y-4 border-t border-outline pt-4"
+          disabled={saving}
+        >
+          <legend className="text-xs font-semibold text-content">
+            How it was paid
+          </legend>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <label className="space-y-1.5 text-xs font-medium text-content">
+              Payment method
+              <select
+                className={inputClass}
+                value={form.paymentMethod}
+                onChange={(event) =>
+                  updateField("paymentMethod", event.target.value)
+                }
+              >
+                {PAYMENT_METHODS.map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="space-y-1.5 text-xs font-medium text-content">
+              Paid to / vendor
+              <input
+                className={inputClass}
+                value={form.paidTo}
+                onChange={(event) => updateField("paidTo", event.target.value)}
+                maxLength={120}
+              />
+            </label>
+            <label className="space-y-1.5 text-xs font-medium text-content sm:col-span-2">
+              Reference number
+              <input
+                className={inputClass}
+                value={form.referenceNumber}
+                onChange={(event) =>
+                  updateField("referenceNumber", event.target.value)
+                }
+                maxLength={80}
+              />
+            </label>
+            <label className="space-y-1.5 text-xs font-medium text-content sm:col-span-2">
+              Description / notes
+              <textarea
+                className={`${inputClass} min-h-20 resize-y py-2`}
+                value={form.description}
+                onChange={(event) =>
+                  updateField("description", event.target.value)
+                }
+                maxLength={500}
+              />
+            </label>
+          </div>
+        </fieldset>
+
+        <AnimatePresence initial={false}>
+          {error && (
+            <motion.p
+              key="expense-form-error"
+              role="alert"
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: "auto" }}
+              exit={{ opacity: 0, height: 0 }}
+              transition={{ duration: reducedMotion ? 0 : 0.16 }}
+              className="overflow-hidden rounded-control border border-danger-200 bg-danger-50 px-3 py-2 text-xs font-medium text-danger-700"
             >
-              {EXPENSE_CATEGORIES.map((category) => (
-                <option key={category} value={category}>{category}</option>
-              ))}
-            </select>
-          </label>
-          <label className="space-y-1.5 text-xs font-medium text-content">
-            Amount (INR)
-            <input
-              className={inputClass}
-              type="number"
-              min="0.01"
-              step="0.01"
-              value={form.amount}
-              onChange={(event) => updateField("amount", event.target.value)}
-              required
-            />
-          </label>
-          <label className="space-y-1.5 text-xs font-medium text-content">
-            Expense date
-            <input
-              className={inputClass}
-              type="date"
-              value={form.expenseDate}
-              onChange={(event) => updateField("expenseDate", event.target.value)}
-              required
-            />
-          </label>
-          <label className="space-y-1.5 text-xs font-medium text-content">
-            Payment method
-            <select
-              className={inputClass}
-              value={form.paymentMethod}
-              onChange={(event) => updateField("paymentMethod", event.target.value)}
-            >
-              {PAYMENT_METHODS.map(([value, label]) => (
-                <option key={value} value={value}>{label}</option>
-              ))}
-            </select>
-          </label>
-          <label className="space-y-1.5 text-xs font-medium text-content">
-            Paid to / vendor
-            <input
-              className={inputClass}
-              value={form.paidTo}
-              onChange={(event) => updateField("paidTo", event.target.value)}
-              maxLength={120}
-            />
-          </label>
-          <label className="space-y-1.5 text-xs font-medium text-content">
-            Reference number
-            <input
-              className={inputClass}
-              value={form.referenceNumber}
-              onChange={(event) => updateField("referenceNumber", event.target.value)}
-              maxLength={80}
-            />
-          </label>
-          <label className="space-y-1.5 text-xs font-medium text-content sm:col-span-2">
-            Description / notes
-            <textarea
-              className={`${inputClass} min-h-20 resize-y py-2`}
-              value={form.description}
-              onChange={(event) => updateField("description", event.target.value)}
-              maxLength={500}
-            />
-          </label>
-        </div>
-        {error && <p role="alert" className="text-xs font-medium text-danger-700">{error}</p>}
-        <div className="flex flex-col-reverse gap-2 border-t border-outline pt-4 sm:flex-row sm:justify-end">
-          <Button variant="outline" type="button" onClick={onClose} disabled={saving}>
+              {error}
+            </motion.p>
+          )}
+        </AnimatePresence>
+
+        <div className="flex flex-col-reverse gap-3 border-t border-outline pt-4 sm:flex-row sm:justify-end">
+          <Button
+            variant="outline"
+            type="button"
+            onClick={onClose}
+            disabled={saving}
+            className={pressable}
+          >
             Cancel
           </Button>
-          <Button type="submit" disabled={saving}>
+          <Button type="submit" disabled={saving} className={pressable}>
             {saving && <LoaderCircle className="h-4 w-4 animate-spin" />}
             {expense ? "Save changes" : "Add expense"}
           </Button>
@@ -380,6 +1104,12 @@ const ExpenseDialog = ({
   );
 };
 
+const CategoryChip = ({ children }) => (
+  <span className="inline-flex max-w-full items-center rounded-full bg-primary-50 px-2.5 py-0.5 text-[11px] font-medium text-primary-700 ring-1 ring-primary-100">
+    <span className="truncate">{children}</span>
+  </span>
+);
+
 const ExpenseRow = ({ expense, onEdit, onDelete, reducedMotion }) => (
   <motion.tr
     initial={reducedMotion ? false : { opacity: 0 }}
@@ -388,26 +1118,38 @@ const ExpenseRow = ({ expense, onEdit, onDelete, reducedMotion }) => (
     transition={{ duration: reducedMotion ? 0 : 0.16 }}
   >
     <td>
-      <p className="font-medium text-content">{expense.title}</p>
+      <p className="truncate font-medium text-content" title={expense.title}>
+        {expense.title}
+      </p>
       {expense.description && (
-        <p className="mt-0.5 max-w-xs truncate text-xs text-content-muted">
+        <p
+          className="mt-0.5 truncate text-xs text-content-muted"
+          title={expense.description}
+        >
           {expense.description}
         </p>
       )}
     </td>
-    <td className="text-content-muted">{expense.category}</td>
+    <td>
+      <CategoryChip>{expense.category}</CategoryChip>
+    </td>
     <td className="whitespace-nowrap text-content-muted">
       {formatExpenseDate(expense.expenseDate)}
     </td>
     <td className="text-right font-semibold whitespace-nowrap tabular-nums text-content">
       {formatCurrency(expense.amount)}
     </td>
-    <td className="text-content-muted">{expense.paidTo || "—"}</td>
+    <td
+      className="truncate text-content-muted"
+      title={expense.paidTo || undefined}
+    >
+      {expense.paidTo || "—"}
+    </td>
     <td>
-      <div className="flex justify-end gap-1.5">
+      <div className="flex items-center justify-end gap-2">
         <button
           type="button"
-          className="sm-icon-btn"
+          className={`sm-icon-btn ${iconPressable}`}
           aria-label={`Edit ${expense.title}`}
           onClick={() => onEdit(expense)}
         >
@@ -415,7 +1157,7 @@ const ExpenseRow = ({ expense, onEdit, onDelete, reducedMotion }) => (
         </button>
         <button
           type="button"
-          className="sm-icon-btn text-danger-700 hover:border-danger-200 hover:bg-danger-50"
+          className={`sm-icon-btn text-danger-700 hover:border-danger-200 hover:bg-danger-50 ${iconPressable}`}
           aria-label={`Delete ${expense.title}`}
           onClick={() => onDelete(expense)}
         >
@@ -426,8 +1168,14 @@ const ExpenseRow = ({ expense, onEdit, onDelete, reducedMotion }) => (
   </motion.tr>
 );
 
+/* -------------------------------------------------------------------------- */
+/*  Page                                                                       */
+/* -------------------------------------------------------------------------- */
+
 export const ProfitLossPage = () => {
   const reducedMotion = useReducedMotion();
+  const isMobile = useIsMobile();
+  const [filterSheetOpen, setFilterSheetOpen] = useState(false);
   const initialFiscalYear = String(currentFiscalYearStart());
   const [range, setRange] = useState(initialRange);
   const [financialYear, setFinancialYear] = useState(initialFiscalYear);
@@ -436,13 +1184,13 @@ export const ProfitLossPage = () => {
   const [reportResult, setReportResult] = useState({
     key: "",
     report: null,
-    error: ""
+    error: "",
   });
   const [expenseResult, setExpenseResult] = useState({
     key: "",
     expenses: [],
     pagination: { page: 1, totalPages: 1, total: 0 },
-    error: ""
+    error: "",
   });
   const [expenseSearch, setExpenseSearch] = useState("");
   const deferredSearch = useDeferredValue(expenseSearch);
@@ -459,7 +1207,7 @@ export const ProfitLossPage = () => {
   const [exportError, setExportError] = useState("");
 
   const invalidDateRange = Boolean(
-    range.dateFrom && range.dateTo && range.dateFrom > range.dateTo
+    range.dateFrom && range.dateTo && range.dateFrom > range.dateTo,
   );
   const reportKey = `${JSON.stringify(range)}:${refreshKey}`;
   const expenseQuery = useMemo(
@@ -469,19 +1217,19 @@ export const ProfitLossPage = () => {
       category: expenseCategory,
       page: expensePage,
       limit: 10,
-      refreshKey: expenseRefreshKey
+      refreshKey: expenseRefreshKey,
     }),
-    [deferredSearch, expenseCategory, expensePage, expenseRefreshKey, range]
+    [deferredSearch, expenseCategory, expensePage, expenseRefreshKey, range],
   );
   const expenseKey = JSON.stringify(expenseQuery);
 
   const refreshReport = useCallback(
     () => setRefreshKey((current) => current + 1),
-    []
+    [],
   );
   useDashboardSync(
     [DASHBOARD_EVENTS.SALES_CHANGED, DASHBOARD_EVENTS.SALES_RETURNS_CHANGED],
-    refreshReport
+    refreshReport,
   );
 
   useEffect(() => {
@@ -493,7 +1241,7 @@ export const ProfitLossPage = () => {
         setReportResult({
           key: reportKey,
           report: response.data,
-          error: ""
+          error: "",
         });
       })
       .catch((error) => {
@@ -501,7 +1249,7 @@ export const ProfitLossPage = () => {
         setReportResult({
           key: reportKey,
           report: null,
-          error: errorText(error, "Unable to load the P&L report.")
+          error: errorText(error, "Unable to load the P&L report."),
         });
       });
     return () => {
@@ -510,7 +1258,8 @@ export const ProfitLossPage = () => {
   }, [invalidDateRange, range, reportKey]);
 
   useEffect(() => {
-    if (invalidDateRange) return undefined;
+    // Wait for the deferred search to catch up, to avoid a stale extra request.
+    if (invalidDateRange || deferredSearch !== expenseSearch) return undefined;
     let active = true;
     const params = {
       dateFrom: expenseQuery.dateFrom,
@@ -518,7 +1267,7 @@ export const ProfitLossPage = () => {
       search: expenseQuery.search,
       category: expenseQuery.category,
       page: expenseQuery.page,
-      limit: expenseQuery.limit
+      limit: expenseQuery.limit,
     };
     getExpenses(params)
       .then((response) => {
@@ -529,9 +1278,9 @@ export const ProfitLossPage = () => {
           pagination: response.data.pagination || {
             page: expensePage,
             totalPages: 1,
-            total: 0
+            total: 0,
           },
-          error: ""
+          error: "",
         });
       })
       .catch((error) => {
@@ -540,13 +1289,20 @@ export const ProfitLossPage = () => {
           key: expenseKey,
           expenses: [],
           pagination: { page: expensePage, totalPages: 1, total: 0 },
-          error: errorText(error, "Unable to load operating expenses.")
+          error: errorText(error, "Unable to load operating expenses."),
         });
       });
     return () => {
       active = false;
     };
-  }, [expenseKey, expensePage, expenseQuery, invalidDateRange]);
+  }, [
+    deferredSearch,
+    expenseKey,
+    expensePage,
+    expenseQuery,
+    expenseSearch,
+    invalidDateRange,
+  ]);
 
   const report = reportResult.key === reportKey ? reportResult.report : null;
   const reportLoading = !invalidDateRange && reportResult.key !== reportKey;
@@ -572,6 +1328,41 @@ export const ProfitLossPage = () => {
       setRange(fiscalYearRange(Number(value)));
     }
   };
+
+  const closeFilterSheet = useCallback(() => setFilterSheetOpen(false), []);
+
+  // Close the sheet if the screen grows past phone width (e.g. on rotation).
+  if (filterSheetOpen && !isMobile) setFilterSheetOpen(false);
+
+  // Only changed values are written, so unchanged filters trigger no requests.
+  const applyFilters = (next) => {
+    if (next.dateFrom !== range.dateFrom || next.dateTo !== range.dateTo) {
+      setRange({ dateFrom: next.dateFrom, dateTo: next.dateTo });
+    }
+    setFinancialYear(next.financialYear);
+    if (next.search !== expenseSearch || next.category !== expenseCategory) {
+      setExpenseSearch(next.search);
+      setExpenseCategory(next.category);
+      setExpensePage(1);
+    }
+    setFilterSheetOpen(false);
+  };
+
+  const resetFilters = () =>
+    applyFilters({
+      ...initialRange(),
+      financialYear: initialFiscalYear,
+      search: "",
+      category: "all",
+    });
+
+  const defaultRange = initialRange();
+  const activeFilterCount = [
+    range.dateFrom !== defaultRange.dateFrom ||
+      range.dateTo !== defaultRange.dateTo,
+    expenseSearch.trim() !== "",
+    expenseCategory !== "all",
+  ].filter(Boolean).length;
 
   const openNewExpense = () => {
     setEditingExpense(null);
@@ -642,9 +1433,9 @@ export const ProfitLossPage = () => {
       const buffer = await workbook.xlsx.writeBuffer();
       downloadBlob(
         new Blob([buffer], {
-          type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+          type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         }),
-        `SmartMart-Profit-Loss-${range.dateFrom}-to-${range.dateTo}.xlsx`
+        `SmartMart-Profit-Loss-${range.dateFrom}-to-${range.dateTo}.xlsx`,
       );
     } catch (error) {
       setExportError(errorText(error, "Unable to create the Excel export."));
@@ -660,7 +1451,7 @@ export const ProfitLossPage = () => {
       const blob = await getProfitLossPdf(range);
       downloadBlob(
         blob,
-        `SmartMart-Profit-Loss-${range.dateFrom}-to-${range.dateTo}.pdf`
+        `SmartMart-Profit-Loss-${range.dateFrom}-to-${range.dateTo}.pdf`,
       );
     } catch (error) {
       setExportError(errorText(error, "Unable to download the PDF export."));
@@ -671,546 +1462,901 @@ export const ProfitLossPage = () => {
 
   const fiscalYearOptions = Array.from(
     { length: 6 },
-    (_value, index) => currentFiscalYearStart() - index
+    (_value, index) => currentFiscalYearStart() - index,
   );
   const hasActivity = Boolean(
     report &&
-      (summary.totalRevenue ||
-        summary.salesReturns ||
-        summary.totalDiscounts ||
-        summary.operatingExpenses)
+    (summary.totalRevenue ||
+      summary.salesReturns ||
+      summary.totalDiscounts ||
+      summary.operatingExpenses),
   );
-  const chartColors = ["#4f46e5", "#0ea5e9", "#10b981", "#f59e0b", "#8b5cf6", "#f43f5e"];
   const chartTooltip = (value, name) => [
     value == null ? "Unavailable" : formatCurrency(Number(value)),
-    name
+    name,
   ];
+  const comboTooltip = (value, name) =>
+    name === "Net margin"
+      ? [value == null ? "Unavailable" : `${value}%`, name]
+      : chartTooltip(value, name);
+  const monthlyChart = (report?.monthly || []).map((entry) => ({
+    ...entry,
+    margin:
+      entry.netProfit == null || !(Number(entry.revenue) > 0)
+        ? null
+        : Number(
+            ((Number(entry.netProfit) / Number(entry.revenue)) * 100).toFixed(
+              1,
+            ),
+          ),
+  }));
   const chartTooltipStyle = {
     borderRadius: 12,
-    borderColor: "#e2e8f0",
+    borderColor: CHART_COLORS.grid,
     fontSize: 12,
-    boxShadow: "0 8px 24px -8px rgb(15 23 42 / 0.12)"
+    boxShadow: "0 8px 24px -8px rgb(15 23 42 / 0.12)",
   };
+  const axisTick = { fontSize: 11, fill: CHART_COLORS.axis };
+  const axisTickSmall = { fontSize: 10, fill: CHART_COLORS.axis };
 
   return (
-    <PageTransition>
-      <div className="mx-auto w-full max-w-[1480px] space-y-5 sm:space-y-6">
-        <PageHeader
-          title="Profit & Loss Report"
-          subtitle="A transparent view of revenue, recorded costs, and operating expenses."
-          actions={
-            <>
-              <Button
-                variant="outline"
-                onClick={exportPdf}
-                disabled={!report || reportLoading || Boolean(exporting)}
-              >
-                {exporting === "pdf" ? (
-                  <LoaderCircle className="animate-spin" />
-                ) : (
-                  <Download />
-                )}
-                Export PDF
-              </Button>
-              <Button
-                variant="outline"
-                onClick={exportExcel}
-                disabled={!report || reportLoading || Boolean(exporting)}
-              >
-                {exporting === "excel" ? (
-                  <LoaderCircle className="animate-spin" />
-                ) : (
-                  <FileSpreadsheet />
-                )}
-                Export Excel
-              </Button>
-            </>
-          }
-        />
-
-        <section className="sm-filter-bar">
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(180px,0.8fr)_minmax(160px,1fr)_minmax(160px,1fr)_auto] lg:items-end">
-            <label className="space-y-1.5 text-xs font-medium text-content">
-              <span className="inline-flex items-center gap-1.5">
-                <CalendarDays className="h-3.5 w-3.5 text-content-muted" />
-                Financial year
-              </span>
-              <select
-                className={inputClass}
-                value={financialYear}
-                onChange={(event) => selectFiscalYear(event.target.value)}
-                aria-label="Financial year"
-              >
-                {fiscalYearOptions.map((startYear) => (
-                  <option key={startYear} value={String(startYear)}>
-                    FY {startYear}–{String(startYear + 1).slice(-2)}
-                  </option>
-                ))}
-                <option value="custom">Custom date range</option>
-              </select>
-            </label>
-            <label className="space-y-1.5 text-xs font-medium text-content">
-              Start date
-              <input
-                className={inputClass}
-                type="date"
-                value={range.dateFrom}
-                onChange={(event) => updateRange("dateFrom", event.target.value)}
-                aria-label="Report start date"
-              />
-            </label>
-            <label className="space-y-1.5 text-xs font-medium text-content">
-              End date
-              <input
-                className={inputClass}
-                type="date"
-                value={range.dateTo}
-                onChange={(event) => updateRange("dateTo", event.target.value)}
-                aria-label="Report end date"
-              />
-            </label>
-            <Button
-              variant="outline"
-              onClick={refreshReport}
-              disabled={reportLoading || Boolean(exporting)}
-              className="w-full lg:w-auto"
-            >
-              <RefreshCw className={reportLoading ? "animate-spin" : ""} />
-              Refresh report
-            </Button>
-          </div>
-          {invalidDateRange && (
-            <p role="alert" className="mt-3 text-xs font-medium text-danger-700">
-              End date must be on or after start date.
-            </p>
-          )}
-        </section>
-
-        {exportError && (
-          <NoticeBanner
-            tone="error"
-            message={exportError}
-            onDismiss={() => setExportError("")}
-          />
-        )}
-        {reportError ? (
-          <ErrorState
-            message={reportError}
-            onRetry={refreshReport}
-          />
-        ) : reportLoading ? (
-          <div aria-label="Loading profit and loss summary">
-            <DashboardSkeleton cards={8} />
-          </div>
-        ) : report ? (
-          <>
-            {!summary.costCoverage?.complete && (
-              <section
-                role="status"
-                className="flex flex-col gap-2 rounded-card border border-warning-200 bg-warning-50 p-4 text-sm text-warning-900 sm:flex-row sm:items-start"
-              >
-                <TrendingDown className="mt-0.5 h-5 w-5 shrink-0 text-warning-700" />
-                <div>
-                  <p className="font-semibold">Historical cost data is incomplete</p>
-                  <p className="mt-1 text-xs leading-relaxed text-warning-800">
-                    {summary.costCoverage?.unknownLines || 0} sale or return line(s)
-                    {" "}do not have a reliable recorded batch cost. COGS, gross
-                    profit, and net profit are therefore shown as unavailable rather
-                    than estimated from current product costs.
-                  </p>
-                </div>
-              </section>
-            )}
-
-            <section
-              className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 2xl:grid-cols-4"
-              aria-label="Profit and loss summary"
-            >
-              <SummaryCard
-                icon={IndianRupee}
-                title="Total Revenue"
-                description="Sales before discounts, returns, and GST"
-                value={summary.totalRevenue}
-                tone="indigo"
-              />
-              <SummaryCard
-                icon={TrendingDown}
-                title="Sales Returns"
-                description="Accepted returns, excluding GST"
-                value={summary.salesReturns}
-                tone="rose"
-              />
-              <SummaryCard
-                icon={Wallet}
-                title="Total Discounts"
-                description="Recorded sale and coupon discounts"
-                value={summary.totalDiscounts}
-                tone="amber"
-              />
-              <SummaryCard
-                icon={ChartNoAxesCombined}
-                title="Net Revenue"
-                description="Revenue less returns and discounts"
-                value={summary.netRevenue}
-                tone="violet"
-              />
-              <SummaryCard
-                icon={IndianRupee}
-                title="Cost of Goods Sold"
-                description="Original batch costs, net of returned goods"
-                value={summary.costOfGoodsSold}
-                tone="blue"
-              />
-              <SummaryCard
-                icon={TrendingUp}
-                title="Gross Profit"
-                description="Net revenue less cost of goods sold"
-                value={summary.grossProfit}
-                tone={summary.grossProfit != null && summary.grossProfit < 0 ? "rose" : "emerald"}
-              />
-              <SummaryCard
-                icon={Wallet}
-                title="Operating Expenses"
-                description="Recorded expenses in the selected period"
-                value={summary.operatingExpenses}
-                tone="amber"
-              />
-              <SummaryCard
-                icon={summary.netProfit != null && summary.netProfit < 0 ? TrendingDown : TrendingUp}
-                title="Net Profit / Loss"
-                description="Gross profit less operating expenses"
-                value={summary.netProfit}
-                tone={summary.netProfit != null && summary.netProfit < 0 ? "rose" : "emerald"}
-              />
-            </section>
-
-            {hasActivity ? (
-              <section className="grid gap-4 xl:grid-cols-2">
-                <ChartPanel
-                  title="Revenue vs expenses"
-                  subtitle="Month-wise net revenue, COGS, operating expenses, and profit."
+    <MotionConfig reducedMotion="user">
+      <PageTransition>
+        <div className="mx-auto w-full min-w-0 max-w-[1480px] space-y-4 sm:space-y-5">
+          <PageHeader
+            title="Profit & Loss Report"
+            subtitle="A transparent view of revenue, recorded costs, and operating expenses."
+            className="mb-0"
+            actions={
+              <div className="grid w-full grid-cols-2 gap-3 sm:contents">
+                <Button
+                  variant="outline"
+                  onClick={exportPdf}
+                  disabled={!report || reportLoading || Boolean(exporting)}
+                  className={`min-w-0 flex-1 max-sm:h-[var(--spacing-control)]! max-sm:w-full sm:flex-none ${pressable}`}
                 >
-                  {report.monthly.length === 0 ? (
-                    <ChartEmpty description="No monthly financial data for this period." />
+                  {exporting === "pdf" ? (
+                    <LoaderCircle className="animate-spin" />
                   ) : (
-                    <div className="h-72 min-w-0">
-                      <ResponsiveContainer width="100%" height="100%">
-                        <ComposedChart data={report.monthly} margin={{ top: 8, right: 12, left: 0, bottom: 4 }}>
-                          <CartesianGrid strokeDasharray="3 3" stroke="#eef2f6" vertical={false} />
-                          <XAxis dataKey="month" tickFormatter={formatMonth} tick={{ fontSize: 11, fill: "#64748b" }} axisLine={false} tickLine={false} minTickGap={18} />
-                          <YAxis tickFormatter={compactCurrency} tick={{ fontSize: 10, fill: "#64748b" }} axisLine={false} tickLine={false} width={56} />
-                          <Tooltip labelFormatter={formatMonth} formatter={chartTooltip} contentStyle={chartTooltipStyle} />
-                          <Legend wrapperStyle={{ fontSize: 11 }} />
-                          <Area type="monotone" dataKey="revenue" name="Revenue" stroke="#4f46e5" fill="#4f46e5" fillOpacity={0.1} strokeWidth={2} />
-                          <Area type="monotone" dataKey="cogs" name="COGS" stroke="#0ea5e9" fill="#0ea5e9" fillOpacity={0.08} strokeWidth={2} connectNulls={false} />
-                          <Line type="monotone" dataKey="operatingExpenses" name="Operating expenses" stroke="#f59e0b" strokeWidth={2} dot={false} />
-                          <Line type="monotone" dataKey="netProfit" name="Net profit / loss" stroke="#10b981" strokeWidth={2} dot={false} connectNulls={false} />
-                        </ComposedChart>
-                      </ResponsiveContainer>
-                    </div>
+                    <Download />
                   )}
-                </ChartPanel>
-
-                <ChartPanel
-                  title="Profit & loss breakdown"
-                  subtitle="Net revenue and the cost deductions that determine profitability."
+                  Export PDF
+                </Button>
+                <Button
+                  variant="outline"
+                  onClick={exportExcel}
+                  disabled={!report || reportLoading || Boolean(exporting)}
+                  className={`min-w-0 flex-1 max-sm:h-[var(--spacing-control)]! max-sm:w-full sm:flex-none ${pressable}`}
                 >
-                  <div className="h-72 min-w-0">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <BarChart
-                        data={report.breakdown}
-                        layout="vertical"
-                        margin={{ top: 4, right: 16, left: 0, bottom: 4 }}
-                      >
-                        <CartesianGrid strokeDasharray="3 3" stroke="#eef2f6" horizontal={false} />
-                        <XAxis type="number" tickFormatter={compactCurrency} tick={{ fontSize: 10, fill: "#64748b" }} axisLine={false} tickLine={false} />
-                        <YAxis type="category" dataKey="label" width={132} tick={{ fontSize: 10, fill: "#475569" }} axisLine={false} tickLine={false} />
-                        <Tooltip formatter={chartTooltip} contentStyle={chartTooltipStyle} />
-                        <Bar dataKey="value" name="Amount" radius={[0, 6, 6, 0]} maxBarSize={24}>
-                          {report.breakdown.map((item) => (
-                            <Cell
-                              key={item.label}
-                              fill={
-                                item.value == null
-                                  ? "#cbd5e1"
-                                  : item.value < 0
-                                    ? "#e11d48"
-                                    : "#4f46e5"
-                              }
-                            />
-                          ))}
-                        </Bar>
-                      </BarChart>
-                    </ResponsiveContainer>
-                  </div>
-                </ChartPanel>
-
-                <ChartPanel
-                  title="Monthly profit trend"
-                  subtitle="Positive and negative net profit by month."
-                >
-                  {report.monthly.length === 0 ? (
-                    <ChartEmpty description="No monthly profit data for this period." />
+                  {exporting === "excel" ? (
+                    <LoaderCircle className="animate-spin" />
                   ) : (
-                    <div className="h-72 min-w-0">
-                      <ResponsiveContainer width="100%" height="100%">
-                        <AreaChart data={report.monthly} margin={{ top: 8, right: 12, left: 0, bottom: 4 }}>
-                          <CartesianGrid strokeDasharray="3 3" stroke="#eef2f6" vertical={false} />
-                          <XAxis dataKey="month" tickFormatter={formatMonth} tick={{ fontSize: 11, fill: "#64748b" }} axisLine={false} tickLine={false} minTickGap={18} />
-                          <YAxis tickFormatter={compactCurrency} tick={{ fontSize: 10, fill: "#64748b" }} axisLine={false} tickLine={false} width={56} />
-                          <ReferenceLine y={0} stroke="#94a3b8" />
-                          <Tooltip labelFormatter={formatMonth} formatter={chartTooltip} contentStyle={chartTooltipStyle} />
-                          <Area type="monotone" dataKey="netProfit" name="Net profit / loss" stroke="#10b981" fill="#10b981" fillOpacity={0.15} strokeWidth={2.5} connectNulls={false} />
-                        </AreaChart>
-                      </ResponsiveContainer>
-                    </div>
+                    <FileSpreadsheet />
                   )}
-                </ChartPanel>
-
-                <ChartPanel
-                  title="Expense category breakdown"
-                  subtitle="Distribution of operating expenses recorded in this period."
-                >
-                  {report.expensesByCategory.length === 0 ? (
-                    <ChartEmpty description="No operating expenses recorded for this period." />
-                  ) : (
-                    <div className="h-72 min-w-0">
-                      <ResponsiveContainer width="100%" height="100%">
-                        <PieChart>
-                          <Pie
-                            data={report.expensesByCategory}
-                            dataKey="value"
-                            nameKey="category"
-                            innerRadius="52%"
-                            outerRadius="78%"
-                            paddingAngle={2}
-                            stroke="#fff"
-                            strokeWidth={2}
-                          >
-                            {report.expensesByCategory.map((item, index) => (
-                              <Cell key={item.category} fill={chartColors[index % chartColors.length]} />
-                            ))}
-                          </Pie>
-                          <Tooltip formatter={chartTooltip} contentStyle={chartTooltipStyle} />
-                          <Legend verticalAlign="bottom" height={40} wrapperStyle={{ fontSize: 10 }} />
-                        </PieChart>
-                      </ResponsiveContainer>
-                    </div>
-                  )}
-                </ChartPanel>
-              </section>
-            ) : (
-              <EmptyState
-                icon={ChartNoAxesCombined}
-                title="No financial activity in this period"
-                description="Sales, returns, and operating expenses will appear here when recorded."
-              />
-            )}
-
-            <section className="overflow-hidden rounded-card border border-outline bg-surface shadow-card">
-              <div className="flex flex-col gap-3 border-b border-outline px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
-                <div>
-                  <h2 className="text-sm font-semibold text-content sm:text-base">Operating expenses</h2>
-                  <p className="mt-1 text-xs text-content-muted">
-                    Expenses recorded from {range.dateFrom} through {range.dateTo}.
-                  </p>
-                </div>
-                <Button onClick={openNewExpense}>
-                  <Plus />
-                  Add expense
+                  Export Excel
                 </Button>
               </div>
-              <div className="grid gap-3 p-4 sm:grid-cols-[minmax(200px,1fr)_minmax(180px,240px)] sm:px-5">
-                <label className="relative">
-                  <span className="sr-only">Search expenses</span>
-                  <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-content-muted" />
-                  <input
-                    className={`${inputClass} pl-9`}
-                    placeholder="Search title, vendor, or reference"
-                    value={expenseSearch}
-                    onChange={(event) => {
-                      setExpenseSearch(event.target.value);
-                      setExpensePage(1);
-                    }}
-                    aria-label="Search expenses"
+            }
+          />
+
+          <motion.div {...reveal(reducedMotion)} className="pt-1 sm:hidden">
+            <div className="flex gap-3">
+              <Button
+                variant="outline"
+                onClick={() => setFilterSheetOpen(true)}
+                disabled={Boolean(exporting)}
+                aria-haspopup="dialog"
+                aria-expanded={filterSheetOpen}
+                className={`h-[var(--spacing-control)]! min-w-0 flex-1 ${pressable}`}
+              >
+                <SlidersHorizontal aria-hidden="true" />
+                Filters
+                {activeFilterCount > 0 && (
+                  <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-primary-50 px-1.5 text-[11px] font-semibold text-primary-700 ring-1 ring-primary-100">
+                    {activeFilterCount}
+                    <span className="sr-only"> active</span>
+                  </span>
+                )}
+              </Button>
+              <Button
+                variant="outline"
+                onClick={refreshReport}
+                disabled={reportLoading || Boolean(exporting)}
+                aria-label="Refresh report"
+                className={`h-[var(--spacing-control)]! shrink-0 ${pressable}`}
+              >
+                <RefreshCw
+                  aria-hidden="true"
+                  className={reportLoading ? "animate-spin" : ""}
+                />
+              </Button>
+            </div>
+            <p className="mt-2 text-xs text-content-muted">
+              {formatExpenseDate(range.dateFrom)} to{" "}
+              {formatExpenseDate(range.dateTo)}
+            </p>
+          </motion.div>
+
+          <section
+            className="sm-filter-bar max-sm:hidden!"
+            aria-label="Report period"
+          >
+            <div className="grid gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-[minmax(180px,0.9fr)_minmax(150px,1fr)_minmax(150px,1fr)_auto] lg:items-end">
+              <label className="space-y-1.5 text-xs font-medium text-content">
+                <span className="inline-flex items-center gap-1.5">
+                  <CalendarDays
+                    className="h-3.5 w-3.5 text-content-muted"
+                    aria-hidden="true"
                   />
-                </label>
-                <label>
-                  <span className="sr-only">Filter expenses by category</span>
-                  <select
-                    className={inputClass}
-                    value={expenseCategory}
-                    onChange={(event) => {
-                      setExpenseCategory(event.target.value);
-                      setExpensePage(1);
-                    }}
-                    aria-label="Filter expenses by category"
-                  >
-                    <option value="all">All categories</option>
-                    {EXPENSE_CATEGORIES.map((category) => (
-                      <option key={category} value={category}>{category}</option>
-                    ))}
-                  </select>
-                </label>
+                  Financial year
+                </span>
+                <select
+                  className={inputClass}
+                  value={financialYear}
+                  onChange={(event) => selectFiscalYear(event.target.value)}
+                  aria-label="Financial year"
+                >
+                  {fiscalYearOptions.map((startYear) => (
+                    <option key={startYear} value={String(startYear)}>
+                      FY {startYear}–{String(startYear + 1).slice(-2)}
+                    </option>
+                  ))}
+                  <option value="custom">Custom date range</option>
+                </select>
+              </label>
+              <label className="space-y-1.5 text-xs font-medium text-content">
+                Start date
+                <input
+                  className={inputClass}
+                  type="date"
+                  value={range.dateFrom}
+                  onChange={(event) =>
+                    updateRange("dateFrom", event.target.value)
+                  }
+                  aria-label="Report start date"
+                />
+              </label>
+              <label className="space-y-1.5 text-xs font-medium text-content">
+                End date
+                <input
+                  className={inputClass}
+                  type="date"
+                  value={range.dateTo}
+                  onChange={(event) =>
+                    updateRange("dateTo", event.target.value)
+                  }
+                  aria-label="Report end date"
+                />
+              </label>
+              <div className="flex flex-col gap-3 sm:col-span-3 sm:flex-row sm:justify-end lg:col-span-1 lg:justify-start">
+                <QuickRangeMenu
+                  range={range}
+                  disabled={Boolean(exporting)}
+                  onSelect={(next) => {
+                    setFinancialYear("custom");
+                    setRange(next);
+                  }}
+                />
+                <Button
+                  variant="outline"
+                  onClick={refreshReport}
+                  disabled={reportLoading || Boolean(exporting)}
+                  className="h-[var(--spacing-control)]! w-full sm:w-auto"
+                >
+                  <RefreshCw className={reportLoading ? "animate-spin" : ""} />
+                  Refresh report
+                </Button>
               </div>
-              {expensesError ? (
-                <div className="p-4 sm:px-5">
-                  <ErrorState
-                    message={expensesError}
-                    onRetry={() => setExpenseRefreshKey((current) => current + 1)}
+            </div>
+            <AnimatePresence initial={false}>
+              {invalidDateRange && (
+                <motion.p
+                  key="range-error"
+                  role="alert"
+                  initial={reducedMotion ? false : { opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: "auto" }}
+                  exit={reducedMotion ? undefined : { opacity: 0, height: 0 }}
+                  transition={{ duration: reducedMotion ? 0 : 0.16 }}
+                  className="mt-3 overflow-hidden text-xs font-medium text-danger-700"
+                >
+                  End date must be on or after start date.
+                </motion.p>
+              )}
+            </AnimatePresence>
+          </section>
+
+          {exportError && (
+            <NoticeBanner
+              tone="error"
+              message={exportError}
+              onDismiss={() => setExportError("")}
+            />
+          )}
+          {reportError ? (
+            <ErrorState message={reportError} onRetry={refreshReport} />
+          ) : reportLoading ? (
+            <div aria-label="Loading profit and loss summary">
+              <DashboardSkeleton cards={8} />
+            </div>
+          ) : report ? (
+            <>
+              {!summary.costCoverage?.complete && (
+                <section
+                  role="status"
+                  className="flex flex-col gap-2 rounded-card border border-warning-200 bg-warning-50 p-4 text-sm text-warning-800 sm:flex-row sm:items-start sm:p-5"
+                >
+                  <CircleAlert
+                    className="mt-0.5 h-5 w-5 shrink-0 text-warning-700"
+                    aria-hidden="true"
+                  />
+                  <div>
+                    <p className="font-semibold">
+                      Historical cost data is incomplete
+                    </p>
+                    <p className="mt-1 text-xs leading-relaxed text-warning-800">
+                      {summary.costCoverage?.unknownLines || 0} sale or return
+                      line(s) do not have a reliable recorded batch cost. COGS,
+                      gross profit, and net profit are therefore shown as
+                      unavailable rather than estimated from current product
+                      costs.
+                    </p>
+                  </div>
+                </section>
+              )}
+
+              <section
+                className="grid grid-cols-1 gap-4 sm:gap-5 xl:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]"
+                aria-label="Key figures and monthly trend"
+              >
+                <div className="grid h-full grid-cols-1 auto-rows-fr gap-4 min-[420px]:grid-cols-2 sm:gap-5">
+                  <KpiCard
+                    order={0}
+                    label="Total revenue"
+                    value={summary.totalRevenue}
+                  />
+                  <KpiCard
+                    order={1}
+                    label="Net revenue"
+                    value={summary.netRevenue}
+                  />
+                  <KpiCard
+                    order={2}
+                    label="Gross profit"
+                    value={summary.grossProfit}
+                    signed
+                  />
+                  <KpiCard
+                    order={3}
+                    label="Gross margin"
+                    text={
+                      percentOf(summary.grossProfit, summary.netRevenue) ?? "—"
+                    }
+                  />
+                  <KpiCard
+                    order={4}
+                    label="Operating expenses"
+                    value={summary.operatingExpenses}
+                  />
+                  <KpiCard
+                    order={5}
+                    label="Net profit / loss"
+                    value={summary.netProfit}
+                    signed
                   />
                 </div>
-              ) : expensesLoading ? (
-                <div className="px-4 pb-5 sm:px-5" aria-label="Loading expenses">
-                  <TableSkeleton rows={4} columns={6} />
-                </div>
-              ) : expenses.length === 0 ? (
-                <div className="px-4 pb-5 sm:px-5">
-                  <EmptyState
-                    icon={Wallet}
-                    title="No expenses found"
-                    description="Add an operating expense or adjust the search and category filters."
-                    action={<Button onClick={openNewExpense}><Plus />Add expense</Button>}
-                  />
-                </div>
+
+                <ChartPanel
+                  order={2}
+                  title="Revenue and expenses by month"
+                  subtitle="Monthly revenue and operating expenses, with net margin on the right axis."
+                >
+                  {monthlyChart.length === 0 || !hasActivity ? (
+                    <ChartEmpty description="No monthly financial data for this period." />
+                  ) : (
+                    <ChartBox>
+                      <ResponsiveContainer width="100%" height="100%">
+                        <ComposedChart
+                          data={monthlyChart}
+                          margin={{ top: 4, right: 4, left: 0, bottom: 4 }}
+                        >
+                          <CartesianGrid
+                            stroke={CHART_COLORS.grid}
+                            vertical={false}
+                          />
+                          <XAxis
+                            dataKey="month"
+                            tickFormatter={formatMonth}
+                            tick={axisTick}
+                            axisLine={{ stroke: CHART_COLORS.grid }}
+                            tickLine={false}
+                            minTickGap={12}
+                          />
+                          <YAxis
+                            yAxisId="left"
+                            tickFormatter={compactCurrency}
+                            tick={axisTickSmall}
+                            axisLine={false}
+                            tickLine={false}
+                            width={isMobile ? 46 : 56}
+                          />
+                          <YAxis
+                            yAxisId="right"
+                            orientation="right"
+                            tickFormatter={formatPercentTick}
+                            tick={axisTickSmall}
+                            axisLine={false}
+                            tickLine={false}
+                            width={isMobile ? 34 : 44}
+                          />
+                          <Tooltip
+                            labelFormatter={formatMonth}
+                            formatter={comboTooltip}
+                            contentStyle={chartTooltipStyle}
+                          />
+                          <Legend
+                            verticalAlign="top"
+                            align="left"
+                            iconType="circle"
+                            iconSize={9}
+                            wrapperStyle={{ fontSize: 12, paddingBottom: 8 }}
+                          />
+                          <Bar
+                            isAnimationActive={!reducedMotion}
+                            yAxisId="left"
+                            dataKey="revenue"
+                            name="Revenue"
+                            fill={CHART_COLORS.blue}
+                            maxBarSize={18}
+                          />
+                          <Bar
+                            isAnimationActive={!reducedMotion}
+                            yAxisId="left"
+                            dataKey="operatingExpenses"
+                            name="Expenses"
+                            fill={CHART_COLORS.gold}
+                            maxBarSize={18}
+                          />
+                          <Line
+                            isAnimationActive={!reducedMotion}
+                            yAxisId="right"
+                            type="linear"
+                            dataKey="margin"
+                            name="Net margin"
+                            stroke={CHART_COLORS.red}
+                            strokeWidth={1.75}
+                            dot={false}
+                            connectNulls={false}
+                          />
+                        </ComposedChart>
+                      </ResponsiveContainer>
+                    </ChartBox>
+                  )}
+                </ChartPanel>
+              </section>
+
+              {hasActivity ? (
+                <section
+                  className="grid grid-cols-1 gap-4 sm:gap-5 xl:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]"
+                  aria-label="Profit trend and expenses"
+                >
+                  <ChartPanel
+                    title="Net profit by month"
+                    subtitle="Net profit or loss, with net margin on the right axis."
+                  >
+                    {monthlyChart.length === 0 ? (
+                      <ChartEmpty description="No monthly profit data for this period." />
+                    ) : (
+                      <ChartBox>
+                        <ResponsiveContainer width="100%" height="100%">
+                          <ComposedChart
+                            data={monthlyChart}
+                            margin={{ top: 4, right: 4, left: 0, bottom: 4 }}
+                          >
+                            <CartesianGrid
+                              stroke={CHART_COLORS.grid}
+                              vertical={false}
+                            />
+                            <XAxis
+                              dataKey="month"
+                              tickFormatter={formatMonth}
+                              tick={axisTick}
+                              axisLine={{ stroke: CHART_COLORS.grid }}
+                              tickLine={false}
+                              minTickGap={12}
+                            />
+                            <YAxis
+                              yAxisId="left"
+                              tickFormatter={compactCurrency}
+                              tick={axisTickSmall}
+                              axisLine={false}
+                              tickLine={false}
+                              width={isMobile ? 46 : 56}
+                            />
+                            <YAxis
+                              yAxisId="right"
+                              orientation="right"
+                              tickFormatter={formatPercentTick}
+                              tick={axisTickSmall}
+                              axisLine={false}
+                              tickLine={false}
+                              width={isMobile ? 34 : 44}
+                            />
+                            <ReferenceLine
+                              yAxisId="left"
+                              y={0}
+                              stroke={CHART_COLORS.grey}
+                            />
+                            <Tooltip
+                              labelFormatter={formatMonth}
+                              formatter={comboTooltip}
+                              contentStyle={chartTooltipStyle}
+                            />
+                            <Legend
+                              verticalAlign="top"
+                              align="left"
+                              iconType="plainline"
+                              iconSize={16}
+                              wrapperStyle={{ fontSize: 12, paddingBottom: 8 }}
+                            />
+                            <Line
+                              isAnimationActive={!reducedMotion}
+                              yAxisId="left"
+                              type="linear"
+                              dataKey="netProfit"
+                              name="Net profit / loss"
+                              stroke={CHART_COLORS.blue}
+                              strokeWidth={1.75}
+                              dot={false}
+                              connectNulls={false}
+                            />
+                            <Line
+                              isAnimationActive={!reducedMotion}
+                              yAxisId="right"
+                              type="linear"
+                              dataKey="margin"
+                              name="Net margin"
+                              stroke={CHART_COLORS.gold}
+                              strokeWidth={1.75}
+                              dot={false}
+                              connectNulls={false}
+                            />
+                          </ComposedChart>
+                        </ResponsiveContainer>
+                      </ChartBox>
+                    )}
+                  </ChartPanel>
+
+                  <ChartPanel
+                    order={1}
+                    title="Expenses by category"
+                    subtitle="Operating expenses recorded in this period."
+                  >
+                    {report.expensesByCategory.length === 0 ? (
+                      <ChartEmpty description="No operating expenses recorded for this period." />
+                    ) : (
+                      <div className="flex min-w-0 flex-1 flex-col items-center gap-4 sm:flex-row">
+                        <ChartBox className="h-56 w-full flex-none sm:h-60 sm:w-1/2">
+                          <ResponsiveContainer width="100%" height="100%">
+                            <PieChart>
+                              <Pie
+                                isAnimationActive={!reducedMotion}
+                                data={report.expensesByCategory}
+                                dataKey="value"
+                                nameKey="category"
+                                innerRadius="36%"
+                                outerRadius="96%"
+                                paddingAngle={0}
+                                stroke="#fff"
+                                strokeWidth={1}
+                              >
+                                {report.expensesByCategory.map(
+                                  (item, index) => (
+                                    <Cell
+                                      key={item.category}
+                                      fill={
+                                        PIE_COLORS[index % PIE_COLORS.length]
+                                      }
+                                    />
+                                  ),
+                                )}
+                              </Pie>
+                              <Tooltip
+                                formatter={chartTooltip}
+                                contentStyle={chartTooltipStyle}
+                              />
+                            </PieChart>
+                          </ResponsiveContainer>
+                        </ChartBox>
+                        <ul
+                          className="w-full min-w-0 space-y-2 sm:w-1/2"
+                          aria-label="Expense categories"
+                        >
+                          {report.expensesByCategory.map((item, index) => (
+                            <li
+                              key={item.category}
+                              className="flex items-center justify-between gap-3 text-xs"
+                            >
+                              <span className="flex min-w-0 items-center gap-2 text-neutral-700">
+                                <span
+                                  className="h-2.5 w-2.5 shrink-0 rounded-full"
+                                  style={{
+                                    backgroundColor:
+                                      PIE_COLORS[index % PIE_COLORS.length],
+                                  }}
+                                  aria-hidden="true"
+                                />
+                                <span className="truncate">
+                                  {item.category}
+                                </span>
+                              </span>
+                              <span className="shrink-0 font-medium tabular-nums text-content">
+                                {compactCurrency(item.value)}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                  </ChartPanel>
+                </section>
               ) : (
-                <div data-pagination-scope>
-                  <div className="space-y-2.5 px-4 pb-4 md:hidden">
-                    {expenses.map((expense) => (
-                      <article key={expense._id} className="sm-mobile-card">
-                        <div className="flex items-start justify-between gap-3">
-                          <div className="min-w-0">
-                            <p className="font-semibold text-content break-words">
+                <EmptyState
+                  icon={ChartNoAxesCombined}
+                  title="No financial activity in this period"
+                  description="Sales, returns, and operating expenses will appear here when recorded."
+                />
+              )}
+
+              <section
+                className={`grid grid-cols-1 gap-4 sm:gap-5 ${hasActivity ? "xl:grid-cols-2" : ""}`}
+                aria-label="Statement and breakdown"
+              >
+                <StatementPanel
+                  summary={summary}
+                  reducedMotion={reducedMotion}
+                />
+                {hasActivity && (
+                  <ChartPanel
+                    order={1}
+                    title="Profit & loss breakdown"
+                    subtitle="Net revenue and the cost deductions that determine profitability."
+                  >
+                    <ChartBox>
+                      <ResponsiveContainer width="100%" height="100%">
+                        <BarChart
+                          data={report.breakdown}
+                          layout="vertical"
+                          margin={{
+                            top: 4,
+                            right: isMobile ? 8 : 16,
+                            left: 0,
+                            bottom: 4,
+                          }}
+                        >
+                          <CartesianGrid
+                            stroke={CHART_COLORS.grid}
+                            horizontal={false}
+                          />
+                          <XAxis
+                            type="number"
+                            tickFormatter={compactCurrency}
+                            tick={axisTickSmall}
+                            axisLine={false}
+                            tickLine={false}
+                          />
+                          <YAxis
+                            type="category"
+                            dataKey="label"
+                            width={isMobile ? 92 : 112}
+                            tick={{ fontSize: 10, fill: CHART_COLORS.axis }}
+                            axisLine={false}
+                            tickLine={false}
+                          />
+                          <Tooltip
+                            formatter={chartTooltip}
+                            contentStyle={chartTooltipStyle}
+                          />
+                          <Bar
+                            dataKey="value"
+                            name="Amount"
+                            maxBarSize={22}
+                            isAnimationActive={!reducedMotion}
+                          >
+                            {report.breakdown.map((item) => (
+                              <Cell
+                                key={item.label}
+                                fill={
+                                  item.value == null
+                                    ? CHART_COLORS.grey
+                                    : item.value < 0
+                                      ? CHART_COLORS.red
+                                      : CHART_COLORS.blue
+                                }
+                              />
+                            ))}
+                          </Bar>
+                        </BarChart>
+                      </ResponsiveContainer>
+                    </ChartBox>
+                  </ChartPanel>
+                )}
+              </section>
+
+              <motion.section
+                {...reveal(reducedMotion, 0, true)}
+                className="min-w-0 overflow-hidden rounded-card border border-outline bg-surface shadow-card"
+              >
+                <div className="flex flex-col gap-3 border-b border-outline px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+                  <div>
+                    <h2 className="text-base font-semibold leading-6 text-content">
+                      Operating expenses
+                    </h2>
+                    <p className="mt-1 text-xs leading-5 text-content-muted">
+                      Expenses recorded from {range.dateFrom} through{" "}
+                      {range.dateTo}
+                      {expensesCurrent && !expensesError
+                        ? ` (${expenseResult.pagination.total || 0} found).`
+                        : "."}
+                    </p>
+                  </div>
+                  <Button
+                    onClick={openNewExpense}
+                    className={`w-full shrink-0 sm:w-auto ${pressable}`}
+                  >
+                    <Plus />
+                    Add expense
+                  </Button>
+                </div>
+                <div className="grid gap-3 border-b border-outline bg-surface-muted px-4 py-4 max-sm:hidden sm:grid-cols-[minmax(200px,1fr)_minmax(180px,240px)] sm:gap-4 sm:px-5">
+                  <label className="relative">
+                    <span className="sr-only">Search expenses</span>
+                    <Search
+                      className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-content-muted"
+                      aria-hidden="true"
+                    />
+                    <input
+                      className={`${inputClass} pl-9`}
+                      placeholder="Search title, vendor, or reference"
+                      value={expenseSearch}
+                      onChange={(event) => {
+                        setExpenseSearch(event.target.value);
+                        setExpensePage(1);
+                      }}
+                      aria-label="Search expenses"
+                    />
+                  </label>
+                  <label>
+                    <span className="sr-only">Filter expenses by category</span>
+                    <select
+                      className={inputClass}
+                      value={expenseCategory}
+                      onChange={(event) => {
+                        setExpenseCategory(event.target.value);
+                        setExpensePage(1);
+                      }}
+                      aria-label="Filter expenses by category"
+                    >
+                      <option value="all">All categories</option>
+                      {EXPENSE_CATEGORIES.map((category) => (
+                        <option key={category} value={category}>
+                          {category}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+                {expensesError ? (
+                  <div className="px-4 py-4 sm:px-5">
+                    <ErrorState
+                      message={expensesError}
+                      onRetry={() =>
+                        setExpenseRefreshKey((current) => current + 1)
+                      }
+                    />
+                  </div>
+                ) : expensesLoading ? (
+                  <div
+                    className="px-4 py-4 sm:px-5"
+                    aria-label="Loading expenses"
+                  >
+                    <TableSkeleton rows={4} columns={6} />
+                  </div>
+                ) : expenses.length === 0 ? (
+                  <div className="px-4 py-4 sm:px-5">
+                    <EmptyState
+                      icon={Wallet}
+                      title="No expenses found"
+                      description="Add an operating expense or adjust the search and category filters."
+                      action={
+                        <Button onClick={openNewExpense}>
+                          <Plus />
+                          Add expense
+                        </Button>
+                      }
+                    />
+                  </div>
+                ) : (
+                  <div data-pagination-scope>
+                    <div className="space-y-3 px-4 py-4 sm:px-5 lg:hidden">
+                      {expenses.map((expense, index) => (
+                        <motion.article
+                          key={expense._id}
+                          {...reveal(reducedMotion, Math.min(index, 5), true)}
+                          className="sm-mobile-card min-w-0 p-4! [overflow-wrap:anywhere] sm:p-5!"
+                        >
+                          <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
+                            <p className="min-w-0 flex-1 basis-20 font-semibold leading-6 text-content">
                               {expense.title}
                             </p>
-                            <p className="mt-0.5 text-xs text-content-muted">
-                              {expense.category} · {formatExpenseDate(expense.expenseDate)}
+                            <p className="ml-auto font-bold leading-6 tabular-nums text-content">
+                              {formatCurrency(expense.amount)}
                             </p>
                           </div>
-                          <p className="shrink-0 font-bold text-content tabular-nums">
-                            {formatCurrency(expense.amount)}
-                          </p>
-                        </div>
-                        {(expense.paidTo || expense.description) && (
-                          <p className="mt-2 text-xs text-content-muted">
-                            {[expense.paidTo, expense.description].filter(Boolean).join(" · ")}
-                          </p>
-                        )}
-                        <div className="mt-3 flex justify-end gap-1.5 border-t border-outline pt-2.5">
-                          <button
-                            type="button"
-                            className="sm-icon-btn"
-                            aria-label={`Edit ${expense.title}`}
-                            onClick={() => openEditExpense(expense)}
-                          >
-                            <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                          </button>
-                          <button
-                            type="button"
-                            className="sm-icon-btn text-danger-700 hover:border-danger-200 hover:bg-danger-50"
-                            aria-label={`Delete ${expense.title}`}
-                            onClick={() => {
-                              setDeleteError("");
-                              setDeletingExpense(expense);
-                            }}
-                          >
-                            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                          </button>
-                        </div>
-                      </article>
-                    ))}
-                  </div>
+                          <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2">
+                            <CategoryChip>{expense.category}</CategoryChip>
+                            <span className="text-xs text-content-muted">
+                              {formatExpenseDate(expense.expenseDate)}
+                            </span>
+                          </div>
+                          <div className="mt-4 flex flex-col gap-3 border-t border-outline pt-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+                            {(expense.paidTo || expense.description) && (
+                              <p className="min-w-0 text-xs leading-5 text-content-muted">
+                                {[expense.paidTo, expense.description]
+                                  .filter(Boolean)
+                                  .join(" · ")}
+                              </p>
+                            )}
+                            <div className="ml-auto flex shrink-0 items-center gap-3">
+                              <button
+                                type="button"
+                                className={`sm-icon-btn inline-flex h-10! w-10! items-center justify-center ${iconPressable}`}
+                                aria-label={`Edit ${expense.title}`}
+                                onClick={() => openEditExpense(expense)}
+                              >
+                                <Pencil
+                                  className="h-4 w-4"
+                                  aria-hidden="true"
+                                />
+                              </button>
+                              <button
+                                type="button"
+                                className={`sm-icon-btn inline-flex h-10! w-10! items-center justify-center text-danger-700 hover:border-danger-200 hover:bg-danger-50 ${iconPressable}`}
+                                aria-label={`Delete ${expense.title}`}
+                                onClick={() => {
+                                  setDeleteError("");
+                                  setDeletingExpense(expense);
+                                }}
+                              >
+                                <Trash2
+                                  className="h-4 w-4"
+                                  aria-hidden="true"
+                                />
+                              </button>
+                            </div>
+                          </div>
+                        </motion.article>
+                      ))}
+                    </div>
 
-                  <div className="profit-loss-scroll hidden overflow-x-auto md:block">
-                    <table className="sm-table min-w-[760px]">
-                      <thead>
-                        <tr>
-                          <th>Expense</th>
-                          <th>Category</th>
-                          <th>Date</th>
-                          <th className="text-right">Amount</th>
-                          <th>Paid to</th>
-                          <th className="text-right">Actions</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        <AnimatePresence initial={false}>
-                          {expenses.map((expense) => (
-                            <ExpenseRow
-                              key={expense._id}
-                              expense={expense}
-                              reducedMotion={reducedMotion}
-                              onEdit={openEditExpense}
-                              onDelete={(item) => {
-                                setDeleteError("");
-                                setDeletingExpense(item);
-                              }}
-                            />
-                          ))}
-                        </AnimatePresence>
-                      </tbody>
-                    </table>
+                    <div className="profit-loss-scroll hidden overflow-x-auto lg:block">
+                      <table className="sm-table w-full min-w-[780px] table-fixed [&_th]:whitespace-nowrap [&_th]:align-middle [&_td]:align-middle">
+                        <colgroup>
+                          <col />
+                          <col className="w-36" />
+                          <col className="w-28" />
+                          <col className="w-28" />
+                          <col className="w-32" />
+                          <col className="w-20" />
+                        </colgroup>
+                        <thead>
+                          <tr>
+                            <th className="text-left">Expense</th>
+                            <th className="text-left">Category</th>
+                            <th className="text-left">Date</th>
+                            <th className="text-right">Amount</th>
+                            <th className="text-left">Paid to</th>
+                            <th className="text-right">Actions</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          <AnimatePresence initial={false}>
+                            {expenses.map((expense) => (
+                              <ExpenseRow
+                                key={expense._id}
+                                expense={expense}
+                                reducedMotion={reducedMotion}
+                                onEdit={openEditExpense}
+                                onDelete={(item) => {
+                                  setDeleteError("");
+                                  setDeletingExpense(item);
+                                }}
+                              />
+                            ))}
+                          </AnimatePresence>
+                        </tbody>
+                      </table>
+                    </div>
                   </div>
-                </div>
-              )}
-              {expensesCurrent && expenses.length > 0 && (
-                <div className="px-4 pb-4 sm:px-5">
-                  <Pagination
-                    page={expenseResult.pagination.page || expensePage}
-                    totalPages={expenseResult.pagination.totalPages || 1}
-                    total={expenseResult.pagination.total || 0}
-                    onPageChange={setExpensePage}
-                    disabled={expensesLoading}
-                    scopeId="profit-loss-expenses"
-                    scrollBehavior="smooth"
-                  />
-                </div>
-              )}
-            </section>
-          </>
-        ) : null}
-      </div>
-
-      <ExpenseDialog
-        key={
-          expenseDialogOpen
-            ? editingExpense?._id || "new-expense"
-            : "closed-expense-dialog"
-        }
-        isOpen={expenseDialogOpen}
-        expense={editingExpense}
-        onClose={() => {
-          setExpenseDialogOpen(false);
-          setEditingExpense(null);
-        }}
-        onSubmit={saveExpense}
-        saving={savingExpense}
-        error={expenseFormError}
-      />
-      <ConfirmDialog
-        isOpen={Boolean(deletingExpense)}
-        onClose={() => {
-          if (!deleting) setDeletingExpense(null);
-        }}
-        onConfirm={confirmDeleteExpense}
-        title="Delete expense"
-        message={
-          deletingExpense
-            ? `Delete "${deletingExpense.title}" (${formatCurrency(deletingExpense.amount)})? This cannot be undone.`
-            : "Delete this expense?"
-        }
-        confirmLabel="Delete expense"
-        loading={deleting}
-      />
-      {deleteError && (
-        <div className="fixed bottom-4 right-4 z-[60] max-w-sm">
-          <NoticeBanner
-            tone="error"
-            message={deleteError}
-            onDismiss={() => setDeleteError("")}
-          />
+                )}
+                {expensesCurrent && expenses.length > 0 && (
+                  <div className="border-t border-outline px-4 py-4 sm:px-5">
+                    <Pagination
+                      page={expenseResult.pagination.page || expensePage}
+                      totalPages={expenseResult.pagination.totalPages || 1}
+                      total={expenseResult.pagination.total || 0}
+                      onPageChange={setExpensePage}
+                      disabled={expensesLoading}
+                      scopeId="profit-loss-expenses"
+                      scrollBehavior="smooth"
+                    />
+                  </div>
+                )}
+              </motion.section>
+            </>
+          ) : null}
         </div>
+
+        <ExpenseDialog
+          key={
+            expenseDialogOpen
+              ? editingExpense?._id || "new-expense"
+              : "closed-expense-dialog"
+          }
+          isOpen={expenseDialogOpen}
+          expense={editingExpense}
+          onClose={() => {
+            setExpenseDialogOpen(false);
+            setEditingExpense(null);
+          }}
+          onSubmit={saveExpense}
+          saving={savingExpense}
+          error={expenseFormError}
+        />
+        <ConfirmDialog
+          isOpen={Boolean(deletingExpense)}
+          onClose={() => {
+            if (!deleting) setDeletingExpense(null);
+          }}
+          onConfirm={confirmDeleteExpense}
+          title="Delete expense"
+          message={
+            deletingExpense
+              ? `Delete "${deletingExpense.title}" (${formatCurrency(deletingExpense.amount)})? This cannot be undone.`
+              : "Delete this expense?"
+          }
+          confirmLabel="Delete expense"
+          loading={deleting}
+        />
+        {deleteError && (
+          <div className="fixed bottom-4 right-4 z-[60] max-w-sm">
+            <NoticeBanner
+              tone="error"
+              message={deleteError}
+              onDismiss={() => setDeleteError("")}
+            />
+          </div>
+        )}
+      </PageTransition>
+      {createPortal(
+        <AnimatePresence>
+          {filterSheetOpen && (
+            <MobileFilterSheet
+              key="filter-sheet"
+              values={{
+                ...range,
+                financialYear,
+                search: expenseSearch,
+                category: expenseCategory,
+              }}
+              fiscalYearOptions={fiscalYearOptions}
+              onApply={applyFilters}
+              onReset={resetFilters}
+              onClose={closeFilterSheet}
+            />
+          )}
+        </AnimatePresence>,
+        document.body,
       )}
-    </PageTransition>
+    </MotionConfig>
   );
 };

@@ -41,7 +41,10 @@ import {
   reconcileCartWithInventory,
   usePosCartStore,
 } from "../../store/usePosCartStore";
-import { lookupAndAddScannedProduct } from "../../utils/barcodeScanner";
+import {
+  createBarcodeLookupCoordinator,
+  lookupAndAddScannedProduct
+} from "../../utils/barcodeScanner";
 import {
   fetchCartInventory,
   getCartValidationIssues,
@@ -88,6 +91,9 @@ export const POSPage = () => {
   const [discountModalOpen, setDiscountModalOpen] = useState(false);
   const [search, setSearch] = useState("");
   const debouncedSearch = useDebounce(search, 300);
+  const [lookupScannedBarcode] = useState(() =>
+    createBarcodeLookupCoordinator(lookupProductByBarcode)
+  );
   const [categoryFilter, setCategoryFilter] = useState("");
   const [productPage, setProductPage] = useState(1);
   const [categories, setCategories] = useState([]);
@@ -112,6 +118,7 @@ export const POSPage = () => {
   const [holdBillError, setHoldBillError] = useState("");
   const holdInFlightRef = useRef(false);
   const resumeInFlightRef = useRef(false);
+  const posActiveRef = useRef(true);
   const requestKey = `${findProductsOpen}:${debouncedSearch}:${categoryFilter}:${productPage}:${refreshKey}`;
   const requestIsCurrent = productRequest.key === requestKey;
   const products = requestIsCurrent ? productRequest.products : [];
@@ -172,6 +179,14 @@ export const POSPage = () => {
   const heldBillsForOwner =
     userId && heldBillsOwnerId === userId ? cachedHeldBills : [];
   const cartActionsDisabled = holdingBill || !cartOwnerMatches;
+  const scannerDisabled = cartActionsDisabled || !cartReady;
+
+  useEffect(() => {
+    posActiveRef.current = true;
+    return () => {
+      posActiveRef.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (isBootstrapping) return;
@@ -425,19 +440,22 @@ export const POSPage = () => {
 
   const handleScan = useCallback(
     (barcode) => {
-      if (!cartOwnerMatches) {
+      if (!cartReady) {
         return Promise.reject(
-          new Error("Wait for your POS cart to initialize before scanning."),
+          new Error("Wait for your POS cart to finish loading before scanning."),
         );
       }
       return lookupAndAddScannedProduct({
         barcode,
-        lookupProduct: lookupProductByBarcode,
+        lookupProduct: lookupScannedBarcode,
         addProduct,
-        canAdd: () => !holdInFlightRef.current && cartOwnerMatches,
+        canAdd: () =>
+          posActiveRef.current &&
+          !holdInFlightRef.current &&
+          cartReady,
       });
     },
-    [addProduct, cartOwnerMatches],
+    [addProduct, cartReady, lookupScannedBarcode],
   );
 
   const handleProceedToCheckout = () => {
@@ -609,9 +627,9 @@ export const POSPage = () => {
     <PageTransition>
       <MotionConfig reducedMotion="user">
         <div
-          className={`mx-auto flex min-h-dvh w-full max-w-none flex-col gap-2 p-2 sm:gap-3 sm:p-3 lg:min-h-dvh ${SMOOTH_SCROLL}`}
+          className={`mx-auto flex min-h-dvh w-full max-w-none flex-col gap-2.5 p-2.5 sm:gap-3 sm:p-3.5 lg:h-dvh lg:overflow-hidden ${SMOOTH_SCROLL}`}
         >
-          {/* Billing toolbar: scan first, then quick actions */}
+          {/* Billing toolbar: terminal identity, scan first, then quick actions */}
           <motion.header
             {...(reducedMotion ? {} : revealMotion(0))}
             className={`shrink-0 p-2.5 sm:p-3 ${CARD_SURFACE}`}
@@ -626,18 +644,41 @@ export const POSPage = () => {
                 <Menu className="h-5 w-5" />
               </button>
 
+              <div className="hidden items-center gap-2.5 pr-1 xl:flex">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-primary-500 to-primary-700 text-white shadow-[0_2px_8px_-2px_rgb(79_70_229_/_0.45)] ring-1 ring-inset ring-white/20">
+                  <ShoppingCart className="h-4.5 w-4.5" aria-hidden="true" />
+                </span>
+                <div className="leading-tight">
+                  <p className="text-xs font-bold tracking-[-0.01em] text-content">
+                    POS Counter
+                  </p>
+                  <p className="flex items-center gap-1.5 text-[10px] font-semibold text-success-700">
+                    <span className="relative flex h-1.5 w-1.5" aria-hidden="true">
+                      <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-success-600 opacity-50 motion-reduce:hidden" />
+                      <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-success-600" />
+                    </span>
+                    Ready
+                  </p>
+                </div>
+              </div>
+
+              <span
+                aria-hidden="true"
+                className="hidden h-7 w-px shrink-0 bg-outline xl:block"
+              />
+
               {/* Scanner: takes all spare width so it is always the main target */}
               <div className="min-w-[min(100%,14rem)] flex-1 basis-[calc(100%-3.5rem)] md:basis-0 lg:min-w-[18rem]">
                 <BarcodeScannerInput
                   onScan={handleScan}
-                  disabled={cartActionsDisabled}
+                  disabled={scannerDisabled}
                   compact
                 />
               </div>
 
               {/* Quick actions */}
               <div className="flex w-full shrink-0 flex-wrap items-center gap-2 sm:flex-nowrap md:basis-full lg:w-auto lg:basis-auto">
-                {!cartActionsDisabled && (
+                {!scannerDisabled && (
                   <CameraBarcodeScanner onScan={handleScan} compact />
                 )}
 
@@ -667,14 +708,24 @@ export const POSPage = () => {
                     onClick={handleOpenHeldBills}
                     disabled={!cartOwnerMatches || holdingBill}
                     aria-label={`Held Bills ${heldBillsForOwner.length}`}
-                    className="h-10 shrink-0 gap-2 border-outline bg-surface px-2.5 hover:bg-neutral-50 sm:px-4"
+                    className={`h-10 shrink-0 gap-2 px-2.5 sm:px-3.5 ${
+                      heldBillsForOwner.length > 0
+                        ? "border-primary-200 bg-primary-50/50 hover:bg-primary-50"
+                        : "border-outline bg-surface hover:bg-neutral-50"
+                    }`}
                   >
                     <PauseCircle
                       className="h-4 w-4 text-primary-700"
                       aria-hidden="true"
                     />
                     <span className="hidden sm:inline">Held Bills</span>
-                    <span className="min-w-5 rounded-full bg-primary-600 px-1.5 py-0.5 text-center text-xs leading-none font-semibold text-white tabular-nums">
+                    <span
+                      className={`min-w-5 rounded-full px-1.5 py-0.5 text-center text-xs leading-none font-semibold tabular-nums ${
+                        heldBillsForOwner.length > 0
+                          ? "bg-primary-600 text-white"
+                          : "bg-neutral-200 text-neutral-700"
+                      }`}
+                    >
                       {heldBillsForOwner.length}
                     </span>
                   </Button>
@@ -682,7 +733,7 @@ export const POSPage = () => {
 
                 <span
                   aria-hidden="true"
-                  className="mx-0.5 hidden h-6 w-px shrink-0 bg-neutral-200 lg:block"
+                  className="mx-0.5 hidden h-6 w-px shrink-0 bg-outline lg:block"
                 />
 
                 <motion.div
@@ -690,7 +741,7 @@ export const POSPage = () => {
                   initial={reducedMotion ? false : { scale: 1.08 }}
                   animate={{ scale: 1 }}
                   transition={{ duration: reducedMotion ? 0 : 0.18, ease: "easeOut" }}
-                  className="inline-flex h-10 shrink-0 items-center rounded-control border border-outline bg-neutral-50 px-1"
+                  className="inline-flex h-10 shrink-0 items-center rounded-control border border-outline bg-surface-muted px-1"
                 >
                   <Badge tone="info">
                     <ShoppingCart className="h-3.5 w-3.5" />
@@ -730,7 +781,7 @@ export const POSPage = () => {
           <motion.section
             {...(reducedMotion ? {} : revealMotion(0.08))}
             aria-label="Current cart and checkout"
-            className="min-w-0 flex-1"
+            className="min-h-0 min-w-0 flex-1"
           >
             <PosCartPanel
               items={cartItems}
@@ -747,6 +798,7 @@ export const POSPage = () => {
               canApplyDiscount={canApplyDiscount}
               onOpenDiscount={() => setDiscountModalOpen(true)}
               checkoutDisabled={checkoutBlocked}
+              onFindProducts={cartActionsDisabled ? undefined : handleOpenFindProducts}
             />
           </motion.section>
 

@@ -1,10 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AlertCircle, Camera, CheckCircle2, Loader2, X } from "lucide-react";
 import { Button } from "../common/Button";
 import { Modal } from "../common/Modal";
 import { formatCurrency } from "../../utils/formatCurrency";
 import {
-  createBarcodeScanQueue,
   createBarcodeScanDeduplicator,
   getBarcodeDecodeErrorKind,
   getRetailBarcodeFormats,
@@ -53,19 +52,76 @@ export const CameraBarcodeScanner = ({ onScan, compact = false }) => {
   const [errorMessage, setErrorMessage] = useState("");
   const [feedback, setFeedback] = useState(null);
   const [lastProduct, setLastProduct] = useState(null);
+  const [cameraDevices, setCameraDevices] = useState([]);
+  const [selectedCameraId, setSelectedCameraId] = useState("");
   const [diagnostics, setDiagnostics] = useState(INITIAL_DIAGNOSTICS);
   const videoRef = useRef(null);
   const onScanRef = useRef(onScan);
-  const scanQueueRef = useRef(createBarcodeScanQueue());
+  const audioContextRef = useRef(null);
   const pendingScansRef = useRef(0);
+  const scanSequenceRef = useRef(0);
   const deduplicateRef = useRef(createBarcodeScanDeduplicator());
   const consecutiveNoBarcodeRef = useRef(0);
   const fatalScannerErrorRef = useRef(false);
   const decodeAttemptsRef = useRef(0);
 
+  const activateScanAudio = useCallback(() => {
+    const AudioContextConstructor =
+      window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextConstructor) return;
+    try {
+      audioContextRef.current ??= new AudioContextConstructor();
+      if (audioContextRef.current.state === "suspended") {
+        void audioContextRef.current.resume().catch((audioError) => {
+          console.warn(
+            "[SmartMart POS scanner] Scan sound is unavailable",
+            audioError.name || "Error"
+          );
+        });
+      }
+    } catch (audioError) {
+      console.warn(
+        "[SmartMart POS scanner] Scan sound is unavailable",
+        audioError.name || "Error"
+      );
+    }
+  }, []);
+
+  const playSuccessBeep = useCallback(() => {
+    const audioContext = audioContextRef.current;
+    if (!audioContext || audioContext.state !== "running") return;
+    try {
+      const now = audioContext.currentTime;
+      const oscillator = audioContext.createOscillator();
+      const gain = audioContext.createGain();
+      oscillator.frequency.setValueAtTime(880, now);
+      gain.gain.setValueAtTime(0.035, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+      oscillator.connect(gain);
+      gain.connect(audioContext.destination);
+      oscillator.start(now);
+      oscillator.stop(now + 0.09);
+    } catch (audioError) {
+      console.warn(
+        "[SmartMart POS scanner] Scan sound is unavailable",
+        audioError.name || "Error"
+      );
+    }
+  }, []);
+
   useEffect(() => {
     onScanRef.current = onScan;
   }, [onScan]);
+
+  useEffect(
+    () => () => {
+      if (audioContextRef.current) {
+        void audioContextRef.current.close();
+        audioContextRef.current = null;
+      }
+    },
+    []
+  );
 
   useEffect(() => {
     if (!open) return undefined;
@@ -73,6 +129,33 @@ export const CameraBarcodeScanner = ({ onScan, compact = false }) => {
     let cancelled = false;
     let controls = null;
     const videoElement = videoRef.current;
+
+    const refreshCameraDevices = async () => {
+      try {
+        const devices = await navigator.mediaDevices.enumerateDevices();
+        if (cancelled) return;
+        const cameras = devices
+          .filter((device) => device.kind === "videoinput")
+          .map((device, index) => ({
+            deviceId: device.deviceId,
+            label: device.label || `Camera ${index + 1}`
+          }));
+        setCameraDevices(cameras);
+        if (
+          selectedCameraId &&
+          !cameras.some((camera) => camera.deviceId === selectedCameraId)
+        ) {
+          setSelectedCameraId("");
+        }
+      } catch (cameraListError) {
+        if (!cancelled) {
+          console.warn(
+            "[SmartMart POS scanner] Could not enumerate cameras",
+            cameraListError.name || "Error"
+          );
+        }
+      }
+    };
 
     const updateCameraDiagnostics = () => {
       if (cancelled || !videoElement) return;
@@ -171,31 +254,29 @@ export const CameraBarcodeScanner = ({ onScan, compact = false }) => {
       consecutiveNoBarcodeRef.current = 0;
 
       const enqueueBarcodeScan = (barcode) => {
+        const scanSequence = ++scanSequenceRef.current;
         pendingScansRef.current += 1;
         const queuedCount = pendingScansRef.current;
         setFeedback({
           tone: "processing",
           message: `Barcode ${barcode} detected; ${queuedCount} scan${
             queuedCount === 1 ? "" : "s"
-          } queued.`
+          } in progress.`
         });
 
-        scanQueueRef.current(async () => {
+        const processScan = async () => {
           try {
-            if (cancelled) return;
-            setFeedback({
-              tone: "processing",
-              message: `Looking up barcode ${barcode}...`
-            });
             const product = await onScanRef.current(barcode);
             if (cancelled) return;
+            playSuccessBeep();
+            if (scanSequence !== scanSequenceRef.current) return;
             setLastProduct(product);
             setFeedback({
               tone: "success",
               message: `${product?.name || "Product"} added to the cart.`
             });
           } catch (scanError) {
-            if (cancelled) return;
+            if (cancelled || scanSequence !== scanSequenceRef.current) return;
             setFeedback({
               tone: "error",
               message:
@@ -205,7 +286,8 @@ export const CameraBarcodeScanner = ({ onScan, compact = false }) => {
           } finally {
             pendingScansRef.current -= 1;
           }
-        });
+        };
+        void processScan();
       };
 
       try {
@@ -219,21 +301,22 @@ export const CameraBarcodeScanner = ({ onScan, compact = false }) => {
         const supportedFormats = getRetailBarcodeFormats(BarcodeFormat);
         const hints = new Map([
           [DecodeHintType.POSSIBLE_FORMATS, supportedFormats],
-          [DecodeHintType.ASSUME_GS1, true],
-          [DecodeHintType.TRY_HARDER, true]
+          [DecodeHintType.ASSUME_GS1, true]
         ]);
         const reader = new BrowserMultiFormatReader(hints, {
-          delayBetweenScanAttempts: 120,
-          delayBetweenScanSuccess: 150
+          delayBetweenScanAttempts: 90,
+          delayBetweenScanSuccess: 100
         });
         controls = await reader.decodeFromConstraints(
           {
             audio: false,
             video: {
-              facingMode: { ideal: "environment" },
-              width: { ideal: 1920 },
-              height: { ideal: 1080 },
-              frameRate: { ideal: 30 },
+              ...(selectedCameraId
+                ? { deviceId: { exact: selectedCameraId } }
+                : { facingMode: { ideal: "environment" } }),
+              width: { ideal: 1280 },
+              height: { ideal: 720 },
+              frameRate: { ideal: 24, max: 30 },
               focusMode: { ideal: "continuous" }
             }
           },
@@ -283,12 +366,21 @@ export const CameraBarcodeScanner = ({ onScan, compact = false }) => {
               const barcodeFormat = result.getBarcodeFormat();
               const formatName =
                 BarcodeFormat[barcodeFormat] || String(barcodeFormat);
-              setDiagnostics((current) => ({
-                ...current,
-                lastDecodeAttempt: "Barcode decoded successfully.",
-                lastDecodedText: barcode,
-                lastDecodedFormat: formatName
-              }));
+              setDiagnostics((current) => {
+                if (
+                  current.lastDecodeAttempt === "Barcode decoded successfully." &&
+                  current.lastDecodedText === barcode &&
+                  current.lastDecodedFormat === formatName
+                ) {
+                  return current;
+                }
+                return {
+                  ...current,
+                  lastDecodeAttempt: "Barcode decoded successfully.",
+                  lastDecodedText: barcode,
+                  lastDecodedFormat: formatName
+                };
+              });
             }
             if (
               result &&
@@ -306,13 +398,6 @@ export const CameraBarcodeScanner = ({ onScan, compact = false }) => {
               return;
             }
 
-            const barcodeFormat = result.getBarcodeFormat();
-            const formatName =
-              BarcodeFormat[barcodeFormat] || String(barcodeFormat);
-            console.info("[SmartMart POS scanner] Barcode decoded", {
-              text: barcode,
-              format: formatName
-            });
             setLastProduct(null);
             enqueueBarcodeScan(barcode);
           }
@@ -322,6 +407,7 @@ export const CameraBarcodeScanner = ({ onScan, compact = false }) => {
           stopCameraStream(controls, videoElement);
           return;
         }
+        await refreshCameraDevices();
         updateCameraDiagnostics();
         if (!fatalScannerErrorRef.current) setRunning(true);
       } catch (cameraError) {
@@ -337,15 +423,26 @@ export const CameraBarcodeScanner = ({ onScan, compact = false }) => {
       }
     };
 
-    const diagnosticsInterval = window.setInterval(updateCameraDiagnostics, 500);
+    const diagnosticsInterval = window.setInterval(updateCameraDiagnostics, 1000);
     updateCameraDiagnostics();
+    const handleDeviceChange = () => {
+      void refreshCameraDevices();
+    };
+    navigator.mediaDevices?.addEventListener?.(
+      "devicechange",
+      handleDeviceChange
+    );
     startCamera();
     return () => {
       cancelled = true;
       window.clearInterval(diagnosticsInterval);
+      navigator.mediaDevices?.removeEventListener?.(
+        "devicechange",
+        handleDeviceChange
+      );
       stopCameraStream(controls, videoElement);
     };
-  }, [open]);
+  }, [open, playSuccessBeep, selectedCameraId]);
 
   const closeScanner = () => {
     setOpen(false);
@@ -367,6 +464,8 @@ export const CameraBarcodeScanner = ({ onScan, compact = false }) => {
           setFeedback(null);
           setLastProduct(null);
           setErrorMessage("");
+          setSelectedCameraId("");
+          activateScanAudio();
           setOpen(true);
         }}
       >
@@ -384,7 +483,7 @@ export const CameraBarcodeScanner = ({ onScan, compact = false }) => {
       >
         <div className="space-y-4">
           <p className="text-sm leading-6 text-neutral-600">
-            Point your camera at a supported 1D or 2D barcode. Manual barcode entry is also available.
+            Hold a supported barcode inside the guide. It will add automatically while the camera remains ready for the next item.
           </p>
 
           <div className="relative overflow-hidden rounded-card bg-neutral-900">
@@ -396,6 +495,19 @@ export const CameraBarcodeScanner = ({ onScan, compact = false }) => {
               playsInline
               aria-label="Live barcode scanner camera preview"
             />
+            {running && (
+              <div
+                className="pointer-events-none absolute inset-0 flex items-center justify-center"
+                aria-hidden="true"
+              >
+                <div className="relative h-1/3 w-[78%] max-w-lg border border-white/50">
+                  <span className="absolute -left-px -top-px h-5 w-5 border-l-2 border-t-2 border-primary-300" />
+                  <span className="absolute -right-px -top-px h-5 w-5 border-r-2 border-t-2 border-primary-300" />
+                  <span className="absolute -bottom-px -left-px h-5 w-5 border-b-2 border-l-2 border-primary-300" />
+                  <span className="absolute -bottom-px -right-px h-5 w-5 border-b-2 border-r-2 border-primary-300" />
+                </div>
+              </div>
+            )}
             {(starting || !running) && !errorMessage && (
               <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-neutral-900/80 text-white">
                 <Loader2 className="h-6 w-6 animate-spin" />
@@ -406,7 +518,26 @@ export const CameraBarcodeScanner = ({ onScan, compact = false }) => {
             )}
           </div>
 
-          <details open className="rounded-card border border-outline bg-neutral-50 p-3">
+          {cameraDevices.length > 1 && (
+            <label className="flex items-center justify-between gap-3 text-sm text-neutral-700">
+              <span className="font-medium">Camera</span>
+              <select
+                aria-label="Select camera"
+                value={selectedCameraId}
+                onChange={(event) => setSelectedCameraId(event.target.value)}
+                className="min-w-0 max-w-[75%] rounded-control border border-outline bg-surface px-3 py-2 text-sm text-content focus:border-primary-600 focus:outline-none focus:ring-4 focus:ring-primary-600/10"
+              >
+                <option value="">Rear camera (default)</option>
+                {cameraDevices.map((device) => (
+                  <option key={device.deviceId} value={device.deviceId}>
+                    {device.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+
+          <details className="rounded-card border border-outline bg-neutral-50 p-3">
             <summary className="cursor-pointer text-sm font-semibold text-content">
               Scanner diagnostics
             </summary>

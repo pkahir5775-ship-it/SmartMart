@@ -49,6 +49,12 @@ const salesReturnItemSchema = new mongoose.Schema({
   taxRate: { type: Number, required: true, min: 0 },
   taxBreakdown: { type: returnItemTaxSchema, required: true },
   refundAmount: { type: Number, required: true, min: 0 },
+  refundMethod: {
+    type: String,
+    enum: ["manual", "razorpay"],
+    default: "manual",
+    required: true
+  },
   batchAllocations: {
     type: [returnBatchAllocationSchema],
     required: true,
@@ -102,10 +108,19 @@ const salesReturnSchema = new mongoose.Schema(
     reason: { type: String, default: "", trim: true, maxlength: 120 },
     refundStatus: {
       type: String,
-      enum: ["pending", "processed"],
+      enum: ["pending", "processing", "processed", "failed"],
       default: "pending",
       required: true
     },
+    refundApprovedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      default: null
+    },
+    refundApprovedAt: { type: Date, default: null },
+    razorpayRefundId: { type: String, trim: true, default: "" },
+    refundProcessedAt: { type: Date, default: null },
+    refundFailureReason: { type: String, trim: true, maxlength: 300, default: "" },
     createdBy: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",

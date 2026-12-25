@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
+import { motion, useReducedMotion } from "motion/react";
 import {
   ArrowRight,
   Clock,
@@ -36,11 +37,19 @@ const getTodayDateString = () => {
   return `${year}-${month}-${day}`;
 };
 
+const formatBannerDate = () =>
+  new Intl.DateTimeFormat("en-IN", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric"
+  }).format(new Date());
+
 const ICON_TONES = {
-  primary: "bg-primary-50 text-primary-700 ring-1 ring-primary-100",
-  success: "bg-success-50 text-success-700 ring-1 ring-success-200/70",
-  warning: "bg-warning-50 text-warning-700 ring-1 ring-warning-200/70",
-  neutral: "bg-neutral-100 text-neutral-700 ring-1 ring-neutral-200/70"
+  primary: "bg-gradient-to-br from-primary-50 to-indigo-100/80 text-primary-700 ring-1 ring-inset ring-primary-200/70",
+  success: "bg-gradient-to-br from-success-50 to-emerald-100/80 text-success-700 ring-1 ring-inset ring-success-200/70",
+  warning: "bg-gradient-to-br from-warning-50 to-amber-100/80 text-warning-700 ring-1 ring-inset ring-warning-200/70",
+  neutral: "bg-gradient-to-br from-neutral-100 to-slate-100 text-neutral-700 ring-1 ring-inset ring-neutral-200/80"
 };
 
 const COUNTER_SHORTCUTS = [
@@ -75,6 +84,7 @@ const COUNTER_SHORTCUTS = [
 ];
 
 export const CashierDashboardPage = () => {
+  const reducedMotion = useReducedMotion();
   const user = useAuthStore((state) => state.user);
   const [salesRefreshKey, setSalesRefreshKey] = useState(0);
   const [returnsRefreshKey, setReturnsRefreshKey] = useState(0);
@@ -257,30 +267,35 @@ export const CashierDashboardPage = () => {
 
   return (
     <PageTransition>
-      <div className="mx-auto w-full max-w-7xl space-y-6">
-        <section className="rounded-panel border border-outline bg-surface p-4 shadow-card sm:p-6">
-          <PageHeader
-            title="Cashier Dashboard"
-            subtitle={`Welcome back, ${user?.name || "Cashier"}. Manage POS billing, held bills, receipts, and customer returns.`}
-            className="mb-0"
-            actions={
-              <div className="flex flex-wrap items-center gap-2">
-                <Badge tone="success">
-                  <span className="inline-flex items-center gap-1.5">
-                    <span className="h-2 w-2 rounded-full bg-success-600" aria-hidden="true" />
-                    Counter Ready
-                  </span>
-                </Badge>
-                <Link
-                  to="/pos"
-                  className="inline-flex min-h-10 items-center gap-2 rounded-control bg-primary-600 px-4 text-sm font-semibold text-white shadow-sm shadow-primary-600/15 transition-colors hover:bg-primary-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
-                >
-                  <ShoppingCart className="h-4 w-4" aria-hidden="true" />
-                  Open POS Terminal
-                </Link>
-              </div>
-            }
+      <div className="mx-auto w-full max-w-[1440px] space-y-5 sm:space-y-6">
+        <section className="sm-surface-banner p-4 sm:p-6">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -top-20 -right-16 h-56 w-56 rounded-full bg-primary-100/50 blur-3xl"
           />
+          <div className="relative">
+            <PageHeader
+              title="Cashier Dashboard"
+              subtitle={`Welcome back, ${user?.name || "Cashier"}. Manage POS billing, held bills, receipts, and customer returns.`}
+              className="mb-0"
+              actions={
+                <div className="flex flex-wrap items-center gap-2">
+                  <Badge tone="neutral">{formatBannerDate()}</Badge>
+                  <Badge tone="success" dot>
+                    Counter Ready
+                  </Badge>
+                  <Link
+                    to="/pos"
+                    className="inline-flex h-10 items-center gap-2 rounded-xl bg-gradient-to-b from-primary-600 to-primary-700 px-4 text-xs font-semibold text-white shadow-[0_1px_2px_rgb(67_56_202_/_0.25),0_6px_14px_-4px_rgb(79_70_229_/_0.45)] ring-1 ring-inset ring-white/15 transition-all hover:from-primary-500 hover:to-primary-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 sm:text-sm"
+                  >
+                    <ShoppingCart className="h-4 w-4" aria-hidden="true" />
+                    Open POS Terminal
+                    <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  </Link>
+                </div>
+              }
+            />
+          </div>
         </section>
 
         <section aria-labelledby="cashier-metrics-title" className="space-y-4">
@@ -288,7 +303,7 @@ export const CashierDashboardPage = () => {
             id="cashier-metrics-title"
             title="Today's counter activity"
             description="Live bills, held carts, returns, and product availability."
-            badge={<Badge tone="info">Today</Badge>}
+            badge={<Badge tone="info" dot>Today</Badge>}
           />
 
           {error ? (
@@ -303,6 +318,7 @@ export const CashierDashboardPage = () => {
                 subtitle={`${formatCurrency(dashboardData.todaySalesAmount)} billed today`}
                 icon={IndianRupee}
                 tone="primary"
+                featured
                 delay={0}
               />
               <DashboardStatCard
@@ -345,32 +361,42 @@ export const CashierDashboardPage = () => {
           />
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            {COUNTER_SHORTCUTS.map(({ to, title, description, icon: Icon, tone }) => (
-              <Link
+            {COUNTER_SHORTCUTS.map(({ to, title, description, icon: Icon, tone }, idx) => (
+              <motion.div
                 key={to}
-                to={to}
-                className="group flex h-full min-w-0 flex-col justify-between rounded-card border border-outline bg-surface p-4 shadow-card transition-all duration-150 hover:-translate-y-0.5 hover:border-primary-200 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+                initial={reducedMotion ? false : { opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{
+                  duration: reducedMotion ? 0 : 0.22,
+                  delay: reducedMotion ? 0 : 0.04 * idx,
+                  ease: [0.22, 1, 0.36, 1]
+                }}
               >
-                <div>
-                  <span
-                    className={`inline-flex h-10 w-10 items-center justify-center rounded-control ${
-                      ICON_TONES[tone] || ICON_TONES.primary
-                    }`}
-                  >
-                    <Icon className="h-5 w-5" aria-hidden="true" />
+                <Link
+                  to={to}
+                  className="group flex h-full min-w-0 flex-col justify-between rounded-card border border-outline bg-surface p-4 shadow-card transition-all duration-200 hover:-translate-y-0.5 hover:border-primary-200 hover:shadow-[var(--shadow-card-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+                >
+                  <div>
+                    <span
+                      className={`inline-flex h-11 w-11 items-center justify-center rounded-xl transition-transform duration-200 group-hover:scale-105 ${
+                        ICON_TONES[tone] || ICON_TONES.primary
+                      }`}
+                    >
+                      <Icon className="h-5 w-5" aria-hidden="true" />
+                    </span>
+                    <h3 className="mt-3.5 text-sm font-bold tracking-[-0.01em] text-content transition-colors group-hover:text-primary-700">
+                      {title}
+                    </h3>
+                    <p className="mt-1 text-xs leading-5 text-content-muted">
+                      {description}
+                    </p>
+                  </div>
+                  <span className="mt-4 inline-flex items-center gap-1 border-t border-neutral-100 pt-3 text-xs font-semibold text-primary-700">
+                    Open Workflow
+                    <ArrowRight className="h-3.5 w-3.5 transition-transform duration-150 group-hover:translate-x-1" aria-hidden="true" />
                   </span>
-                  <h3 className="mt-3 text-sm font-semibold text-content group-hover:text-primary-700">
-                    {title}
-                  </h3>
-                  <p className="mt-1 text-xs leading-5 text-content-muted">
-                    {description}
-                  </p>
-                </div>
-                <span className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-primary-700">
-                  Open
-                  <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
-                </span>
-              </Link>
+                </Link>
+              </motion.div>
             ))}
           </div>
         </section>
@@ -380,9 +406,9 @@ export const CashierDashboardPage = () => {
           className="grid grid-cols-1 gap-5 lg:grid-cols-12"
         >
           <div className="flex flex-col rounded-card border border-outline bg-surface shadow-card lg:col-span-7">
-            <div className="flex items-center justify-between gap-2 border-b border-neutral-100 px-4 py-3.5 sm:px-5">
+            <div className="flex items-center justify-between gap-2 border-b border-outline/80 px-4 py-3.5 sm:px-5">
               <div>
-                <h2 className="text-base font-semibold text-content">
+                <h2 className="text-base font-bold tracking-[-0.015em] text-content">
                   Recent completed sales
                 </h2>
                 <p className="mt-0.5 text-xs text-content-muted">
@@ -391,7 +417,7 @@ export const CashierDashboardPage = () => {
               </div>
               <Link
                 to="/sales"
-                className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-control px-2.5 text-xs font-semibold text-primary-700 transition-colors hover:bg-primary-50"
+                className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-control border border-outline bg-surface px-3 text-xs font-semibold text-primary-700 transition-colors hover:border-primary-200 hover:bg-primary-50"
               >
                 All Sales
                 <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -417,7 +443,7 @@ export const CashierDashboardPage = () => {
               </div>
             ) : (
               <>
-                <div className="hidden overflow-x-auto sm:block">
+                <div className="no-scrollbar hidden overflow-x-auto sm:block">
                   <table className="sm-table">
                     <thead>
                       <tr>
@@ -486,16 +512,16 @@ export const CashierDashboardPage = () => {
           </div>
 
           <div className="flex flex-col rounded-card border border-outline bg-surface shadow-card lg:col-span-5">
-            <div className="flex items-center justify-between gap-2 border-b border-neutral-100 px-4 py-3.5 sm:px-5">
+            <div className="flex items-center justify-between gap-2 border-b border-outline/80 px-4 py-3.5 sm:px-5">
               <div>
-                <h2 className="text-base font-semibold text-content">
+                <h2 className="text-base font-bold tracking-[-0.015em] text-content">
                   Held bills queue
                 </h2>
                 <p className="mt-0.5 text-xs text-content-muted">
                   Paused customer carts ready in POS.
                 </p>
               </div>
-              <Badge tone={dashboardData.heldBills.length > 0 ? "warning" : "neutral"}>
+              <Badge tone={dashboardData.heldBills.length > 0 ? "warning" : "neutral"} dot={dashboardData.heldBills.length > 0}>
                 {dashboardData.heldBills.length} held
               </Badge>
             </div>

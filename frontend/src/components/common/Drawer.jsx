@@ -19,7 +19,7 @@ export const Drawer = ({ isOpen, onClose, title, children }) => {
             exit={reducedMotion ? undefined : { opacity: 0 }}
             transition={{ duration: reducedMotion ? 0 : 0.18 }}
             onClick={onClose}
-            className="fixed inset-0 bg-neutral-900/40 backdrop-blur-[2px]"
+            className="fixed inset-0 bg-neutral-900/45 backdrop-blur-[3px]"
             aria-hidden="true"
           />
           <motion.aside
@@ -30,7 +30,7 @@ export const Drawer = ({ isOpen, onClose, title, children }) => {
             transition={
               reducedMotion
                 ? { duration: 0 }
-                : { type: "spring", stiffness: 340, damping: 34 }
+                : { type: "spring", stiffness: 360, damping: 36 }
             }
             role="dialog"
             aria-modal="true"
@@ -49,7 +49,7 @@ export const Drawer = ({ isOpen, onClose, title, children }) => {
                 <X className="h-4.5 w-4.5" />
               </button>
             </div>
-            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3">{children}</div>
+            <div className="no-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain p-3">{children}</div>
           </motion.aside>
         </div>
       )}

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { BarcodeFormat, BitArray, EAN13Reader } from "@zxing/library";
 import {
-  createBarcodeScanQueue,
+  createBarcodeLookupCoordinator,
   createBarcodeScanDeduplicator,
   createBarcodeScanDetector,
   getBarcodeDecodeErrorKind,
@@ -124,6 +124,38 @@ test("detects fast scanner characters followed by Enter and consumes only once",
   assert.equal(detector.handleKeyDown({ key: "Enter", timeStamp: 90, target }), null);
 });
 
+test("USB scanner accepts Tab suffixes and barcode scans without a suffix", () => {
+  const tabDetector = createBarcodeScanDetector();
+  const target = { tagName: "BODY" };
+  const barcode = "8901234567890";
+  for (const [index, character] of [...barcode].entries()) {
+    tabDetector.handleKeyDown({
+      key: character,
+      timeStamp: index * 8,
+      target
+    });
+  }
+  assert.equal(
+    tabDetector.handleKeyDown({
+      key: "Tab",
+      timeStamp: barcode.length * 8,
+      target
+    }).barcode,
+    barcode
+  );
+
+  const suffixlessDetector = createBarcodeScanDetector();
+  for (const [index, character] of [...barcode].entries()) {
+    suffixlessDetector.handleKeyDown({
+      key: character,
+      timeStamp: index * 8,
+      target
+    });
+  }
+  assert.equal(suffixlessDetector.flush().barcode, barcode);
+  assert.equal(suffixlessDetector.flush(), null);
+});
+
 test("does not classify ordinary slower typing as a scanner input", () => {
   const detector = createBarcodeScanDetector();
   const target = { tagName: "INPUT", value: "" };
@@ -135,6 +167,24 @@ test("does not classify ordinary slower typing as a scanner input", () => {
   }
 
   assert.equal(detector.handleKeyDown({ key: "Enter", timeStamp, target }), null);
+});
+
+test("duplicate concurrent barcode lookups share one request", async () => {
+  let lookupCount = 0;
+  const coordinator = createBarcodeLookupCoordinator(async (barcode) => {
+    lookupCount += 1;
+    return { data: { barcode } };
+  });
+
+  const first = coordinator("89012345");
+  const duplicate = coordinator("89012345");
+  assert.equal(first, duplicate);
+  assert.deepEqual(await first, { data: { barcode: "89012345" } });
+  assert.equal(lookupCount, 1);
+  assert.deepEqual(await coordinator("89012345"), {
+    data: { barcode: "89012345" }
+  });
+  assert.equal(lookupCount, 2);
 });
 
 test("records the focused input value so a scan does not pollute manual search or cart fields", () => {
@@ -186,6 +236,66 @@ test("manual and repeated scanned products use the same checkout cart", async ()
       { productId: "product-1", quantity: 3 },
       { productId: "product-2", quantity: 1 }
     ]
+  );
+  resetCart();
+});
+
+test("five rapid scans of one product share lookup and increment cart quantity", async () => {
+  resetCart();
+  const product = createProduct({ _id: "rapid-product", name: "Milk" });
+  let lookupCount = 0;
+  const lookupProduct = createBarcodeLookupCoordinator(async () => {
+    lookupCount += 1;
+    await Promise.resolve();
+    return { data: { product } };
+  });
+
+  await Promise.all(
+    Array.from({ length: 5 }, () =>
+      lookupAndAddScannedProduct({
+        barcode: product.barcode,
+        lookupProduct,
+        addProduct: usePosCartStore.getState().addProduct
+      })
+    )
+  );
+
+  assert.equal(lookupCount, 1);
+  assert.equal(usePosCartStore.getState().items[0].quantity, 5);
+  resetCart();
+});
+
+test("ten rapid scans of different products all reach the cart", async () => {
+  resetCart();
+  const products = Array.from({ length: 10 }, (_, index) =>
+    createProduct({
+      _id: `rapid-product-${index}`,
+      name: `Product ${index}`
+    })
+  );
+  const productsByBarcode = new Map(
+    products.map((product) => [product.barcode, product])
+  );
+  const lookupProduct = createBarcodeLookupCoordinator(async (barcode) => {
+    const delay = Number(barcode.at(-1)) % 3;
+    await new Promise((resolve) => setTimeout(resolve, delay));
+    return { data: { product: productsByBarcode.get(barcode) } };
+  });
+
+  await Promise.all(
+    products.map((product) =>
+      lookupAndAddScannedProduct({
+        barcode: product.barcode,
+        lookupProduct,
+        addProduct: usePosCartStore.getState().addProduct
+      })
+    )
+  );
+
+  assert.equal(usePosCartStore.getState().items.length, 10);
+  assert.deepEqual(
+    usePosCartStore.getState().items.map((item) => item.quantity),
+    Array(10).fill(1)
   );
   resetCart();
 });
@@ -296,32 +406,6 @@ test("barcode format configuration includes all required retail formats", () => 
   );
 });
 
-test("rapid camera scans are queued in order and a failed lookup does not block later scans", async () => {
-  const enqueueScan = createBarcodeScanQueue();
-  const completed = [];
-  let releaseFirstScan;
-  const firstScanGate = new Promise((resolve) => {
-    releaseFirstScan = resolve;
-  });
-  const first = enqueueScan(async () => {
-    await firstScanGate;
-    completed.push("first");
-  });
-  const second = enqueueScan(async () => {
-    completed.push("second");
-    throw new Error("lookup failed");
-  });
-  const third = enqueueScan(async () => {
-    completed.push("third");
-  });
-
-  releaseFirstScan();
-  await first;
-  await assert.rejects(second, /lookup failed/);
-  await third;
-  assert.deepEqual(completed, ["first", "second", "third"]);
-});
-
 test("classifies per-frame ZXing decode failures as retryable but fatal errors separately", () => {
   for (const kind of [
     "NotFoundException",
@@ -354,6 +438,17 @@ test("camera scanner can re-arm the same barcode as soon as its disappearance is
   assert.equal(isNewScan("2900000000728", 1100), false);
   isNewScan.reset();
   assert.equal(isNewScan("2900000000728", 1200), true);
+});
+
+test("camera deduplicates each visible barcode when detections alternate", () => {
+  const isNewScan = createBarcodeScanDeduplicator(1500);
+
+  assert.equal(isNewScan("barcode-a", 1000), true);
+  assert.equal(isNewScan("barcode-b", 1100), true);
+  assert.equal(isNewScan("barcode-a", 1200), false);
+  assert.equal(isNewScan("barcode-b", 1300), false);
+  isNewScan.reset();
+  assert.equal(isNewScan("barcode-a", 1400), true);
 });
 
 test("camera cleanup stops scanner controls and all media tracks", () => {

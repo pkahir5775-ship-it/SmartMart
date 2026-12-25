@@ -440,7 +440,7 @@ export const InventoryPage = () => {
 
           <AnimatedCard>
             {/* Tab Bar */}
-            <div className="mb-5 overflow-x-auto pb-1">
+            <div className="no-scrollbar mb-5 overflow-x-auto pb-1">
               <div className="inline-flex gap-1 rounded-control border border-outline bg-surface-muted p-1">
                 {TABS.map(({ key, label, icon: Icon }) => (
                   <button

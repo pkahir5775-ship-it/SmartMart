@@ -1,9 +1,25 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { MotionConfig, motion, useReducedMotion } from "motion/react";
-import { CalendarDays, RotateCcw, Search } from "lucide-react";
-import { getSalesReturns } from "../../api/salesReturns.api";
+import { AnimatePresence, MotionConfig, motion, useReducedMotion } from "motion/react";
+import {
+  AlertTriangle,
+  CalendarDays,
+  ChevronDown,
+  Filter,
+  PackageCheck,
+  Receipt,
+  RotateCcw,
+  Search,
+  User,
+  Wallet,
+  X,
+} from "lucide-react";
+import {
+  approveSalesReturnRefund,
+  getSalesReturns,
+} from "../../api/salesReturns.api";
 import { Badge } from "../../components/common/Badge";
+import { Button } from "../../components/common/Button";
 import { EmptyState } from "../../components/common/EmptyState";
 import { ErrorState } from "../../components/common/ErrorState";
 import {
@@ -18,6 +34,8 @@ import { formatCurrency } from "../../utils/formatCurrency";
 import { formatDateTime } from "../../utils/formatDateTime";
 import { DASHBOARD_EVENTS } from "../../constants/dashboardEvents";
 import { useDashboardSync } from "../../providers/RealtimeContext";
+import { ROLES } from "../../constants/roles";
+import { useAuthStore } from "../../store/useAuthStore";
 
 const inputClassName = "sm-input";
 
@@ -30,12 +48,21 @@ const stockStatusTone = {
 
 export const SalesReturnsPage = () => {
   const reducedMotion = useReducedMotion();
+  const user = useAuthStore((state) => state.user);
+  const canApproveRazorpayRefund = [
+    ROLES.ADMIN,
+    ROLES.STORE_MANAGER,
+  ].includes(user?.role);
   const [search, setSearch] = useState("");
   const [stockStatus, setStockStatus] = useState("all");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const [page, setPage] = useState(1);
   const [refreshKey, setRefreshKey] = useState(0);
+  // UI-only: tracks which return cards are expanded to show item/batch details
+  const [expandedReturns, setExpandedReturns] = useState({});
+  const [refundRequestId, setRefundRequestId] = useState("");
+  const [refundAction, setRefundAction] = useState({ returnId: "", message: "", error: false });
   const [result, setResult] = useState({
     key: "",
     returns: [],
@@ -123,8 +150,49 @@ export const SalesReturnsPage = () => {
     : requestIsCurrent
       ? result.error
       : "";
+  const hasActiveFilters = Boolean(
+    search || stockStatus !== "all" || dateFrom || dateTo
+  );
 
   const refresh = () => setRefreshKey((current) => current + 1);
+  const clearFilters = () => {
+    setSearch("");
+    setStockStatus("all");
+    setDateFrom("");
+    setDateTo("");
+    setPage(1);
+  };
+  const toggleReturnDetails = (returnId) => {
+    setExpandedReturns((current) => ({
+      ...current,
+      [returnId]: !current[returnId]
+    }));
+  };
+  const handleApproveRefund = async (salesReturn) => {
+    if (refundRequestId) return;
+    setRefundRequestId(salesReturn._id);
+    setRefundAction({ returnId: salesReturn._id, message: "", error: false });
+    try {
+      const response = await approveSalesReturnRefund(salesReturn._id);
+      setRefundAction({
+        returnId: salesReturn._id,
+        message:
+          response.data?.refund?.status === "processed"
+            ? "Razorpay confirmed the refund."
+            : "Refund submitted; awaiting Razorpay confirmation.",
+        error: false,
+      });
+      refresh();
+    } catch (requestError) {
+      setRefundAction({
+        returnId: salesReturn._id,
+        message: requestError.message || "Unable to submit the Razorpay refund.",
+        error: true,
+      });
+    } finally {
+      setRefundRequestId("");
+    }
+  };
 
   return (
     <MotionConfig reducedMotion="user">
@@ -132,46 +200,109 @@ export const SalesReturnsPage = () => {
         <div className="mx-auto w-full max-w-7xl space-y-5 sm:space-y-6">
           <PageBanner
             title="Sales returns"
-            subtitle="Review return history, restocked items, and pending/manual refunds."
+            subtitle="Review return history, restocked inventory batches, and pending/manual refunds."
             actions={
               <Link
                 to="/returns/new"
-                className="inline-flex min-h-10 items-center gap-2 rounded-control bg-primary-600 px-4 text-sm font-medium text-white shadow-sm shadow-primary-600/15 transition-colors hover:bg-primary-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+                className="inline-flex min-h-10 items-center gap-2 rounded-control bg-primary-600 px-4 text-sm font-medium text-white shadow-xs transition-colors hover:bg-primary-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2"
               >
-                <RotateCcw className="h-4 w-4" />
+                <RotateCcw className="h-4 w-4" aria-hidden="true" />
                 New return
               </Link>
             }
           />
 
-          {error ? (
-            <ErrorState message={error} onRetry={refresh} />
-          ) : loading ? (
-            <div className="space-y-5">
-              <DashboardSkeleton cards={3} />
-              <TableSkeleton rows={5} columns={4} />
-            </div>
-          ) : (
-            <>
-              <section className="grid gap-3 sm:grid-cols-3">
-                {[
-                  ["Returns", summary?.returnCount || 0],
-                  ["Refunds pending/manual", formatCurrency(summary?.pendingRefundTotal || 0)],
-                  ["Items restocked", summary?.restockedItems || 0]
-                ].map(([label, value]) => (
-                  <div key={label} className="rounded-card border border-outline bg-surface p-4 shadow-card">
-                    <p className="text-xs font-medium text-content-muted">{label}</p>
-                    <p className="mt-1 text-xl font-bold text-content tabular-nums">{value}</p>
-                  </div>
-                ))}
-              </section>
+          {/* KPI Summary Row */}
+          {!loading && (!error || invalidDateRange) && (
+            <section
+              aria-label="Sales returns summary"
+              className="grid gap-3 sm:grid-cols-3"
+            >
+              <article className="flex min-w-0 items-start justify-between gap-3 rounded-card border border-outline bg-surface p-4 shadow-card transition-[border-color,box-shadow] duration-150 hover:border-primary-200 hover:shadow-[var(--shadow-card-hover)] sm:p-5">
+                <div className="min-w-0">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-content-muted">
+                    Returns
+                  </p>
+                  <p className="mt-1.5 text-2xl font-bold tracking-tight text-content tabular-nums">
+                    {summary?.returnCount || 0}
+                  </p>
+                  <p className="mt-1 text-xs text-content-muted">
+                    Matching current filters
+                  </p>
+                </div>
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-control bg-primary-50 text-primary-700 ring-1 ring-inset ring-primary-100">
+                  <RotateCcw className="h-5 w-5" aria-hidden="true" />
+                </span>
+              </article>
 
-              <section className="sm-filter-bar grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                <label className="relative">
-                  <span className="mb-1.5 block text-xs font-medium text-content-muted">Search</span>
-                  <Search className="pointer-events-none absolute top-9 left-3 h-4 w-4 text-neutral-400" />
+              <article className="flex min-w-0 items-start justify-between gap-3 rounded-card border border-outline bg-surface p-4 shadow-card transition-[border-color,box-shadow] duration-150 hover:border-warning-200 hover:shadow-[var(--shadow-card-hover)] sm:p-5">
+                <div className="min-w-0">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-content-muted">
+                    Refunds pending/manual
+                  </p>
+                  <p className="mt-1.5 break-words text-2xl font-bold tracking-tight text-content tabular-nums">
+                    {formatCurrency(summary?.pendingRefundTotal || 0)}
+                  </p>
+                  <p className="mt-1 text-xs text-warning-700">
+                    Tracked for manual settlement
+                  </p>
+                </div>
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-control bg-warning-50 text-warning-700 ring-1 ring-inset ring-warning-200/70">
+                  <Wallet className="h-5 w-5" aria-hidden="true" />
+                </span>
+              </article>
+
+              <article className="flex min-w-0 items-start justify-between gap-3 rounded-card border border-outline bg-surface p-4 shadow-card transition-[border-color,box-shadow] duration-150 hover:border-success-200 hover:shadow-[var(--shadow-card-hover)] sm:p-5">
+                <div className="min-w-0">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-content-muted">
+                    Items restocked
+                  </p>
+                  <p className="mt-1.5 text-2xl font-bold tracking-tight text-content tabular-nums">
+                    {summary?.restockedItems || 0}
+                  </p>
+                  <p className="mt-1 text-xs text-success-700">
+                    Added back to sellable stock
+                  </p>
+                </div>
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-control bg-success-50 text-success-700 ring-1 ring-inset ring-success-200/70">
+                  <PackageCheck className="h-5 w-5" aria-hidden="true" />
+                </span>
+              </article>
+            </section>
+          )}
+
+          {/* Filters Card */}
+          <section
+            aria-label="Filter sales returns"
+            className="rounded-card border border-outline bg-surface p-3.5 shadow-card sm:p-4"
+          >
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-content-muted">
+                <Filter className="h-3.5 w-3.5 text-primary-700" aria-hidden="true" />
+                Filters
+              </p>
+              {hasActiveFilters && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={clearFilters}
+                  className="h-8 gap-1.5 px-2.5"
+                >
+                  <X className="h-3.5 w-3.5" aria-hidden="true" />
+                  Clear filters
+                </Button>
+              )}
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <label className="relative block">
+                <span className="mb-1.5 block text-xs font-medium text-neutral-700">
+                  Search
+                </span>
+                <span className="relative block">
+                  <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-neutral-400" aria-hidden="true" />
                   <input
-                    className={`${inputClassName} pl-9`}
+                    className={`${inputClassName} pl-9 ${search ? "pr-8" : ""}`}
                     value={search}
                     onChange={(event) => {
                       setSearch(event.target.value);
@@ -180,51 +311,128 @@ export const SalesReturnsPage = () => {
                     maxLength={80}
                     placeholder="Return, sale, product, SKU"
                   />
-                </label>
-                <label>
-                  <span className="mb-1.5 block text-xs font-medium text-content-muted">Stock status</span>
-                  <select
-                    className={inputClassName}
-                    value={stockStatus}
+                  {search && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSearch("");
+                        setPage(1);
+                      }}
+                      aria-label="Clear search text"
+                      className="absolute top-1/2 right-2.5 inline-flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full text-neutral-400 transition-colors hover:bg-neutral-100 hover:text-neutral-700"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                </span>
+              </label>
+
+              <label className="block">
+                <span className="mb-1.5 block text-xs font-medium text-neutral-700">
+                  Stock status
+                </span>
+                <select
+                  className={inputClassName}
+                  value={stockStatus}
+                  onChange={(event) => {
+                    setStockStatus(event.target.value);
+                    setPage(1);
+                  }}
+                >
+                  <option value="all">All stock statuses</option>
+                  <option value="restocked">Restocked</option>
+                  <option value="quarantined">Quarantined</option>
+                  <option value="approved">Approved</option>
+                  <option value="rejected">Rejected</option>
+                </select>
+              </label>
+
+              <label className="block">
+                <span className="mb-1.5 block text-xs font-medium text-neutral-700">
+                  From date
+                </span>
+                <span className="relative block">
+                  <CalendarDays className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-neutral-400" aria-hidden="true" />
+                  <input
+                    className={`${inputClassName} pl-9`}
+                    type="date"
+                    value={dateFrom}
                     onChange={(event) => {
-                      setStockStatus(event.target.value);
+                      setDateFrom(event.target.value);
                       setPage(1);
                     }}
-                  >
-                    <option value="all">All stock statuses</option>
-                    <option value="restocked">Restocked</option>
-                    <option value="quarantined">Quarantined</option>
-                    <option value="approved">Approved</option>
-                    <option value="rejected">Rejected</option>
-                  </select>
-                </label>
-                <label>
-                  <span className="mb-1.5 block text-xs font-medium text-content-muted">From date</span>
-                  <span className="relative block">
-                    <CalendarDays className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-neutral-400" />
-                    <input className={`${inputClassName} pl-9`} type="date" value={dateFrom} onChange={(event) => { setDateFrom(event.target.value); setPage(1); }} />
-                  </span>
-                </label>
-                <label>
-                  <span className="mb-1.5 block text-xs font-medium text-content-muted">To date</span>
-                  <span className="relative block">
-                    <CalendarDays className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-neutral-400" />
-                    <input className={`${inputClassName} pl-9`} type="date" value={dateTo} onChange={(event) => { setDateTo(event.target.value); setPage(1); }} />
-                  </span>
-                </label>
-              </section>
+                  />
+                </span>
+              </label>
 
-              {returns.length === 0 ? (
-                <EmptyState
-                  title="No sales returns found"
-                  description="Returns that match your search and filters will appear here."
-                />
-              ) : (
-                <section
-                  className="space-y-3"
-                  data-pagination-content="sales-returns"
-                >
-                  {returns.map((salesReturn, index) => (
+              <label className="block">
+                <span className="mb-1.5 block text-xs font-medium text-neutral-700">
+                  To date
+                </span>
+                <span className="relative block">
+                  <CalendarDays className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-neutral-400" aria-hidden="true" />
+                  <input
+                    className={`${inputClassName} pl-9`}
+                    type="date"
+                    value={dateTo}
+                    onChange={(event) => {
+                      setDateTo(event.target.value);
+                      setPage(1);
+                    }}
+                  />
+                </span>
+              </label>
+            </div>
+
+            {invalidDateRange && (
+              <p
+                role="alert"
+                className="mt-3 flex items-center gap-2 rounded-control border border-danger-200 bg-danger-50 px-3 py-2 text-xs font-medium text-danger-700"
+              >
+                <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
+                End date must be on or after start date.
+              </p>
+            )}
+          </section>
+
+          {error && !invalidDateRange ? (
+            <ErrorState message={error} onRetry={refresh} />
+          ) : loading ? (
+            <div className="space-y-5">
+              <DashboardSkeleton cards={3} />
+              <TableSkeleton rows={5} columns={4} />
+            </div>
+          ) : invalidDateRange ? null : returns.length === 0 ? (
+            <EmptyState
+              icon={RotateCcw}
+              title="No sales returns found"
+              description="Returns that match your search and filters will appear here."
+              action={
+                hasActiveFilters ? (
+                  <Button variant="outline" size="sm" onClick={clearFilters}>
+                    Clear filters
+                  </Button>
+                ) : (
+                  <Link
+                    to="/returns/new"
+                    className="inline-flex min-h-9 items-center gap-2 rounded-control bg-primary-600 px-3.5 text-xs font-medium text-white shadow-xs transition-colors hover:bg-primary-700"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                    Record a return
+                  </Link>
+                )
+              }
+            />
+          ) : (
+            <>
+              <section
+                aria-label="Sales returns list"
+                className="space-y-3"
+                data-pagination-content="sales-returns"
+              >
+                {returns.map((salesReturn, index) => {
+                  const isExpanded = Boolean(expandedReturns[salesReturn._id]);
+                  return (
                     <motion.article
                       key={salesReturn._id}
                       initial={reducedMotion ? false : { opacity: 0, y: 6 }}
@@ -233,80 +441,246 @@ export const SalesReturnsPage = () => {
                         duration: reducedMotion ? 0 : 0.2,
                         delay: reducedMotion ? 0 : Math.min(index, 6) * 0.025
                       }}
-                      className="rounded-card border border-outline bg-surface p-4 shadow-card sm:p-5"
+                      className="overflow-hidden rounded-card border border-outline bg-surface shadow-card transition-[border-color,box-shadow] duration-150 hover:border-primary-200 hover:shadow-[var(--shadow-card-hover)]"
                     >
-                      <div className="flex flex-wrap items-start justify-between gap-3">
-                        <div className="min-w-0">
-                          <p className="font-mono text-sm font-bold text-content">{salesReturn.returnNumber}</p>
-                          <p className="mt-1 text-xs text-content-muted">
-                            Sale <Link className="font-medium text-primary-700 hover:underline" to={`/sales/${salesReturn.saleId}`}>{salesReturn.saleNumber}</Link>
-                            {" · "}{formatDateTime(salesReturn.returnDate)}
-                            {" · "}{salesReturn.createdBy?.name || "Staff"}
-                          </p>
-                          <p className="mt-1 text-sm text-content">{salesReturn.reason}</p>
+                      <div className="p-4 sm:p-5">
+                        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                          <div className="min-w-0 flex-1 space-y-2">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="rounded-control border border-primary-100 bg-primary-50 px-2.5 py-1 font-mono text-xs font-bold text-primary-800 sm:text-sm">
+                                {salesReturn.returnNumber}
+                              </span>
+                              <Badge tone="warning" className="text-[11px]">
+                                Refund {salesReturn.refundStatus} /{" "}
+                                {salesReturn.refundMethod || "manual"}
+                              </Badge>
+                            </div>
+                            {refundAction.returnId === salesReturn._id &&
+                              refundAction.message && (
+                                <p
+                                  role={refundAction.error ? "alert" : "status"}
+                                  className={`text-xs ${
+                                    refundAction.error
+                                      ? "text-danger-700"
+                                      : "text-success-700"
+                                  }`}
+                                >
+                                  {refundAction.message}
+                                </p>
+                              )}
+
+                            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-content-muted">
+                              <span className="inline-flex items-center gap-1">
+                                <Receipt className="h-3.5 w-3.5 text-neutral-400" aria-hidden="true" />
+                                Sale{" "}
+                                <Link
+                                  className="font-semibold text-primary-700 hover:underline"
+                                  to={`/sales/${salesReturn.saleId}`}
+                                >
+                                  {salesReturn.saleNumber}
+                                </Link>
+                              </span>
+                              <span className="inline-flex items-center gap-1">
+                                <CalendarDays className="h-3.5 w-3.5 text-neutral-400" aria-hidden="true" />
+                                {formatDateTime(salesReturn.returnDate)}
+                              </span>
+                              <span className="inline-flex items-center gap-1">
+                                <User className="h-3.5 w-3.5 text-neutral-400" aria-hidden="true" />
+                                {salesReturn.createdBy?.name || "Staff"}
+                              </span>
+                            </div>
+
+                            {salesReturn.reason && (
+                              <p className="rounded-control border border-outline/70 bg-surface-muted/70 px-3 py-1.5 text-xs text-neutral-700 sm:text-sm">
+                                {salesReturn.reason}
+                              </p>
+                            )}
+                          </div>
+
+                          <div className="flex shrink-0 flex-row items-center justify-between gap-3 border-t border-neutral-100 pt-3 sm:flex-col sm:items-end sm:border-t-0 sm:pt-0 sm:text-right">
+                            <span className="text-[11px] font-semibold uppercase tracking-wider text-content-muted sm:order-1">
+                              Refund Amount
+                            </span>
+                            <div className="text-right sm:order-2">
+                              <p className="text-xl font-bold tracking-tight text-content tabular-nums sm:text-2xl">
+                                {formatCurrency(salesReturn.refundAmount)}
+                              </p>
+                              {salesReturn.loyaltyDeductionAmount > 0 && (
+                                <p className="mt-0.5 text-[11px] text-content-muted tabular-nums">
+                                  Loyalty deduction {formatCurrency(salesReturn.loyaltyDeductionAmount)}
+                                </p>
+                              )}
+                            </div>
+                            {canApproveRazorpayRefund &&
+                              salesReturn.refundMethod === "razorpay" &&
+                              ["pending", "failed"].includes(
+                                salesReturn.refundStatus,
+                              ) && (
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  disabled={Boolean(refundRequestId)}
+                                  onClick={() =>
+                                    handleApproveRefund(salesReturn)
+                                  }
+                                >
+                                  {refundRequestId === salesReturn._id
+                                    ? "Submitting…"
+                                    : salesReturn.refundStatus === "failed"
+                                      ? "Retry refund"
+                                      : "Approve & refund"}
+                                </Button>
+                              )}
+                          </div>
                         </div>
-                        <div className="text-right">
-                          <p className="text-lg font-bold text-content tabular-nums">{formatCurrency(salesReturn.refundAmount)}</p>
-                          <p className="text-xs font-medium text-warning-700">Refund {salesReturn.refundStatus} / manual</p>
-                          {salesReturn.loyaltyDeductionAmount > 0 && (
-                            <p className="mt-1 text-xs text-content-muted">
-                              Loyalty points deduction {formatCurrency(salesReturn.loyaltyDeductionAmount)}
-                            </p>
-                          )}
+
+                        <div className="mt-3.5 flex flex-wrap items-center justify-between gap-3 border-t border-neutral-100 pt-3">
+                          <div className="flex min-w-0 flex-wrap gap-1.5">
+                            {salesReturn.items.map((item) => {
+                              const status =
+                                item.quarantineStockId?.status || item.stockStatus;
+                              return (
+                                <Badge
+                                  key={item._id}
+                                  tone={stockStatusTone[status] || "neutral"}
+                                  className="text-[11px]"
+                                >
+                                  {item.productName} × {item.quantity} · {status}
+                                </Badge>
+                              );
+                            })}
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={() => toggleReturnDetails(salesReturn._id)}
+                            aria-expanded={isExpanded}
+                            className="inline-flex shrink-0 items-center gap-1.5 rounded-control border border-outline bg-surface-muted px-3 py-1.5 text-xs font-semibold text-primary-700 transition-colors hover:border-primary-200 hover:bg-primary-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+                          >
+                            {isExpanded ? "Hide details" : "Return details & batch"}
+                            <ChevronDown
+                              className={`h-3.5 w-3.5 transition-transform duration-150 ${
+                                isExpanded ? "rotate-180" : ""
+                              }`}
+                              aria-hidden="true"
+                            />
+                          </button>
                         </div>
                       </div>
-                      <div className="mt-3 flex flex-wrap gap-2">
-                        {salesReturn.items.map((item) => {
-                          const status =
-                            item.quarantineStockId?.status || item.stockStatus;
-                          return (
-                            <Badge key={item._id} tone={stockStatusTone[status] || "neutral"}>
-                              {item.productName} × {item.quantity} · {status}
-                            </Badge>
-                          );
-                        })}
-                      </div>
-                      <details className="mt-4 border-t border-outline pt-3">
-                        <summary className="cursor-pointer text-sm font-semibold text-primary-700">
-                          Return details and inventory batch
-                        </summary>
-                        <div className="mt-3 space-y-3">
-                          {salesReturn.items.map((item) => {
-                            const status = item.stockStatus || "restocked";
-                            return (
-                              <div key={item._id} className="rounded-control border border-outline bg-surface-muted/40 p-3">
-                                <div className="flex flex-wrap items-start justify-between gap-2">
-                                  <div className="min-w-0">
-                                    <p className="font-medium text-content">{item.productName} <span className="font-mono text-xs text-content-muted">{item.sku}</span></p>
-                                    <p className="mt-1 text-xs text-content-muted">
-                                      Qty {item.quantity} · Unit {formatCurrency(item.unitSellingPrice)} · Discount {formatCurrency(item.discountAmount)} · GST {formatCurrency(item.taxBreakdown?.totalTax)} · {salesReturn.loyaltyDeductionAmount > 0 ? "Gross return" : "Refund"} {formatCurrency(item.refundAmount)}
-                                    </p>
-                                    {item.batchAllocations?.map((allocation) => (
-                                      <p
-                                        key={`${allocation.batchId}-${allocation.batchNo}`}
-                                        className="mt-1 text-xs text-content-muted"
-                                      >
-                                        Restocked to batch {allocation.batchNo} · Qty {allocation.quantity}
-                                        {allocation.expiryDate
-                                          ? ` · expires ${formatDateTime(allocation.expiryDate)}`
-                                          : " · no expiry"}
-                                      </p>
-                                    ))}
-                                  </div>
-                                  <Badge tone={stockStatusTone[status] || "neutral"}>{status}</Badge>
-                                </div>
+
+                      <AnimatePresence initial={false}>
+                        {isExpanded && (
+                          <motion.div
+                            initial={reducedMotion ? false : { opacity: 0, height: 0 }}
+                            animate={{ opacity: 1, height: "auto" }}
+                            exit={reducedMotion ? undefined : { opacity: 0, height: 0 }}
+                            transition={{ duration: reducedMotion ? 0 : 0.18, ease: "easeOut" }}
+                            className="overflow-hidden border-t border-outline bg-surface-muted/50"
+                          >
+                            <div className="space-y-3 p-4 sm:p-5">
+                              <div className="sm-table-wrap shadow-none">
+                                <table className="sm-table min-w-[680px]">
+                                  <thead>
+                                    <tr>
+                                      <th>Product</th>
+                                      <th className="text-right">Qty</th>
+                                      <th className="text-right">Unit price</th>
+                                      <th className="text-right">Discount</th>
+                                      <th className="text-right">GST</th>
+                                      <th className="text-right">
+                                        {salesReturn.loyaltyDeductionAmount > 0 ? "Gross return" : "Refund"}
+                                      </th>
+                                      <th>Status & batch</th>
+                                    </tr>
+                                  </thead>
+                                  <tbody>
+                                    {salesReturn.items.map((item) => {
+                                      const status = item.stockStatus || "restocked";
+                                      return (
+                                        <tr key={item._id}>
+                                          <td>
+                                            <p className="font-semibold text-content">
+                                              {item.productName}
+                                            </p>
+                                            <p className="font-mono text-[11px] text-content-muted">
+                                              {item.sku}
+                                            </p>
+                                          </td>
+                                          <td className="text-right font-semibold tabular-nums">
+                                            {item.quantity}
+                                          </td>
+                                          <td className="text-right whitespace-nowrap tabular-nums">
+                                            {formatCurrency(item.unitSellingPrice)}
+                                          </td>
+                                          <td className="text-right whitespace-nowrap text-success-700 tabular-nums">
+                                            {formatCurrency(item.discountAmount)}
+                                          </td>
+                                          <td className="text-right whitespace-nowrap tabular-nums">
+                                            {formatCurrency(item.taxBreakdown?.totalTax)}
+                                          </td>
+                                          <td className="text-right whitespace-nowrap font-semibold text-content tabular-nums">
+                                            {formatCurrency(item.refundAmount)}
+                                          </td>
+                                          <td>
+                                            <Badge
+                                              tone={stockStatusTone[status] || "neutral"}
+                                              className="text-[11px]"
+                                            >
+                                              {status}
+                                            </Badge>
+                                            {item.batchAllocations?.map((allocation) => (
+                                              <p
+                                                key={`${allocation.batchId}-${allocation.batchNo}`}
+                                                className="mt-1 text-[11px] text-content-muted tabular-nums"
+                                              >
+                                                Batch <span className="font-mono font-medium text-neutral-700">{allocation.batchNo}</span> · Qty {allocation.quantity}
+                                                {allocation.expiryDate
+                                                  ? ` · exp ${formatDateTime(allocation.expiryDate)}`
+                                                  : " · no expiry"}
+                                              </p>
+                                            ))}
+                                          </td>
+                                        </tr>
+                                      );
+                                    })}
+                                  </tbody>
+                                </table>
                               </div>
-                            );
-                          })}
-                          <p className="text-xs text-content-muted">
-                            Subtotal {formatCurrency(salesReturn.subtotalAmount)} · Discounts {formatCurrency(salesReturn.discountAmount)} · GST {formatCurrency(salesReturn.taxTotal)} · Refund status {salesReturn.refundStatus}
-                          </p>
-                        </div>
-                      </details>
+
+                              <div className="flex flex-wrap items-center justify-between gap-2 rounded-control border border-outline bg-surface px-3.5 py-2.5 text-xs text-content-muted">
+                                <div className="flex flex-wrap gap-x-4 gap-y-1 tabular-nums">
+                                  <span>
+                                    Subtotal:{" "}
+                                    <strong className="font-semibold text-content">
+                                      {formatCurrency(salesReturn.subtotalAmount)}
+                                    </strong>
+                                  </span>
+                                  <span>
+                                    Discounts:{" "}
+                                    <strong className="font-semibold text-success-700">
+                                      {formatCurrency(salesReturn.discountAmount)}
+                                    </strong>
+                                  </span>
+                                  <span>
+                                    GST:{" "}
+                                    <strong className="font-semibold text-content">
+                                      {formatCurrency(salesReturn.taxTotal)}
+                                    </strong>
+                                  </span>
+                                </div>
+                                <span className="font-medium text-warning-700">
+                                  Refund status: {salesReturn.refundStatus}
+                                </span>
+                              </div>
+                            </div>
+                          </motion.div>
+                        )}
+                      </AnimatePresence>
                     </motion.article>
-                  ))}
-                </section>
-              )}
+                  );
+                })}
+              </section>
+
               <Pagination
                 page={pagination.page}
                 totalPages={pagination.totalPages}

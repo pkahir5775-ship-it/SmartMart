@@ -69,9 +69,15 @@ export const NotificationBell = () => {
         >
           <Bell className="h-[18px] w-[18px]" aria-hidden="true" />
           {unreadCount > 0 && (
-            <span className="absolute -top-1.5 -right-1.5 flex min-h-5 min-w-5 items-center justify-center rounded-full bg-primary-600 px-1 text-[10px] font-bold text-white ring-2 ring-surface tabular-nums">
+            <motion.span
+              key={unreadCount}
+              initial={{ scale: 0.7 }}
+              animate={{ scale: 1 }}
+              transition={{ type: "spring", stiffness: 520, damping: 24 }}
+              className="absolute -top-1.5 -right-1.5 flex min-h-5 min-w-5 items-center justify-center rounded-full bg-gradient-to-b from-primary-500 to-primary-700 px-1 text-[10px] font-bold text-white shadow-xs ring-2 ring-surface tabular-nums"
+            >
               {unreadCount > 99 ? "99+" : unreadCount}
-            </span>
+            </motion.span>
           )}
         </motion.button>
       )}

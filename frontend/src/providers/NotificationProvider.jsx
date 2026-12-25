@@ -22,10 +22,14 @@ import { NotificationContext } from "./NotificationContext";
 export const NotificationProvider = ({ children }) => {
   const token = useAuthStore((state) => state.token);
   const role = useAuthStore((state) => state.user?.role);
+  const isAuthInitialized = useAuthStore((state) => state.isAuthInitialized);
   const enabled =
-    Boolean(token) && [ROLES.ADMIN, ROLES.STORE_MANAGER].includes(role);
+    isAuthInitialized &&
+    Boolean(token) &&
+    [ROLES.ADMIN, ROLES.STORE_MANAGER].includes(role);
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
+  const [pagination, setPagination] = useState(null);
   const [isLoading, setIsLoading] = useState(enabled);
   const [error, setError] = useState("");
   const notificationIdsRef = useRef(new Set());
@@ -34,19 +38,26 @@ export const NotificationProvider = ({ children }) => {
 
   const loadNotifications = useCallback(async () => {
     if (!enabled) return;
+    const requestToken = token;
+    setIsLoading(true);
     try {
       const response = await getNotifications({ page: 1, limit: MAX_NOTIFICATIONS });
+      if (useAuthStore.getState().token !== requestToken) return;
       const loaded = response.data.notifications || [];
       notificationIdsRef.current = new Set(loaded.map((item) => item._id));
       setNotifications(loaded);
       setUnreadCount(response.data.unreadCount || 0);
+      setPagination(response.data.pagination || null);
       setError("");
     } catch (requestError) {
+      if (useAuthStore.getState().token !== requestToken) return;
       setError(requestError.message || "Unable to load notifications.");
     } finally {
-      setIsLoading(false);
+      if (useAuthStore.getState().token === requestToken) {
+        setIsLoading(false);
+      }
     }
-  }, [enabled]);
+  }, [enabled, token]);
 
   const handleIncomingNotification = useCallback((notification) => {
     if (!notification?._id || notificationIdsRef.current.has(notification._id)) return;
@@ -137,8 +148,9 @@ export const NotificationProvider = ({ children }) => {
     () => ({
       notifications: enabled ? notifications : [],
       unreadCount: enabled ? unreadCount : 0,
-      isLoading,
-      error,
+      pagination: enabled ? pagination : null,
+      isLoading: enabled && isLoading,
+      error: enabled ? error : "",
       connected,
       loadNotifications,
       markRead,
@@ -148,6 +160,7 @@ export const NotificationProvider = ({ children }) => {
       enabled,
       notifications,
       unreadCount,
+      pagination,
       isLoading,
       error,
       connected,

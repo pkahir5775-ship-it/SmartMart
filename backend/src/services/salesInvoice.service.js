@@ -212,6 +212,7 @@ export const generateSaleInvoicePdf = (sale) =>
       (sale.coupon?.description ? 20 : 0) +
       (sale.loyaltyRedeemedAmount > 0 ? 18 : 0) +
       (sale.loyaltyEarnedPoints > 0 ? 18 : 0) +
+      (sale.payments?.length ? 36 : 0) +
       (sale.notes ? 50 : 0);
     if (y + summaryHeight > PAGE_HEIGHT - LEFT) {
       document.addPage();
@@ -326,6 +327,30 @@ export const generateSaleInvoicePdf = (sale) =>
       color: "#312e81",
       gap: 36
     });
+    const payment = sale.payments?.[0];
+    if (payment) {
+      document
+        .font("Helvetica-Bold")
+        .fontSize(8)
+        .fillColor("#334155")
+        .text(
+          `Payment method: ${payment.mode === "razorpay" ? "Razorpay" : payment.mode}`,
+          labelX,
+          y,
+          { width: 155 }
+        );
+      y += 14;
+      if (payment.reference) {
+        document
+          .font("Helvetica")
+          .fontSize(7)
+          .fillColor("#64748b")
+          .text(`Payment reference: ${text(payment.reference)}`, labelX, y, {
+            width: RIGHT - labelX
+          });
+        y += 12;
+      }
+    }
 
     if (sale.notes) {
       document.font("Helvetica-Bold").fontSize(8).fillColor("#334155");

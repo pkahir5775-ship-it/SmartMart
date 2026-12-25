@@ -148,6 +148,11 @@ test("Purchasing HTTP endpoints enforce JWT auth, RBAC, and validation", async (
     env.jwtSecret,
     { expiresIn: "1h" }
   );
+  const adminToken = jwt.sign(
+    { sub: "507f1f77bcf86cd799439034", role: ROLES.ADMIN },
+    env.jwtSecret,
+    { expiresIn: "1h" }
+  );
 
   const originalFindById = User.findById;
   const originalReadyStateDescriptor = Object.getOwnPropertyDescriptor(
@@ -166,6 +171,9 @@ test("Purchasing HTTP endpoints enforce JWT auth, RBAC, and validation", async (
     }
     if (id === "507f1f77bcf86cd799439033") {
       return { _id: id, role: ROLES.STORE_MANAGER, isActive: true };
+    }
+    if (id === "507f1f77bcf86cd799439034") {
+      return { _id: id, role: ROLES.ADMIN, isActive: true };
     }
     return null;
   };
@@ -232,6 +240,17 @@ test("Purchasing HTTP endpoints enforce JWT auth, RBAC, and validation", async (
       })
     });
     assert.equal(badGrn.status, 400);
+
+    const managerResend = await fetch(
+      `${baseUrl}/purchase-orders/invalid-id/email/resend`,
+      { method: "PATCH", headers: { Authorization: `Bearer ${managerToken}` } }
+    );
+    assert.equal(managerResend.status, 403);
+    const adminResend = await fetch(
+      `${baseUrl}/purchase-orders/invalid-id/email/resend`,
+      { method: "PATCH", headers: { Authorization: `Bearer ${adminToken}` } }
+    );
+    assert.equal(adminResend.status, 400);
   } finally {
     User.findById = originalFindById;
     if (originalReadyStateDescriptor) {

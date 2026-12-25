@@ -1,10 +1,21 @@
-import { useCallback, useEffect, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
+import { createPortal } from "react-dom";
 import { useLocation } from "react-router-dom";
-import { AnimatePresence, MotionConfig, motion, useReducedMotion } from "motion/react";
+import {
+  AnimatePresence,
+  MotionConfig,
+  motion,
+  useReducedMotion,
+} from "motion/react";
 import {
   BarChart3,
   CalendarDays,
-  ChevronDown,
   Download,
   IndianRupee,
   Package,
@@ -13,6 +24,7 @@ import {
   SlidersHorizontal,
   Tag,
   TrendingUp,
+  X,
 } from "lucide-react";
 import { getSalesAnalyticsTrends, getSalesReport } from "../../api/sales.api";
 import { CategorySalesChart } from "../../components/analytics/CategorySalesChart";
@@ -33,21 +45,29 @@ import { createSalesReportCsv } from "../../utils/salesReportCsv";
 import { DASHBOARD_EVENTS } from "../../constants/dashboardEvents";
 import { useDashboardSync } from "../../providers/RealtimeContext";
 
-const localDateString = (date) => {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
+const indiaDateString = (date) => {
+  const parts = new Intl.DateTimeFormat("en", {
+    timeZone: "Asia/Kolkata",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(date);
+  const values = Object.fromEntries(
+    parts
+      .filter(({ type }) => type !== "literal")
+      .map(({ type, value }) => [type, value]),
+  );
+  return `${values.year}-${values.month}-${values.day}`;
 };
 
 const makeInitialRange = () => {
-  const end = new Date();
-  const start = new Date(end);
-  start.setDate(start.getDate() - 29);
+  const dateTo = indiaDateString(new Date());
+  const dateFrom = new Date(`${dateTo}T00:00:00.000Z`);
+  dateFrom.setUTCDate(dateFrom.getUTCDate() - 29);
 
   return {
-    dateFrom: localDateString(start),
-    dateTo: localDateString(end),
+    dateFrom: dateFrom.toISOString().slice(0, 10),
+    dateTo,
   };
 };
 
@@ -77,7 +97,11 @@ const revealMotion = (delay, shouldReduceMotion) =>
     : {
         initial: { opacity: 0, y: 10 },
         animate: { opacity: 1, y: 0 },
-        transition: { duration: 0.28, delay: delay / 2, ease: [0.22, 1, 0.36, 1] },
+        transition: {
+          duration: 0.28,
+          delay: delay / 2,
+          ease: [0.22, 1, 0.36, 1],
+        },
       };
 
 const rowMotion = (index, shouldReduceMotion) =>
@@ -105,6 +129,221 @@ const INTERVAL_OPTIONS = [
   ["weekly", "Weekly"],
   ["monthly", "Monthly"],
 ];
+const EMPTY_DATA = [];
+
+// Everything below Tailwind's `sm` breakpoint (phones only).
+const MOBILE_QUERY = "(max-width: 639.98px)";
+
+const subscribeToMobile = (onChange) => {
+  const media = window.matchMedia(MOBILE_QUERY);
+  media.addEventListener("change", onChange);
+  return () => media.removeEventListener("change", onChange);
+};
+
+const useIsMobile = () =>
+  useSyncExternalStore(
+    subscribeToMobile,
+    () => window.matchMedia(MOBILE_QUERY).matches,
+    () => false,
+  );
+
+// `translate` and `scale` utilities, so they don't clash with motion transforms.
+const buttonMotion =
+  "motion-safe:transition motion-safe:duration-150 motion-safe:hover:-translate-y-px motion-safe:active:scale-[0.97] disabled:pointer-events-none";
+
+const fieldLabelClass = "mb-1.5 block text-xs font-medium text-content-muted";
+
+const DateField = ({ label, value, onChange }) => (
+  <label className="group block min-w-0">
+    <span className={fieldLabelClass}>{label}</span>
+    <div className="relative">
+      <CalendarDays className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-neutral-400 transition-colors group-focus-within:text-primary-600" />
+      <input
+        // 16px text on phones stops iOS zooming the page on focus.
+        className={`${inputClassName} h-control! w-full min-w-0 pl-10! max-sm:text-base!`}
+        type="date"
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+      />
+    </div>
+  </label>
+);
+
+const IntervalControl = ({ value, onChange, layoutId }) => {
+  const shouldReduceMotion = useReducedMotion();
+
+  return (
+    <fieldset className="min-w-0">
+      <legend className={fieldLabelClass}>Trend interval</legend>
+      <div className="flex h-control w-full rounded-control border border-outline bg-surface p-1">
+        {INTERVAL_OPTIONS.map(([option, label]) => (
+          <motion.button
+            key={option}
+            type="button"
+            aria-pressed={value === option}
+            onClick={() => onChange(option)}
+            whileTap={shouldReduceMotion ? undefined : { scale: 0.97 }}
+            className={`relative flex-1 cursor-pointer rounded-lg text-xs font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/30 ${
+              value === option
+                ? "text-white"
+                : "text-content-muted hover:bg-surface-muted hover:text-content"
+            }`}
+          >
+            {value === option && (
+              <motion.span
+                layoutId={shouldReduceMotion ? undefined : layoutId}
+                className="absolute inset-0 rounded-lg bg-primary-600"
+                transition={{ type: "spring", stiffness: 420, damping: 34 }}
+              />
+            )}
+            <span className="relative z-10">{label}</span>
+          </motion.button>
+        ))}
+      </div>
+    </fieldset>
+  );
+};
+
+const FOCUSABLE = "button:not([disabled]), input:not([disabled])";
+
+// Phone filter sheet. It edits a draft; nothing is requested until Apply.
+const SalesFilterSheet = ({
+  values,
+  showInterval,
+  onApply,
+  onReset,
+  onClose,
+}) => {
+  const shouldReduceMotion = useReducedMotion();
+  const [draft, setDraft] = useState(values);
+  const panelRef = useRef(null);
+  const closeRef = useRef(null);
+  const invalid = Boolean(
+    draft.dateFrom && draft.dateTo && draft.dateFrom > draft.dateTo,
+  );
+
+  useEffect(() => {
+    const previousFocus = document.activeElement;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    closeRef.current?.focus();
+
+    const onKeyDown = (event) => {
+      if (event.key === "Escape") onClose();
+      if (event.key !== "Tab" || !panelRef.current) return;
+      const items = panelRef.current.querySelectorAll(FOCUSABLE);
+      const first = items[0];
+      const last = items[items.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener("keydown", onKeyDown);
+
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      document.body.style.overflow = previousOverflow;
+      previousFocus?.focus?.();
+    };
+  }, [onClose]);
+
+  const update = (key, value) =>
+    setDraft((current) => ({ ...current, [key]: value }));
+
+  return (
+    <div className="fixed inset-0 z-[70] flex items-end sm:hidden">
+      <motion.div
+        aria-hidden="true"
+        className="absolute inset-0 bg-black/45"
+        onClick={onClose}
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        exit={{ opacity: 0 }}
+        transition={{ duration: shouldReduceMotion ? 0 : 0.2 }}
+      />
+      <motion.div
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="sales-filter-sheet-title"
+        className="relative flex max-h-[90dvh] w-full flex-col overflow-hidden rounded-t-2xl border-t border-outline bg-surface shadow-overlay"
+        initial={shouldReduceMotion ? false : { y: "100%" }}
+        animate={{ y: 0 }}
+        exit={shouldReduceMotion ? { opacity: 0 } : { y: "100%" }}
+        transition={{
+          duration: shouldReduceMotion ? 0 : 0.28,
+          ease: [0.22, 1, 0.36, 1],
+        }}
+      >
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-outline px-4 py-3">
+          <h2
+            id="sales-filter-sheet-title"
+            className="text-base font-semibold text-content"
+          >
+            Sales Filters
+          </h2>
+          <button
+            ref={closeRef}
+            type="button"
+            aria-label="Close filters"
+            onClick={onClose}
+            className={`inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-control border border-outline text-content-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/30 ${buttonMotion}`}
+          >
+            <X className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </div>
+
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-4 py-4">
+          <DateField
+            label="From date"
+            value={draft.dateFrom}
+            onChange={(value) => update("dateFrom", value)}
+          />
+          <DateField
+            label="To date"
+            value={draft.dateTo}
+            onChange={(value) => update("dateTo", value)}
+          />
+          {showInterval && (
+            <IntervalControl
+              value={draft.granularity}
+              onChange={(value) => update("granularity", value)}
+              layoutId="sales-sheet-interval"
+            />
+          )}
+          {invalid && (
+            <p role="alert" className="text-xs font-medium text-danger-700">
+              End date must be on or after start date.
+            </p>
+          )}
+        </div>
+
+        <div className="grid shrink-0 grid-cols-2 gap-3 border-t border-outline px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={onReset}
+            className={`w-full ${buttonMotion}`}
+          >
+            Reset Filters
+          </Button>
+          <Button
+            type="button"
+            onClick={() => onApply(draft)}
+            disabled={invalid}
+            className={`w-full ${buttonMotion}`}
+          >
+            Apply Filters
+          </Button>
+        </div>
+      </motion.div>
+    </div>
+  );
+};
 
 export const SalesAnalyticsPage = () => {
   const location = useLocation();
@@ -118,17 +357,28 @@ export const SalesAnalyticsPage = () => {
         transition: { type: "spring", stiffness: 320, damping: 24 },
       };
 
-  const [range, setRange] = useState(makeInitialRange);
+  const [defaultRange] = useState(makeInitialRange);
+  const [range, setRange] = useState(defaultRange);
   const [granularity, setGranularity] = useState("daily");
   const [refreshKey, setRefreshKey] = useState(0);
+  const [trendsRetryKey, setTrendsRetryKey] = useState(0);
 
-  // Controls expandable date filters
-  const [showDateFilters, setShowDateFilters] = useState(false);
+  const isMobile = useIsMobile();
+  const [filterSheetOpen, setFilterSheetOpen] = useState(false);
+  const closeFilterSheet = useCallback(() => setFilterSheetOpen(false), []);
 
-  const [result, setResult] = useState({
+  // Close the sheet if the screen grows past phone width (e.g. on rotation).
+  if (filterSheetOpen && !isMobile) setFilterSheetOpen(false);
+
+  const [reportResult, setReportResult] = useState({
     key: "",
     report: null,
-    trends: [],
+    error: "",
+  });
+  const [trendsResult, setTrendsResult] = useState({
+    key: "",
+    trends: EMPTY_DATA,
+    summary: null,
     error: "",
   });
 
@@ -136,13 +386,15 @@ export const SalesAnalyticsPage = () => {
     range.dateFrom && range.dateTo && range.dateFrom > range.dateTo,
   );
 
-  const requestKey = JSON.stringify({
-    ...range,
-    granularity,
-    refreshKey,
-  });
+  const { dateFrom, dateTo } = range;
+  const reportRequestKey = `${dateFrom}|${dateTo}|${refreshKey}`;
+  const trendsRequestKey = `${reportRequestKey}|${granularity}|${trendsRetryKey}`;
   const refreshSalesReport = useCallback(
     () => setRefreshKey((current) => current + 1),
+    [],
+  );
+  const refreshSalesTrends = useCallback(
+    () => setTrendsRetryKey((current) => current + 1),
     [],
   );
   useDashboardSync(
@@ -151,62 +403,157 @@ export const SalesAnalyticsPage = () => {
   );
 
   useEffect(() => {
-    let active = true;
-
     if (invalidDateRange) return undefined;
 
-    Promise.all([
-      getSalesReport({ ...range, limit: 10 }),
-      getSalesAnalyticsTrends({ ...range, granularity }),
-    ])
-      .then(([reportResponse, trendsResponse]) => {
-        if (!active) return;
-
-        setResult({
-          key: requestKey,
-          report: reportResponse.data,
-          trends: trendsResponse.data.trends || [],
+    const controller = new AbortController();
+    Promise.resolve()
+      .then(() =>
+        controller.signal.aborted
+          ? null
+          : getSalesReport(
+              { dateFrom, dateTo, limit: 10 },
+              { signal: controller.signal },
+            ),
+      )
+      .then((response) => {
+        if (!response || controller.signal.aborted) return;
+        setReportResult({
+          key: reportRequestKey,
+          report: response.data,
           error: "",
         });
       })
       .catch((requestError) => {
-        if (active) {
-          setResult({
-            key: requestKey,
+        if (!controller.signal.aborted) {
+          setReportResult({
+            key: reportRequestKey,
             report: null,
-            trends: [],
             error: requestError.message || "Unable to load sales analytics.",
           });
         }
       });
 
-    return () => {
-      active = false;
-    };
-  }, [range, granularity, refreshKey, invalidDateRange, requestKey]);
+    return () => controller.abort();
+  }, [
+    dateFrom,
+    dateTo,
+    refreshKey,
+    invalidDateRange,
+    reportRequestKey,
+  ]);
 
-  const requestIsCurrent = result.key === requestKey;
-  const report = requestIsCurrent ? result.report : null;
-  const trends = requestIsCurrent ? result.trends : [];
-  const loading = !invalidDateRange && !requestIsCurrent;
+  useEffect(() => {
+    if (invalidDateRange) return undefined;
 
+    const controller = new AbortController();
+    Promise.resolve()
+      .then(() =>
+        controller.signal.aborted
+          ? null
+          : getSalesAnalyticsTrends(
+              { dateFrom, dateTo, granularity },
+              { signal: controller.signal },
+            ),
+      )
+      .then((response) => {
+        if (!response || controller.signal.aborted) return;
+        if (!response.data.summary) {
+          throw new Error("Sales trend summary was not returned.");
+        }
+        setTrendsResult({
+          key: trendsRequestKey,
+          trends: response.data.trends || EMPTY_DATA,
+          summary: response.data.summary,
+          error: "",
+        });
+      })
+      .catch((requestError) => {
+        if (!controller.signal.aborted) {
+          setTrendsResult({
+            key: trendsRequestKey,
+            trends: EMPTY_DATA,
+            summary: null,
+            error: requestError.message || "Unable to load sales trends.",
+          });
+        }
+      });
+
+    return () => controller.abort();
+  }, [
+    dateFrom,
+    dateTo,
+    granularity,
+    refreshKey,
+    trendsRetryKey,
+    invalidDateRange,
+    trendsRequestKey,
+  ]);
+
+  const reportIsCurrent = reportResult.key === reportRequestKey;
+  const trendsAreCurrent = trendsResult.key === trendsRequestKey;
+  const report = reportIsCurrent ? reportResult.report : null;
+  const trends = trendsAreCurrent ? trendsResult.trends : EMPTY_DATA;
+  const reportLoading = !invalidDateRange && !reportIsCurrent;
+  const trendsLoading = !invalidDateRange && !trendsAreCurrent;
+  const summaryLoading = !reportsMode && trendsLoading;
+  const loading = reportLoading || trendsLoading;
+  const trendsError = trendsAreCurrent ? trendsResult.error : "";
   const error = invalidDateRange
     ? "End date must be on or after start date."
-    : requestIsCurrent
-      ? result.error
+    : reportIsCurrent
+      ? reportResult.error
       : "";
 
-  const summary = report?.summary || {};
-  const hasSales = reportNumber(summary.totalSales) > 0;
+  const summary = reportsMode
+    ? report?.summary || {}
+    : trendsAreCurrent
+      ? trendsResult.summary
+      : null;
+  const getSummaryValue = (value, formatter) => {
+    if (summaryLoading) return "...";
+    if (!summary) return "—";
+    return formatter(value ?? 0);
+  };
+  const hasSales = reportNumber(report?.summary?.totalSales) > 0;
+  const categories = report?.categories ?? EMPTY_DATA;
 
-  const updateRange = (key, value) =>
-    setRange((current) => ({ ...current, [key]: value }));
+  const updateRange = useCallback(
+    (key, value) =>
+      setRange((current) =>
+        current[key] === value ? current : { ...current, [key]: value },
+      ),
+    [],
+  );
 
   // Clear filters and restore default date range
-  const clearFilters = () => {
-    setRange(makeInitialRange());
+  const clearFilters = useCallback(() => {
+    setRange(defaultRange);
     setGranularity("daily");
-  };
+  }, [defaultRange]);
+
+  // Write only what changed, so an untouched filter causes no new request.
+  const applyFilters = useCallback((next) => {
+    setRange((current) =>
+      current.dateFrom === next.dateFrom && current.dateTo === next.dateTo
+        ? current
+        : { dateFrom: next.dateFrom, dateTo: next.dateTo },
+    );
+    setGranularity((current) =>
+      current === next.granularity ? current : next.granularity,
+    );
+    setFilterSheetOpen(false);
+  }, []);
+
+  const resetFilters = useCallback(
+    () => applyFilters({ ...defaultRange, granularity: "daily" }),
+    [applyFilters, defaultRange],
+  );
+
+  const activeFilterCount = [
+    range.dateFrom !== defaultRange.dateFrom ||
+      range.dateTo !== defaultRange.dateTo,
+    !reportsMode && granularity !== "daily",
+  ].filter(Boolean).length;
 
   const handleExport = () => {
     if (!report) return;
@@ -247,176 +594,97 @@ export const SalesAnalyticsPage = () => {
             }
           />
 
-          {/* Filters - collapsible panel */}
+          {/* Filters: inline from tablet up, bottom sheet on phones */}
           <motion.section
             {...revealMotion(0.06, shouldReduceMotion)}
-            className="rounded-card border border-outline bg-surface p-4 shadow-card sm:p-5"
+            aria-labelledby="sales-filters-title"
+            className="overflow-hidden rounded-card border border-outline bg-surface shadow-card"
           >
-            {/* Filter header + toggle */}
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="min-w-0">
-                <h3 className="text-sm font-semibold text-content">
-                  Sales Filters
-                </h3>
-                <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs text-content-muted">
-                  <CalendarDays className="h-3.5 w-3.5 shrink-0" />
-                  <span className="tabular-nums">
-                    {range.dateFrom || "—"} to {range.dateTo || "—"}
-                  </span>
-                  {!reportsMode && (
-                    <span className="capitalize">· {granularity}</span>
-                  )}
-                </p>
+            <div className="flex flex-wrap items-center justify-between gap-3 p-4 sm:border-b sm:border-outline sm:px-5">
+              <div className="flex min-w-0 items-center gap-3">
+                <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-control bg-primary-50 text-primary-700">
+                  <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
+                </span>
+                <div className="min-w-0">
+                  <h3
+                    id="sales-filters-title"
+                    className="text-sm font-semibold text-content"
+                  >
+                    Sales Filters
+                  </h3>
+                  <p className="mt-0.5 text-xs text-content-muted">
+                    <span className="tabular-nums">
+                      {range.dateFrom || "—"} to {range.dateTo || "—"}
+                    </span>
+                    {!reportsMode && (
+                      <span className="capitalize"> · {granularity}</span>
+                    )}
+                  </p>
+                </div>
               </div>
 
-              <motion.button
+              <Button
                 type="button"
-                whileTap={shouldReduceMotion ? undefined : { scale: 0.97 }}
-                onClick={() => setShowDateFilters((current) => !current)}
-                aria-expanded={showDateFilters}
-                className={`inline-flex h-control shrink-0 items-center justify-center gap-2 rounded-control border px-3.5 text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/30 sm:px-4 ${
-                  showDateFilters
-                    ? "border-primary-200 bg-primary-50 text-primary-700"
-                    : "border-outline bg-surface text-content hover:bg-surface-muted"
-                }`}
+                variant="outline"
+                size="sm"
+                onClick={clearFilters}
+                className={`max-sm:hidden! ${buttonMotion}`}
+              >
+                <RotateCcw className="h-4 w-4" />
+                Clear Filters
+              </Button>
+
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setFilterSheetOpen(true)}
+                aria-haspopup="dialog"
+                aria-expanded={filterSheetOpen}
+                className={`w-full sm:hidden! ${buttonMotion}`}
               >
                 <SlidersHorizontal className="h-4 w-4" />
-                {showDateFilters ? "Hide Filters" : "Filter"}
-                <motion.span
-                  animate={
-                    shouldReduceMotion
-                      ? undefined
-                      : { rotate: showDateFilters ? 180 : 0 }
-                  }
-                  transition={{ duration: 0.2 }}
-                  className="inline-flex"
-                >
-                  <ChevronDown className="h-4 w-4" />
-                </motion.span>
-              </motion.button>
+                Filter
+                {activeFilterCount > 0 && (
+                  <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-primary-600 px-1.5 text-[11px] font-semibold text-white">
+                    {activeFilterCount}
+                    <span className="sr-only"> active</span>
+                  </span>
+                )}
+              </Button>
             </div>
 
-            {/* Expandable filter content */}
-            <AnimatePresence initial={false}>
-              {showDateFilters && (
-                <motion.div
-                  key="date-filters"
-                  initial={
-                    shouldReduceMotion ? false : { opacity: 0, height: 0 }
-                  }
-                  animate={{ opacity: 1, height: "auto" }}
-                  exit={
-                    shouldReduceMotion ? undefined : { opacity: 0, height: 0 }
-                  }
-                  transition={{ duration: 0.22, ease: "easeOut" }}
-                  className="overflow-hidden"
-                >
-                  <div className="mt-4 space-y-4 rounded-card border border-outline bg-surface-muted/70 p-3 sm:p-4">
-                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">
-                      {/* From Date */}
-                      <label className="group block min-w-0">
-                        <span className="mb-1.5 block text-xs font-medium text-content-muted">
-                          From date
-                        </span>
-                        <div className="relative">
-                          <CalendarDays className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-neutral-400 transition-colors group-focus-within:text-primary-600" />
-                          <input
-                            className={inputClassName}
-                            type="date"
-                            value={range.dateFrom}
-                            onChange={(event) =>
-                              updateRange("dateFrom", event.target.value)
-                            }
-                          />
-                        </div>
-                      </label>
-
-                      {/* To Date */}
-                      <label className="group block min-w-0">
-                        <span className="mb-1.5 block text-xs font-medium text-content-muted">
-                          To date
-                        </span>
-                        <div className="relative">
-                          <CalendarDays className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-neutral-400 transition-colors group-focus-within:text-primary-600" />
-                          <input
-                            className={inputClassName}
-                            type="date"
-                            value={range.dateTo}
-                            onChange={(event) =>
-                              updateRange("dateTo", event.target.value)
-                            }
-                          />
-                        </div>
-                      </label>
-                    </div>
-
-                    {/* Trend Interval */}
-                    {!reportsMode && (
-                      <fieldset className="min-w-0">
-                        <legend className="mb-1.5 text-xs font-medium text-content-muted">
-                          Trend interval
-                        </legend>
-
-                        <div className="flex h-control w-full rounded-control border border-outline bg-surface p-1">
-                          {INTERVAL_OPTIONS.map(([value, label]) => (
-                            <motion.button
-                              key={value}
-                              type="button"
-                              aria-pressed={granularity === value}
-                              onClick={() => setGranularity(value)}
-                              whileTap={
-                                shouldReduceMotion ? undefined : { scale: 0.97 }
-                              }
-                              className={`relative flex-1 rounded-lg text-xs font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/30 ${
-                                granularity === value
-                                  ? "text-white"
-                                  : "text-content-muted hover:bg-surface-muted hover:text-content"
-                              }`}
-                            >
-                              {granularity === value && (
-                                <motion.span
-                                  layoutId={
-                                    shouldReduceMotion
-                                      ? undefined
-                                      : "analytics-interval-indicator"
-                                  }
-                                  className="absolute inset-0 rounded-lg bg-primary-600"
-                                  transition={{
-                                    type: "spring",
-                                    stiffness: 420,
-                                    damping: 34,
-                                  }}
-                                />
-                              )}
-                              <span className="relative z-10">{label}</span>
-                            </motion.button>
-                          ))}
-                        </div>
-                      </fieldset>
-                    )}
-
-                    {/* Clear Filters */}
-                    <div className="flex justify-end border-t border-outline pt-3">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={clearFilters}
-                        className="w-full sm:w-auto"
-                      >
-                        <RotateCcw className="h-4 w-4" />
-                        Clear Filters
-                      </Button>
-                    </div>
-                  </div>
-                </motion.div>
+            <div
+              className={`grid gap-4 px-5 py-4 max-sm:hidden sm:grid-cols-2 ${
+                reportsMode ? "" : "lg:grid-cols-3"
+              }`}
+            >
+              <DateField
+                label="From date"
+                value={range.dateFrom}
+                onChange={(value) => updateRange("dateFrom", value)}
+              />
+              <DateField
+                label="To date"
+                value={range.dateTo}
+                onChange={(value) => updateRange("dateTo", value)}
+              />
+              {!reportsMode && (
+                <div className="min-w-0 sm:col-span-2 lg:col-span-1">
+                  <IntervalControl
+                    value={granularity}
+                    onChange={setGranularity}
+                    layoutId="analytics-interval-indicator"
+                  />
+                </div>
               )}
-            </AnimatePresence>
+            </div>
 
-            <p className="mt-4 rounded-control bg-surface-muted/70 px-3.5 py-2.5 text-xs leading-relaxed text-content-muted">
+            <p className="border-t border-outline bg-surface-muted/70 px-4 py-2.5 text-xs leading-relaxed text-content-muted sm:px-5">
               All amounts are based on completed MongoDB sales and the selected
-              sale-date range. Revenue is the saved final sale amount, including
-              tax.
+              sale-date range.{" "}
+              {!reportsMode &&
+                `Summary cards show the ${granularity} bucket containing the end date, clipped to this range. `}
+              Revenue is the saved final sale amount, including tax.
             </p>
           </motion.section>
 
@@ -424,9 +692,9 @@ export const SalesAnalyticsPage = () => {
           {error ? (
             <ErrorState
               message={error}
-              onRetry={() => setRefreshKey((current) => current + 1)}
+              onRetry={refreshSalesReport}
             />
-          ) : loading ? (
+          ) : reportLoading ? (
             <div className="space-y-5">
               <DashboardSkeleton cards={6} />
               <div className="grid grid-cols-1 gap-4 sm:gap-6 xl:grid-cols-2">
@@ -437,7 +705,7 @@ export const SalesAnalyticsPage = () => {
           ) : !report ? (
             <ErrorState
               message="Sales report data was not returned."
-              onRetry={() => setRefreshKey((current) => current + 1)}
+              onRetry={refreshSalesReport}
             />
           ) : (
             <>
@@ -449,7 +717,7 @@ export const SalesAnalyticsPage = () => {
                 <motion.div {...statCardMotion} className={statCardClass}>
                   <DashboardStatCard
                     title="Total Revenue"
-                    value={formatCurrency(summary.totalRevenue)}
+                    value={getSummaryValue(summary?.totalRevenue, formatCurrency)}
                     subtitle="final sale totals"
                     icon={IndianRupee}
                     accent="indigo"
@@ -459,7 +727,7 @@ export const SalesAnalyticsPage = () => {
                 <motion.div {...statCardMotion} className={statCardClass}>
                   <DashboardStatCard
                     title="Total Sales"
-                    value={String(summary.totalSales || 0)}
+                    value={getSummaryValue(summary?.totalSales, String)}
                     subtitle="completed transactions"
                     icon={Receipt}
                     accent="violet"
@@ -470,7 +738,7 @@ export const SalesAnalyticsPage = () => {
                 <motion.div {...statCardMotion} className={statCardClass}>
                   <DashboardStatCard
                     title="Products Sold"
-                    value={String(summary.totalProductsSold || 0)}
+                    value={getSummaryValue(summary?.totalProductsSold, String)}
                     subtitle="total units"
                     icon={Package}
                     accent="emerald"
@@ -481,7 +749,7 @@ export const SalesAnalyticsPage = () => {
                 <motion.div {...statCardMotion} className={statCardClass}>
                   <DashboardStatCard
                     title="Average Sale Value"
-                    value={formatCurrency(summary.averageSaleValue)}
+                    value={getSummaryValue(summary?.averageSaleValue, formatCurrency)}
                     subtitle="per completed sale"
                     icon={TrendingUp}
                     accent="indigo"
@@ -492,7 +760,7 @@ export const SalesAnalyticsPage = () => {
                 <motion.div {...statCardMotion} className={statCardClass}>
                   <DashboardStatCard
                     title="Total Discounts"
-                    value={formatCurrency(summary.totalDiscounts)}
+                    value={getSummaryValue(summary?.totalDiscounts, formatCurrency)}
                     subtitle="applied to sales"
                     icon={Tag}
                     accent="amber"
@@ -503,7 +771,7 @@ export const SalesAnalyticsPage = () => {
                 <motion.div {...statCardMotion} className={statCardClass}>
                   <DashboardStatCard
                     title="Tax on Sales"
-                    value={formatCurrency(summary.totalTax)}
+                    value={getSummaryValue(summary?.totalTax, formatCurrency)}
                     subtitle="tax assessed on completed sales"
                     icon={IndianRupee}
                     accent="violet"
@@ -518,14 +786,20 @@ export const SalesAnalyticsPage = () => {
                   {...revealMotion(0.12, shouldReduceMotion)}
                   className="min-w-0"
                 >
-                  <SalesTrendChart data={trends} granularity={granularity} />
+                  <SalesTrendChart
+                    data={trends}
+                    granularity={granularity}
+                    loading={trendsLoading}
+                    error={trendsError}
+                    onRetry={refreshSalesTrends}
+                  />
                 </motion.div>
 
                 <motion.div
                   {...revealMotion(0.18, shouldReduceMotion)}
                   className="min-w-0"
                 >
-                  <CategorySalesChart data={report.categories || []} />
+                  <CategorySalesChart data={categories} />
                 </motion.div>
               </section>
 
@@ -694,6 +968,21 @@ export const SalesAnalyticsPage = () => {
           )}
         </div>
       </PageTransition>
+      {createPortal(
+        <AnimatePresence>
+          {filterSheetOpen && (
+            <SalesFilterSheet
+              key="sales-filter-sheet"
+              values={{ ...range, granularity }}
+              showInterval={!reportsMode}
+              onApply={applyFilters}
+              onReset={resetFilters}
+              onClose={closeFilterSheet}
+            />
+          )}
+        </AnimatePresence>,
+        document.body,
+      )}
     </MotionConfig>
   );
 };

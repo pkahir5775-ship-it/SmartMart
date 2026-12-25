@@ -475,7 +475,7 @@ export const SupplierPaymentsPage = () => {
                 />
               ) : (
                 <>
-                  <div className="hidden overflow-x-auto md:block">
+                  <div className="no-scrollbar hidden overflow-x-auto md:block">
                     <table className="sm-table min-w-[620px]">
                       <thead>
                         <tr>
@@ -570,7 +570,7 @@ export const SupplierPaymentsPage = () => {
                   />
                 </div>
               ) : (
-                <div className="overflow-x-auto">
+                <div className="no-scrollbar overflow-x-auto">
                   <table
                     className="sm-table min-w-[800px]"
                     data-pagination-content="supplier-bills"
@@ -686,7 +686,7 @@ export const SupplierPaymentsPage = () => {
               />
             </div>
           ) : (
-            <div className="overflow-x-auto">
+            <div className="no-scrollbar overflow-x-auto">
               <table
                 className="sm-table min-w-[700px]"
                 data-pagination-content="supplier-payment-history"

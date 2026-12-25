@@ -21,7 +21,9 @@ const SOCKET_URL =
 export const RealtimeProvider = ({ children, socketFactory = io }) => {
   const token = useAuthStore((state) => state.token);
   const role = useAuthStore((state) => state.user?.role);
-  const enabled = Boolean(token) && ALL_ROLES.includes(role);
+  const isAuthInitialized = useAuthStore((state) => state.isAuthInitialized);
+  const enabled =
+    isAuthInitialized && Boolean(token) && ALL_ROLES.includes(role);
   const [connected, setConnected] = useState(false);
   const [reconnectCount, setReconnectCount] = useState(0);
   const socketHandlersRef = useRef(new Map());
@@ -143,6 +145,11 @@ export const RealtimeProvider = ({ children, socketFactory = io }) => {
       socketRef.current = socketFactory(SOCKET_URL, {
         withCredentials: true,
         autoConnect: false,
+        reconnection: true,
+        reconnectionAttempts: Infinity,
+        reconnectionDelay: 500,
+        reconnectionDelayMax: 5000,
+        timeout: 10000,
         auth: { token }
       });
       socketFactoryRef.current = socketFactory;

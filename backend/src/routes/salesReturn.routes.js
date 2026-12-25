@@ -3,6 +3,7 @@ import { verifyJWT } from "../middleware/auth.middleware.js";
 import {
   requirePosAccess
 } from "../middleware/role.middleware.js";
+import { requireStoreManagement } from "../middleware/role.middleware.js";
 import { validateRequest } from "../middleware/validate.middleware.js";
 import * as salesReturnController from "../controllers/salesReturn.controller.js";
 import {
@@ -39,6 +40,12 @@ router.get(
   requirePosAccess,
   validateRequest(returnIdParamsSchema, "params"),
   salesReturnController.getReturnDetails
+);
+router.post(
+  "/:returnId/refund",
+  requireStoreManagement,
+  validateRequest(returnIdParamsSchema, "params"),
+  salesReturnController.approveReturnRefund
 );
 
 export default router;

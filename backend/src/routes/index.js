@@ -20,6 +20,7 @@ import auditLogRoutes from "./auditLog.routes.js";
 import notificationRoutes from "./notification.routes.js";
 import expenseRoutes from "./expense.routes.js";
 import profitLossRoutes from "./profitLoss.routes.js";
+import paymentRoutes from "./payment.routes.js";
 
 const router = Router();
 
@@ -44,5 +45,6 @@ router.use("/held-bills", heldBillRoutes);
 router.use("/employees", employeeRoutes);
 router.use("/expenses", expenseRoutes);
 router.use("/profit-loss", profitLossRoutes);
+router.use("/payments", paymentRoutes);
 
 export default router;

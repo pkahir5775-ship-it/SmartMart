@@ -12,7 +12,7 @@ import {
   getGstReport,
   getSalesAnalyticsSummary,
   getSalesReport,
-  getSalesTrends,
+  getSalesTrendsAndSummary,
   getTopSellingProducts
 } from "../services/salesAnalytics.service.js";
 import { generateSaleInvoicePdf } from "../services/salesInvoice.service.js";
@@ -28,10 +28,10 @@ export const getSalesAnalytics = asyncHandler(async (req, res) => {
 });
 
 export const getSalesAnalyticsTrends = asyncHandler(async (req, res) => {
-  const trends = await getSalesTrends(req.query);
+  const { trends, summary } = await getSalesTrendsAndSummary(req.query);
   res
     .status(200)
-    .json(new ApiResponse(200, { trends }, "Sales trends retrieved"));
+    .json(new ApiResponse(200, { trends, summary }, "Sales trends retrieved"));
 });
 
 export const getSalesAnalyticsTopProducts = asyncHandler(async (req, res) => {
@@ -136,7 +136,8 @@ export const checkout = asyncHandler(async (req, res) => {
     soldBy: req.user._id,
     auditActor: req.user,
     role: req.user.role,
-    idempotencyKey: req.get("Idempotency-Key")
+    idempotencyKey: req.get("Idempotency-Key"),
+    paymentMethod: req.body.paymentMethod || ""
   });
   const statusCode = result.idempotentReplay ? 200 : 201;
   res

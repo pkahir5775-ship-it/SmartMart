@@ -10,7 +10,14 @@ const PLACEHOLDER_VALUES = new Set([
   "your_jwt_refresh_secret",
   "your_cloudinary_cloud_name",
   "your_cloudinary_api_key",
-  "your_cloudinary_api_secret"
+  "your_cloudinary_api_secret",
+  "your_smtp_host",
+  "your_smtp_user",
+  "your_smtp_password",
+  "your_smtp_from",
+  "your_razorpay_key_id",
+  "your_razorpay_key_secret",
+  "your_razorpay_webhook_secret"
 ]);
 
 const envSchema = z.object({
@@ -42,7 +49,16 @@ const envSchema = z.object({
   TRUST_PROXY: z.enum(["0", "1", "2", "3"]).default("0"),
   CLOUDINARY_CLOUD_NAME: z.string().default(""),
   CLOUDINARY_API_KEY: z.string().default(""),
-  CLOUDINARY_API_SECRET: z.string().default("")
+  CLOUDINARY_API_SECRET: z.string().default(""),
+  SMTP_HOST: z.string().default(""),
+  SMTP_PORT: z.coerce.number().int().min(1).max(65535).default(587),
+  SMTP_SECURE: z.enum(["true", "false"]).default("false"),
+  SMTP_USER: z.string().default(""),
+  SMTP_PASSWORD: z.string().default(""),
+  SMTP_FROM: z.string().default(""),
+  RAZORPAY_KEY_ID: z.string().default(""),
+  RAZORPAY_KEY_SECRET: z.string().default(""),
+  RAZORPAY_WEBHOOK_SECRET: z.string().default("")
 });
 
 const parsed = envSchema.safeParse(process.env);
@@ -74,8 +90,25 @@ export const env = {
   stockAlertCron: rawEnv.STOCK_ALERT_CRON,
   cloudinaryCloudName: rawEnv.CLOUDINARY_CLOUD_NAME.trim(),
   cloudinaryApiKey: rawEnv.CLOUDINARY_API_KEY.trim(),
-  cloudinaryApiSecret: rawEnv.CLOUDINARY_API_SECRET.trim()
+  cloudinaryApiSecret: rawEnv.CLOUDINARY_API_SECRET.trim(),
+  smtpHost: rawEnv.SMTP_HOST.trim(),
+  smtpPort: rawEnv.SMTP_PORT,
+  smtpSecure: rawEnv.SMTP_SECURE === "true",
+  smtpUser: rawEnv.SMTP_USER.trim(),
+  smtpPassword: rawEnv.SMTP_PASSWORD,
+  smtpFrom: rawEnv.SMTP_FROM.trim(),
+  razorpayKeyId: rawEnv.RAZORPAY_KEY_ID.trim(),
+  razorpayKeySecret: rawEnv.RAZORPAY_KEY_SECRET.trim(),
+  razorpayWebhookSecret: rawEnv.RAZORPAY_WEBHOOK_SECRET.trim()
 };
+
+export const isRazorpayGatewayConfigured = () =>
+  isConfiguredValue(env.razorpayKeyId) &&
+  /^rzp_test_/.test(env.razorpayKeyId) &&
+  isConfiguredValue(env.razorpayKeySecret);
+
+export const isRazorpayWebhookConfigured = () =>
+  isConfiguredValue(env.razorpayWebhookSecret);
 
 /**
  * Checks whether required runtime secrets/URIs are configured beyond placeholder values.
