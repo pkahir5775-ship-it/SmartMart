@@ -181,6 +181,28 @@ test("sidebar toggles stay isolated from routed pages for every staff layout", a
       );
     }
 
+    const collapseControl = container.querySelector(
+      'button[aria-label="Collapse sidebar"]'
+    );
+    await act(async () => collapseControl.click());
+    const posLink = container.querySelector(
+      'aside[aria-label$="sidebar"] a[href="/pos"]'
+    );
+    const visualLabel = [...posLink.querySelectorAll("span")].find(
+      (element) =>
+        element.textContent.trim() === "POS" &&
+        element.hasAttribute("aria-hidden")
+    );
+    assert.equal(visualLabel.getAttribute("aria-hidden"), "true");
+    assert.ok(posLink.querySelector("span.sr-only"));
+
+    const expandControl = container.querySelector(
+      'button[aria-label="Expand sidebar"]'
+    );
+    await act(async () => expandControl.click());
+    assert.equal(visualLabel.getAttribute("aria-hidden"), "false");
+    assert.equal(posLink.querySelector("span.sr-only"), null);
+
     const openButton = container.querySelector(
       'button[aria-label="Open navigation menu"]'
     );

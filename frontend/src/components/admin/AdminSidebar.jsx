@@ -1,8 +1,9 @@
 import { NavLink } from "react-router-dom";
-import { motion, useReducedMotion } from "motion/react";
 import { PanelLeftClose, PanelLeftOpen, ShoppingBag } from "lucide-react";
 import { ADMIN_NAV_ITEMS } from "../../constants/navigation";
 import { useUiStore } from "../../store/useUiStore";
+
+const SIDEBAR_EASING = "ease-[cubic-bezier(0.22,1,0.36,1)]";
 
 const NAV_GROUPS = [
   { label: "Overview", paths: ["/dashboard"] },
@@ -46,21 +47,30 @@ const GROUPED_NAV_ITEMS = [
 ].filter((group) => group.items.length > 0);
 
 export const SidebarNavList = ({ collapsed = false, onNavigate }) => {
-  const reducedMotion = useReducedMotion();
-
   return (
     <nav aria-label="Admin navigation" className="space-y-4">
       {GROUPED_NAV_ITEMS.map((group, groupIndex) => (
         <section key={group.label}>
-          {collapsed ? (
-            groupIndex > 0 && (
-              <div aria-hidden="true" className="mx-auto mb-2.5 h-px w-8 bg-outline" />
-            )
-          ) : (
-            <h2 className="mb-1.5 px-3 text-[10px] font-bold uppercase tracking-[0.12em] text-neutral-400">
+          <div className="relative mb-1.5 h-[15px] px-3">
+            <h2
+              aria-hidden={collapsed}
+              className={`absolute inset-x-3 top-0 m-0 text-[10px] font-bold uppercase leading-[15px] tracking-[0.12em] text-neutral-400 transition-[opacity,transform] duration-[280ms] ${SIDEBAR_EASING} motion-reduce:transition-none ${
+                collapsed
+                  ? "pointer-events-none -translate-y-1 opacity-0"
+                  : "translate-y-0 opacity-100"
+              }`}
+            >
               {group.label}
             </h2>
-          )}
+            {groupIndex > 0 && (
+              <div
+                aria-hidden="true"
+                className={`absolute left-1/2 top-1/2 h-px w-8 -translate-x-1/2 -translate-y-1/2 bg-outline transition-opacity duration-[280ms] ${SIDEBAR_EASING} motion-reduce:transition-none ${
+                  collapsed ? "opacity-100" : "opacity-0"
+                }`}
+              />
+            )}
+          </div>
 
           <ul className="space-y-0.5">
             {group.items.map(({ path, label, icon: Icon }) => (
@@ -70,9 +80,7 @@ export const SidebarNavList = ({ collapsed = false, onNavigate }) => {
                   onClick={onNavigate}
                   title={collapsed ? label : undefined}
                   className={({ isActive }) =>
-                    `group relative flex min-h-9.5 items-center gap-3 rounded-xl px-3 text-[13.5px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 ${
-                      collapsed ? "justify-center px-0" : ""
-                    } ${
+                    `group relative flex min-h-9.5 items-center gap-3 rounded-xl px-3 text-[13.5px] font-medium transition-colors duration-[280ms] ${SIDEBAR_EASING} motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 ${
                       isActive
                         ? "bg-primary-50/90 text-primary-700 font-semibold ring-1 ring-inset ring-primary-200/70 shadow-[0_1px_2px_rgb(79_70_229_/_0.06)]"
                         : "text-neutral-600 hover:bg-neutral-100/80 hover:text-content"
@@ -81,25 +89,33 @@ export const SidebarNavList = ({ collapsed = false, onNavigate }) => {
                 >
                   {({ isActive }) => (
                     <>
-                      {!collapsed && isActive && (
-                        <motion.span
-                          layoutId={reducedMotion ? undefined : "admin-nav-indicator"}
-                          transition={{ type: "spring", stiffness: 460, damping: 34 }}
-                          aria-hidden="true"
-                          className="absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-r-full bg-gradient-to-b from-primary-500 to-primary-700"
-                        />
-                      )}
-                      <Icon
+                      <span
                         aria-hidden="true"
-                        className={`h-[17px] w-[17px] shrink-0 transition-colors duration-150 ${
-                          isActive ? "text-primary-700" : "text-neutral-400 group-hover:text-primary-600"
+                        className={`absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-r-full bg-gradient-to-b from-primary-500 to-primary-700 opacity-0 transition-opacity duration-[280ms] ${SIDEBAR_EASING} motion-reduce:transition-none ${
+                          isActive && !collapsed ? "opacity-100" : ""
                         }`}
                       />
-                      {collapsed ? (
-                        <span className="sr-only">{label}</span>
-                      ) : (
-                        <span className="truncate">{label}</span>
-                      )}
+                      <Icon
+                        aria-hidden="true"
+                        className={`h-[17px] w-[17px] shrink-0 transition-[color,transform] duration-[280ms] ${SIDEBAR_EASING} motion-reduce:transition-none ${
+                          collapsed ? "translate-x-[7px]" : "translate-x-0"
+                        } ${
+                          isActive
+                            ? "text-primary-700"
+                            : "text-neutral-400 group-hover:text-primary-600"
+                        }`}
+                      />
+                      {collapsed && <span className="sr-only">{label}</span>}
+                      <span
+                        aria-hidden={collapsed}
+                        className={`truncate transition-[opacity,transform] duration-[280ms] ${SIDEBAR_EASING} motion-reduce:transition-none ${
+                          collapsed
+                            ? "pointer-events-none absolute left-10 translate-x-1 opacity-0"
+                            : "translate-x-0 opacity-100"
+                        }`}
+                      >
+                        {label}
+                      </span>
                     </>
                   )}
                 </NavLink>
@@ -121,7 +137,7 @@ export const AdminSidebar = () => {
   return (
     <aside
       aria-label="Admin sidebar"
-      className={`sticky top-0 hidden h-dvh shrink-0 flex-col self-start overflow-hidden border-r border-outline bg-surface shadow-[1px_0_0_rgb(15_23_42_/_0.02)] transition-[width] duration-150 ease-out motion-reduce:transition-none lg:flex ${
+      className={`sticky top-0 hidden h-dvh shrink-0 flex-col self-start overflow-hidden border-r border-outline bg-surface shadow-[1px_0_0_rgb(15_23_42_/_0.02)] transition-[width] duration-[280ms] ${SIDEBAR_EASING} motion-reduce:transition-none lg:flex ${
         collapsed ? "w-[76px]" : "w-64"
       }`}
     >

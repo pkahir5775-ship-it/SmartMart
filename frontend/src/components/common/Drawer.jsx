@@ -3,9 +3,8 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { X } from "lucide-react";
 import { useDialogFocus } from "./useDialogFocus";
 
-const BACKDROP_TRANSITION = { duration: 0.12, ease: "easeOut" };
 const DRAWER_TRANSITION = {
-  duration: 0.16,
+  duration: 0.28,
   ease: [0.22, 1, 0.36, 1],
 };
 
@@ -23,7 +22,7 @@ export const Drawer = ({ isOpen, onClose, title, children }) => {
             initial={reducedMotion ? false : { opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={reducedMotion ? undefined : { opacity: 0 }}
-            transition={reducedMotion ? { duration: 0 } : BACKDROP_TRANSITION}
+            transition={reducedMotion ? { duration: 0 } : DRAWER_TRANSITION}
             onClick={onClose}
             className="fixed inset-0 bg-neutral-900/45"
             aria-hidden="true"
