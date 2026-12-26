@@ -36,14 +36,14 @@ export const Drawer = ({ isOpen, onClose, title, children }) => {
             aria-modal="true"
             aria-labelledby={titleId}
             tabIndex={-1}
-            className="relative z-10 flex h-full w-72 max-w-[85vw] flex-col rounded-r-panel border-r border-outline bg-surface shadow-overlay"
+            className="relative z-10 flex h-full w-72 max-w-[85vw] flex-col rounded-r-panel border-r border-outline bg-surface pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] shadow-overlay"
           >
-            <div className="flex items-center justify-between border-b border-outline px-4 py-3.5">
-              <h2 id={titleId} className="text-base font-bold tracking-tight text-content">{title}</h2>
+            <div className="flex shrink-0 items-center justify-between gap-2 border-b border-outline px-4 py-3.5">
+              <h2 id={titleId} className="truncate text-base font-bold tracking-tight text-content">{title}</h2>
               <button
                 type="button"
                 onClick={onClose}
-                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-control text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+                className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-control text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
                 aria-label="Close drawer"
               >
                 <X className="h-4.5 w-4.5" />

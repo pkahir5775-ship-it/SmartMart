@@ -356,7 +356,7 @@ export const PosCartPanel = ({
           </div>
         </div>
 
-        <div className="grid min-h-0 flex-1 lg:grid-cols-[minmax(0,1fr)_minmax(320px,380px)] xl:grid-cols-[minmax(0,1fr)_minmax(350px,410px)]">
+        <div className="grid min-h-0 flex-1 lg:grid-cols-[minmax(0,1fr)_minmax(300px,360px)] xl:grid-cols-[minmax(0,1fr)_minmax(350px,410px)]">
           {/* Left: Cart Items Ledger */}
           <div className="flex min-h-0 min-w-0 flex-col bg-surface-muted/40">
             {items.length === 0 ? (
@@ -525,8 +525,8 @@ export const PosCartPanel = ({
                 </span>
               </div>
 
-              <div className="flex items-center justify-between gap-3 rounded-card border border-primary-200/90 bg-gradient-to-br from-primary-50 via-indigo-50/70 to-surface px-4 py-3.5 text-content shadow-xs">
-                <div>
+              <div className="flex items-center justify-between gap-2 rounded-card border border-primary-200/90 bg-gradient-to-br from-primary-50 via-indigo-50/70 to-surface px-3.5 py-3 text-content shadow-xs sm:gap-3 sm:px-4 sm:py-3.5">
+                <div className="min-w-0">
                   <span className="block text-[11px] font-bold uppercase tracking-[0.06em] text-primary-700">
                     Payable Amount
                   </span>
@@ -539,7 +539,7 @@ export const PosCartPanel = ({
                   initial={reducedMotion ? false : { opacity: 0.55, y: 2 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: reducedMotion ? 0 : 0.18, ease: "easeOut" }}
-                  className="text-2xl font-bold tracking-[-0.02em] text-primary-800 tabular-nums"
+                  className="shrink-0 text-xl font-bold tracking-[-0.02em] text-primary-800 tabular-nums sm:text-2xl"
                 >
                   {formatCurrency(totals.total)}
                 </motion.span>

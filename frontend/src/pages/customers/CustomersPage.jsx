@@ -312,7 +312,7 @@ export const CustomersPage = () => {
                     <p className="mt-2 text-xs font-medium text-warning-700 tabular-nums">
                       {Number(customer.loyaltyPointsBalance) || 0} loyalty points
                     </p>
-                    <div className="mt-3 grid grid-cols-3 gap-2 border-t border-neutral-100 pt-3">
+                    <div className="mt-3 grid grid-cols-2 gap-2 border-t border-neutral-100 pt-3 min-[380px]:grid-cols-3">
                       <Button
                         variant="outline"
                         size="sm"

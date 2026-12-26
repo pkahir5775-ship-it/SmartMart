@@ -556,7 +556,7 @@ export const SupplierPaymentsPage = () => {
                     {supplierSummaries.map((summary) => (
                       <div key={summary.supplierId} className="space-y-2 p-4 text-xs">
                         <p className="text-sm font-semibold text-content">{summary.supplierName}</p>
-                        <div className="grid grid-cols-3 gap-2 rounded-control bg-surface-muted p-2.5">
+                        <div className="grid grid-cols-1 gap-2 rounded-control bg-surface-muted p-2.5 min-[380px]:grid-cols-3">
                           <div>
                             <p className="text-content-muted">Purchases</p>
                             <p className="mt-0.5 font-medium tabular-nums">{formatCurrency(summary.totalPurchaseAmount)}</p>
@@ -610,66 +610,123 @@ export const SupplierPaymentsPage = () => {
                   />
                 </div>
               ) : (
-                <div className="no-scrollbar overflow-x-auto">
-                  <table
-                    className="sm-table min-w-[800px]"
+                <>
+                  <div
+                    className="no-scrollbar hidden overflow-x-auto md:block"
                     data-pagination-content="supplier-bills"
                   >
-                    <thead>
-                      <tr>
-                        <th className="sm:pl-5">Purchase bill / PO</th>
-                        <th>Supplier</th>
-                        <th>Order date</th>
-                        <th className="text-right">Total</th>
-                        <th className="text-right">Paid</th>
-                        <th className="text-right">Due</th>
-                        <th className="text-right sm:pr-5">Action</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {bills.map((bill) => (
-                        <tr key={bill._id}>
-                          <td className="sm:pl-5">
-                            <span className="block font-mono font-semibold text-primary-700">
-                              {bill.poNumber}
-                            </span>
-                            <Badge tone={PAYMENT_STATUS_BADGE[bill.paymentStatus] || "neutral"}>
-                              {bill.paymentStatus === "partial"
-                                ? "Partially paid"
-                                : bill.paymentStatus === "paid"
-                                  ? "Paid"
-                                  : "Unpaid"}
-                            </Badge>
-                          </td>
-                          <td className="font-medium text-neutral-700">
-                            {bill.supplierId?.name || "Supplier"}
-                          </td>
-                          <td className="whitespace-nowrap text-neutral-600">
-                            {formatDate(bill.orderDate)}
-                          </td>
-                          <td className="text-right tabular-nums">
-                            {formatCurrency(bill.totalAmount)}
-                          </td>
-                          <td className="text-right tabular-nums">
-                            {formatCurrency(bill.paidAmount)}
-                          </td>
-                          <td className="text-right font-semibold text-warning-700 tabular-nums">
-                            {formatCurrency(bill.outstandingBalance)}
-                          </td>
-                          <td className="text-right sm:pr-5">
-                            <Button
-                              size="sm"
-                              disabled={bill.paymentStatus === "paid"}
-                              onClick={() => openPaymentForm(bill)}
-                            >
-                              {bill.paymentStatus === "paid" ? "Paid" : "Record payment"}
-                            </Button>
-                          </td>
+                    <table className="sm-table min-w-[780px]">
+                      <thead>
+                        <tr>
+                          <th className="sm:pl-5">Purchase bill / PO</th>
+                          <th>Supplier</th>
+                          <th>Order date</th>
+                          <th className="text-right">Total</th>
+                          <th className="text-right">Paid</th>
+                          <th className="text-right">Due</th>
+                          <th className="text-right sm:pr-5">Action</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                  <div className="px-4 pb-4 sm:px-5">
+                      </thead>
+                      <tbody>
+                        {bills.map((bill) => (
+                          <tr key={bill._id}>
+                            <td className="sm:pl-5">
+                              <span className="block font-mono font-semibold text-primary-700">
+                                {bill.poNumber}
+                              </span>
+                              <Badge tone={PAYMENT_STATUS_BADGE[bill.paymentStatus] || "neutral"}>
+                                {bill.paymentStatus === "partial"
+                                  ? "Partially paid"
+                                  : bill.paymentStatus === "paid"
+                                    ? "Paid"
+                                    : "Unpaid"}
+                              </Badge>
+                            </td>
+                            <td className="font-medium text-neutral-700">
+                              {bill.supplierId?.name || "Supplier"}
+                            </td>
+                            <td className="whitespace-nowrap text-neutral-600">
+                              {formatDate(bill.orderDate)}
+                            </td>
+                            <td className="text-right tabular-nums">
+                              {formatCurrency(bill.totalAmount)}
+                            </td>
+                            <td className="text-right tabular-nums">
+                              {formatCurrency(bill.paidAmount)}
+                            </td>
+                            <td className="text-right font-semibold text-warning-700 tabular-nums">
+                              {formatCurrency(bill.outstandingBalance)}
+                            </td>
+                            <td className="text-right sm:pr-5">
+                              <Button
+                                size="sm"
+                                disabled={bill.paymentStatus === "paid"}
+                                onClick={() => openPaymentForm(bill)}
+                              >
+                                {bill.paymentStatus === "paid" ? "Paid" : "Record payment"}
+                              </Button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  <div
+                    className="space-y-2.5 p-3 md:hidden"
+                    data-pagination-content="supplier-bills"
+                  >
+                    {bills.map((bill) => (
+                      <article key={bill._id} className="sm-mobile-card space-y-2.5 text-xs">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <p className="font-mono text-sm font-semibold text-primary-700 break-all">
+                              {bill.poNumber}
+                            </p>
+                            <p className="mt-0.5 truncate font-medium text-neutral-700">
+                              {bill.supplierId?.name || "Supplier"}
+                            </p>
+                            <p className="text-content-muted">{formatDate(bill.orderDate)}</p>
+                          </div>
+                          <Badge tone={PAYMENT_STATUS_BADGE[bill.paymentStatus] || "neutral"}>
+                            {bill.paymentStatus === "partial"
+                              ? "Partially paid"
+                              : bill.paymentStatus === "paid"
+                                ? "Paid"
+                                : "Unpaid"}
+                          </Badge>
+                        </div>
+                        <dl className="grid grid-cols-1 gap-2 rounded-control bg-surface-muted p-2.5 min-[380px]:grid-cols-3">
+                          <div>
+                            <dt className="text-content-muted">Total</dt>
+                            <dd className="mt-0.5 font-medium tabular-nums">
+                              {formatCurrency(bill.totalAmount)}
+                            </dd>
+                          </div>
+                          <div>
+                            <dt className="text-content-muted">Paid</dt>
+                            <dd className="mt-0.5 font-medium tabular-nums">
+                              {formatCurrency(bill.paidAmount)}
+                            </dd>
+                          </div>
+                          <div>
+                            <dt className="text-content-muted">Due</dt>
+                            <dd className="mt-0.5 font-semibold text-warning-700 tabular-nums">
+                              {formatCurrency(bill.outstandingBalance)}
+                            </dd>
+                          </div>
+                        </dl>
+                        <Button
+                          size="sm"
+                          className="w-full"
+                          disabled={bill.paymentStatus === "paid"}
+                          onClick={() => openPaymentForm(bill)}
+                        >
+                          {bill.paymentStatus === "paid" ? "Paid" : "Record payment"}
+                        </Button>
+                      </article>
+                    ))}
+                  </div>
+                  <div className="border-t border-neutral-100 px-4 py-3 sm:px-5">
                     <Pagination
                       page={overview.pagination.page}
                       totalPages={overview.pagination.totalPages}
@@ -683,7 +740,7 @@ export const SupplierPaymentsPage = () => {
                       ])}
                     />
                   </div>
-                </div>
+                </>
               )}
             </section>
           </>
@@ -726,57 +783,93 @@ export const SupplierPaymentsPage = () => {
               />
             </div>
           ) : (
-            <div className="no-scrollbar overflow-x-auto">
-              <table
-                className="sm-table min-w-[700px]"
+            <>
+              <div
+                className="no-scrollbar hidden overflow-x-auto md:block"
                 data-pagination-content="supplier-payment-history"
               >
-                <thead>
-                  <tr>
-                    <th className="sm:pl-5">Payment date</th>
-                    <th>Supplier</th>
-                    <th>Purchase bill / PO</th>
-                    <th>Recorded by</th>
-                    <th className="text-right sm:pr-5">Amount</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {payments.map((payment) => (
-                    <tr
-                      key={payment._id}
-                      className={
-                        payment._id === targetPaymentId
-                          ? "bg-primary-50/70"
-                          : undefined
-                      }
-                    >
-                      <td className="whitespace-nowrap sm:pl-5">
-                        {formatDate(payment.paymentDate)}
-                      </td>
-                      <td className="font-medium text-content">
-                        {payment.supplierName}
-                      </td>
-                      <td>
-                        <span className="font-mono text-primary-700">
-                          {payment.purchaseInvoiceNumber}
-                        </span>
-                        {payment.reference && (
-                          <span className="mt-0.5 block text-xs text-content-muted">
-                            Ref: {payment.reference}
-                          </span>
-                        )}
-                      </td>
-                      <td className="text-neutral-600">
-                        {payment.recordedByName}
-                      </td>
-                      <td className="text-right font-semibold text-success-700 tabular-nums sm:pr-5">
-                        {formatCurrency(payment.amount)}
-                      </td>
+                <table className="sm-table min-w-[700px]">
+                  <thead>
+                    <tr>
+                      <th className="sm:pl-5">Payment date</th>
+                      <th>Supplier</th>
+                      <th>Purchase bill / PO</th>
+                      <th>Recorded by</th>
+                      <th className="text-right sm:pr-5">Amount</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-              <div className="px-4 pb-4 sm:px-5">
+                  </thead>
+                  <tbody>
+                    {payments.map((payment) => (
+                      <tr
+                        key={payment._id}
+                        className={
+                          payment._id === targetPaymentId
+                            ? "bg-primary-50/70"
+                            : undefined
+                        }
+                      >
+                        <td className="whitespace-nowrap sm:pl-5">
+                          {formatDate(payment.paymentDate)}
+                        </td>
+                        <td className="font-medium text-content">
+                          {payment.supplierName}
+                        </td>
+                        <td>
+                          <span className="font-mono text-primary-700">
+                            {payment.purchaseInvoiceNumber}
+                          </span>
+                          {payment.reference && (
+                            <span className="mt-0.5 block text-xs text-content-muted">
+                              Ref: {payment.reference}
+                            </span>
+                          )}
+                        </td>
+                        <td className="text-neutral-600">
+                          {payment.recordedByName}
+                        </td>
+                        <td className="text-right font-semibold text-success-700 tabular-nums sm:pr-5">
+                          {formatCurrency(payment.amount)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <div
+                className="space-y-2.5 p-3 md:hidden"
+                data-pagination-content="supplier-payment-history"
+              >
+                {payments.map((payment) => (
+                  <article
+                    key={payment._id}
+                    className={`sm-mobile-card space-y-2 text-xs ${
+                      payment._id === targetPaymentId ? "border-primary-300 bg-primary-50/40" : ""
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-semibold text-content">
+                          {payment.supplierName}
+                        </p>
+                        <p className="mt-0.5 font-mono text-primary-700 break-all">
+                          {payment.purchaseInvoiceNumber}
+                        </p>
+                      </div>
+                      <span className="shrink-0 text-sm font-bold text-success-700 tabular-nums">
+                        {formatCurrency(payment.amount)}
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-outline pt-2 text-content-muted">
+                      <span>{formatDate(payment.paymentDate)}</span>
+                      <span>By {payment.recordedByName}</span>
+                    </div>
+                    {payment.reference && (
+                      <p className="text-content-muted break-all">Ref: {payment.reference}</p>
+                    )}
+                  </article>
+                ))}
+              </div>
+              <div className="border-t border-neutral-100 px-4 py-3 sm:px-5">
                 <Pagination
                   page={history.pagination.page}
                   totalPages={history.pagination.totalPages}
@@ -790,7 +883,7 @@ export const SupplierPaymentsPage = () => {
                   ])}
                 />
               </div>
-            </div>
+            </>
           )}
         </section>
 

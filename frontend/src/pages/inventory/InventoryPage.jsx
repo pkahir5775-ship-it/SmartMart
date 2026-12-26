@@ -393,7 +393,7 @@ export const InventoryPage = () => {
           {/* Live Overview Cards */}
           <section
             aria-label="Inventory overview"
-            className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4"
+            className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 sm:gap-4 xl:grid-cols-4"
           >
             <DashboardStatCard
               title="Total Products"
@@ -665,7 +665,7 @@ export const InventoryPage = () => {
                               </Badge>
                             </div>
                             <dl
-                              className={`mt-3 grid gap-2 rounded-control bg-surface-muted px-3 py-2.5 text-xs ${isNearExpiryFilter ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-3"}`}
+                              className={`mt-3 grid gap-2 rounded-control bg-surface-muted px-3 py-2.5 text-xs ${isNearExpiryFilter ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-2 min-[400px]:grid-cols-3"}`}
                             >
                               <div className="min-w-0">
                                 <dt className="text-content-muted">Batch No</dt>

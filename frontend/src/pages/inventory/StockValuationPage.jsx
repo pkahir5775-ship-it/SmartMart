@@ -343,7 +343,7 @@ export const StockValuationPage = () => {
         </PageBanner>
 
         <section className="sm-filter-bar">
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(220px,1.5fr)_repeat(3,minmax(150px,1fr))_auto]">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(200px,1.5fr)_repeat(3,minmax(130px,1fr))_auto]">
             <label className="text-xs font-semibold text-content-muted">
               Product / SKU / batch search
               <span className="relative mt-1.5 block">
@@ -656,7 +656,7 @@ export const StockValuationPage = () => {
                             {displayStatus(product.stockStatus)}
                           </Badge>
                         </div>
-                        <dl className="mt-3 grid grid-cols-2 gap-2 rounded-control bg-surface p-2.5">
+                        <dl className="mt-3 grid grid-cols-2 gap-2 rounded-control bg-surface-muted p-2.5">
                           <div>
                             <dt className="text-content-muted">Available</dt>
                             <dd className="mt-0.5 font-semibold text-content tabular-nums">
@@ -814,7 +814,7 @@ export const StockValuationPage = () => {
                             {displayStatus(batch.status)}
                           </Badge>
                         </div>
-                        <dl className="mt-3 grid grid-cols-2 gap-2 rounded-control bg-surface p-2.5">
+                        <dl className="mt-3 grid grid-cols-2 gap-2 rounded-control bg-surface-muted p-2.5">
                           <div>
                             <dt className="text-content-muted">Remaining</dt>
                             <dd className="mt-0.5 font-semibold text-content tabular-nums">

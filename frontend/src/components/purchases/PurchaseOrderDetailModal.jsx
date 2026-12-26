@@ -183,7 +183,7 @@ export const PurchaseOrderDetailModal = ({
 
           {/* Items */}
           <div className="sm-table-wrap shadow-none">
-            <table className="sm-table text-xs">
+            <table className="sm-table min-w-[540px] text-xs">
               <thead>
                 <tr>
                   <th>Product</th>

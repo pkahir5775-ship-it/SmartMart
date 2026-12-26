@@ -135,15 +135,34 @@ const EMPTY_DATA = [];
 const MOBILE_QUERY = "(max-width: 639.98px)";
 
 const subscribeToMobile = (onChange) => {
+  if (typeof window === "undefined") return () => {};
+
+  if (typeof window.matchMedia !== "function") {
+    window.addEventListener("resize", onChange);
+    return () => window.removeEventListener("resize", onChange);
+  }
+
   const media = window.matchMedia(MOBILE_QUERY);
+  if (typeof media.addEventListener !== "function") {
+    media.addListener(onChange);
+    return () => media.removeListener(onChange);
+  }
+
   media.addEventListener("change", onChange);
   return () => media.removeEventListener("change", onChange);
+};
+
+const getIsMobile = () => {
+  if (typeof window === "undefined") return false;
+  return typeof window.matchMedia === "function"
+    ? window.matchMedia(MOBILE_QUERY).matches
+    : window.innerWidth <= 639.98;
 };
 
 const useIsMobile = () =>
   useSyncExternalStore(
     subscribeToMobile,
-    () => window.matchMedia(MOBILE_QUERY).matches,
+    getIsMobile,
     () => false,
   );
 

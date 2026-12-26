@@ -331,13 +331,13 @@ export const AppLayout = () => {
         </div>
       </Drawer>
 
-      {/* Tablet & Desktop Sidebar — matched to AdminSidebar */}
+      {/* Desktop Sidebar — matched to AdminSidebar; tablets use clean slide-over drawer */}
       <motion.aside
         initial={false}
         animate={{ width: sidebarWidth }}
         transition={{ duration: reducedMotion ? 0 : 0.2, ease: [0.22, 1, 0.36, 1] }}
         aria-label="Application sidebar"
-        className="sticky top-0 hidden h-dvh shrink-0 flex-col self-start overflow-hidden border-r border-outline bg-surface shadow-[1px_0_0_rgb(15_23_42_/_0.02)] md:flex"
+        className="sticky top-0 hidden h-dvh shrink-0 flex-col self-start overflow-hidden border-r border-outline bg-surface shadow-[1px_0_0_rgb(15_23_42_/_0.02)] lg:flex"
       >
         <div
           className={`flex h-16 shrink-0 items-center border-b border-outline ${
@@ -418,33 +418,33 @@ export const AppLayout = () => {
       >
         {!isPosWorkspace && (
           <header
-            className="fixed inset-x-0 top-0 z-30 flex h-16 shrink-0 items-center justify-between gap-2 border-b border-outline/90 bg-surface/85 px-3 shadow-[0_1px_2px_rgb(15_23_42_/_0.03)] backdrop-blur-xl sm:gap-3 sm:px-5 lg:px-6 md:sticky md:inset-x-auto md:top-0"
+            className="fixed inset-x-0 top-0 z-30 flex min-h-16 shrink-0 items-center justify-between gap-1.5 border-b border-outline/90 bg-surface/90 pt-[env(safe-area-inset-top)] pr-[max(0.75rem,env(safe-area-inset-right))] pl-[max(0.75rem,env(safe-area-inset-left))] shadow-[0_1px_2px_rgb(15_23_42_/_0.03)] backdrop-blur-xl sm:gap-3 sm:px-5 lg:sticky lg:inset-x-auto lg:top-0 lg:px-6"
           >
-            <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
+            <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
               <button
                 type="button"
                 onClick={() => setMobileNavOpen(true)}
-                className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-transparent text-neutral-600 transition-colors hover:border-outline hover:bg-neutral-100/80 hover:text-primary-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 md:hidden"
+                className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-transparent text-neutral-600 transition-colors hover:border-outline hover:bg-neutral-100/80 hover:text-primary-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 lg:hidden"
                 aria-label="Open navigation menu"
               >
                 <Menu className="h-5 w-5" aria-hidden="true" />
               </button>
 
-              <div className="flex min-w-0 items-center gap-2 md:hidden">
+              <div className="flex min-w-0 flex-1 items-center gap-2 lg:hidden">
                 <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-primary-500 to-primary-700 text-white shadow-xs">
                   <ShoppingBag className="h-4 w-4" aria-hidden="true" />
                 </span>
-                <div className="min-w-0">
+                <div className="min-w-0 flex-1">
                   <p className="text-[10px] font-semibold uppercase tracking-[0.08em] leading-3 text-content-muted">
                     SmartMart
                   </p>
-                  <p className="max-w-[140px] truncate text-sm font-bold leading-4 text-content">
+                  <p className="truncate text-sm font-bold leading-4 text-content">
                     {pageTitle}
                   </p>
                 </div>
               </div>
 
-              <nav aria-label="Breadcrumb" className="hidden min-w-0 items-center gap-1.5 text-sm md:flex">
+              <nav aria-label="Breadcrumb" className="hidden min-w-0 items-center gap-1.5 text-sm lg:flex">
                 <Link
                   to="/"
                   className="shrink-0 font-medium text-content-muted transition-colors hover:text-primary-700 focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
@@ -465,8 +465,8 @@ export const AppLayout = () => {
               </nav>
             </div>
 
-            <div className="flex shrink-0 items-center gap-2 sm:gap-2.5">
-              <span className="hidden items-center gap-1.5 rounded-lg border border-outline/80 bg-surface-muted/80 px-2.5 py-1.5 text-xs font-medium text-neutral-600 lg:inline-flex">
+            <div className="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
+              <span className="hidden items-center gap-1.5 rounded-lg border border-outline/80 bg-surface-muted/80 px-2.5 py-1.5 text-xs font-medium text-neutral-600 xl:inline-flex">
                 <span className="h-1.5 w-1.5 rounded-full bg-success-600" aria-hidden="true" />
                 {todayLabel}
               </span>
@@ -574,7 +574,7 @@ export const AppLayout = () => {
           className={
             isPosWorkspace
               ? "min-h-dvh w-full flex-1 p-0"
-              : "mx-auto w-full max-w-[1600px] flex-1 p-3.5 sm:p-5 lg:p-6 max-md:pt-20"
+              : "mx-auto w-full max-w-[1600px] flex-1 p-3 pb-[max(1rem,env(safe-area-inset-bottom))] max-lg:pt-[calc(4.875rem+env(safe-area-inset-top))] sm:p-5 lg:p-6"
           }
         >
           <Outlet />

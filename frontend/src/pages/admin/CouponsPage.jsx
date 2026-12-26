@@ -374,7 +374,7 @@ export const CouponsPage = () => {
               />
               Active immediately
             </label>
-            <div className="flex items-end gap-2 md:col-span-2 xl:col-span-3">
+            <div className="flex flex-wrap items-center gap-2 md:col-span-2 xl:col-span-3">
               <Button type="submit" disabled={saving}>
                 <Plus className="h-4 w-4" />
                 {saving ? "Saving…" : editingCoupon ? "Save changes" : "Create coupon"}
@@ -581,7 +581,7 @@ export const CouponsPage = () => {
                         Valid: {dateValue(coupon.startDate)} – {dateValue(coupon.expiryDate)}
                       </p>
                     </div>
-                    <div className="mt-3 grid grid-cols-3 gap-2 border-t border-neutral-100 pt-3">
+                    <div className="mt-3 grid grid-cols-2 gap-2 border-t border-neutral-100 pt-3 min-[380px]:grid-cols-3">
                       <Button
                         variant="outline"
                         size="sm"

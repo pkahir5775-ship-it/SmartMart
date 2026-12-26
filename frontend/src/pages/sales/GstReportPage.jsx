@@ -516,44 +516,76 @@ export const GstReportPage = () => {
                   No GST data is available for this range.
                 </p>
               ) : (
-                <div className="no-scrollbar max-h-[70vh] overflow-auto">
-                  <table className="sm-table min-w-[720px]">
-                    <thead>
-                      <tr>
-                        <th className={stickyTh}>GST rate</th>
-                        <th className={`${stickyTh} text-right`}>Net taxable</th>
-                        <th className={`${stickyTh} text-right`}>CGST</th>
-                        <th className={`${stickyTh} text-right`}>SGST</th>
-                        <th className={`${stickyTh} text-right`}>IGST</th>
-                        <th className={`${stickyTh} text-right`}>Net GST</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {rateSummary.map((row) => (
-                        <tr key={row.gstRate}>
-                          <td className="font-semibold text-content tabular-nums">
-                            {row.gstRate}%
-                          </td>
-                          <td className="text-right text-content-muted tabular-nums">
-                            {formatCurrency(row.taxableAmount)}
-                          </td>
-                          <td className="text-right text-content-muted tabular-nums">
-                            {formatCurrency(row.cgstAmount)}
-                          </td>
-                          <td className="text-right text-content-muted tabular-nums">
-                            {formatCurrency(row.sgstAmount)}
-                          </td>
-                          <td className="text-right text-content-muted tabular-nums">
-                            {formatCurrency(row.igstAmount)}
-                          </td>
-                          <td className="text-right font-semibold text-content tabular-nums">
-                            {formatCurrency(row.gstAmount)}
-                          </td>
+                <>
+                  <div className="no-scrollbar hidden max-h-[70vh] overflow-auto md:block">
+                    <table className="sm-table min-w-[640px]">
+                      <thead>
+                        <tr>
+                          <th className={stickyTh}>GST rate</th>
+                          <th className={`${stickyTh} text-right`}>Net taxable</th>
+                          <th className={`${stickyTh} text-right`}>CGST</th>
+                          <th className={`${stickyTh} text-right`}>SGST</th>
+                          <th className={`${stickyTh} text-right`}>IGST</th>
+                          <th className={`${stickyTh} text-right`}>Net GST</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                      </thead>
+                      <tbody>
+                        {rateSummary.map((row) => (
+                          <tr key={row.gstRate}>
+                            <td className="font-semibold text-content tabular-nums">
+                              {row.gstRate}%
+                            </td>
+                            <td className="text-right text-content-muted tabular-nums">
+                              {formatCurrency(row.taxableAmount)}
+                            </td>
+                            <td className="text-right text-content-muted tabular-nums">
+                              {formatCurrency(row.cgstAmount)}
+                            </td>
+                            <td className="text-right text-content-muted tabular-nums">
+                              {formatCurrency(row.sgstAmount)}
+                            </td>
+                            <td className="text-right text-content-muted tabular-nums">
+                              {formatCurrency(row.igstAmount)}
+                            </td>
+                            <td className="text-right font-semibold text-content tabular-nums">
+                              {formatCurrency(row.gstAmount)}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  <div className="space-y-2.5 p-3 md:hidden">
+                    {rateSummary.map((row) => (
+                      <article key={row.gstRate} className="sm-mobile-card space-y-2 text-xs">
+                        <div className="flex items-center justify-between gap-2">
+                          <Badge tone="info">GST {row.gstRate}%</Badge>
+                          <span className="text-sm font-bold text-content tabular-nums">
+                            {formatCurrency(row.gstAmount)}
+                          </span>
+                        </div>
+                        <dl className="grid grid-cols-2 gap-2 rounded-control bg-surface-muted p-2.5">
+                          <div>
+                            <dt className="text-content-muted">Net taxable</dt>
+                            <dd className="mt-0.5 font-medium tabular-nums">{formatCurrency(row.taxableAmount)}</dd>
+                          </div>
+                          <div>
+                            <dt className="text-content-muted">CGST</dt>
+                            <dd className="mt-0.5 font-medium tabular-nums">{formatCurrency(row.cgstAmount)}</dd>
+                          </div>
+                          <div>
+                            <dt className="text-content-muted">SGST</dt>
+                            <dd className="mt-0.5 font-medium tabular-nums">{formatCurrency(row.sgstAmount)}</dd>
+                          </div>
+                          <div>
+                            <dt className="text-content-muted">IGST</dt>
+                            <dd className="mt-0.5 font-medium tabular-nums">{formatCurrency(row.igstAmount)}</dd>
+                          </div>
+                        </dl>
+                      </article>
+                    ))}
+                  </div>
+                </>
               )}
             </section>
 
@@ -575,9 +607,9 @@ export const GstReportPage = () => {
                 <>
                   {/* Desktop table (scroll container for the sticky header) */}
                   <div
-                    className="hidden max-h-[70vh] overflow-x-hidden overflow-y-auto lg:block"
+                    className="sm-table-wrap hidden max-h-[70vh] overflow-auto rounded-none border-0 shadow-none xl:block"
                   >
-                    <table className="sm-table w-full text-xs [&_td]:px-2.5 [&_th]:px-2.5">
+                    <table className="sm-table min-w-[960px] w-full text-xs [&_td]:px-2.5 [&_th]:px-2.5">
                       <thead>
                         <tr>
                           <th className={stickyTh}>Type</th>
@@ -659,7 +691,7 @@ export const GstReportPage = () => {
                     </table>
                   </div>
                   <div
-                    className="space-y-2.5 p-3 lg:hidden"
+                    className="grid grid-cols-1 gap-2.5 p-3 md:grid-cols-2 xl:hidden"
                   >
                     {transactions.map((transaction) => (
                       <article
@@ -668,9 +700,15 @@ export const GstReportPage = () => {
                       >
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
-                            <p className="font-mono font-semibold text-content">
+                            <p className="font-mono font-semibold text-content break-all">
                               {transaction.reference}
                             </p>
+                            {transaction.transactionType === "return" &&
+                              transaction.saleReference && (
+                                <p className="text-[11px] text-content-muted">
+                                  Sale {transaction.saleReference}
+                                </p>
+                              )}
                             <p className="mt-0.5 text-content-muted">
                               {formatDate(transaction.transactionDate)} ·{" "}
                               {transaction.customerName || "—"}
@@ -688,7 +726,7 @@ export const GstReportPage = () => {
                               : "Return"}
                           </Badge>
                         </div>
-                        <dl className="grid grid-cols-3 gap-2 rounded-control bg-surface-muted p-2.5">
+                        <dl className="grid grid-cols-2 gap-2 rounded-control bg-surface-muted p-2.5 min-[380px]:grid-cols-3">
                           <div>
                             <dt className="text-content-muted">Taxable</dt>
                             <dd className="mt-0.5 font-medium tabular-nums">
@@ -705,6 +743,32 @@ export const GstReportPage = () => {
                             <dt className="text-content-muted">Final</dt>
                             <dd className="mt-0.5 font-semibold text-content tabular-nums">
                               {formatCurrency(transaction.finalAmount)}
+                            </dd>
+                          </div>
+                          <div>
+                            <dt className="text-content-muted">Rate</dt>
+                            <dd className="mt-0.5 tabular-nums">
+                              {[
+                                ...new Set(
+                                  (transaction.taxBreakdown || [])
+                                    .map((entry) => entry.taxRate)
+                                    .filter((rate) => rate != null),
+                                ),
+                              ]
+                                .map((rate) => `${rate}%`)
+                                .join(", ") || "—"}
+                            </dd>
+                          </div>
+                          <div>
+                            <dt className="text-content-muted">CGST / SGST</dt>
+                            <dd className="mt-0.5 tabular-nums">
+                              {formatCurrency(transaction.cgstAmount)} / {formatCurrency(transaction.sgstAmount)}
+                            </dd>
+                          </div>
+                          <div>
+                            <dt className="text-content-muted">IGST</dt>
+                            <dd className="mt-0.5 tabular-nums">
+                              {formatCurrency(transaction.igstAmount)}
                             </dd>
                           </div>
                         </dl>

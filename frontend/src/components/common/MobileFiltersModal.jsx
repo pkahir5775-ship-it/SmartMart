@@ -53,8 +53,8 @@ export const MobileFiltersModal = ({
           {children}
         </div>
         <div
-          className={`mt-4 grid shrink-0 gap-3 border-t border-outline pt-4 ${
-            onReset ? "grid-cols-2" : "grid-cols-1"
+          className={`mt-4 grid shrink-0 gap-2.5 border-t border-outline pt-4 sm:gap-3 ${
+            onReset ? "grid-cols-1 min-[360px]:grid-cols-2" : "grid-cols-1"
           }`}
         >
           {onReset && (

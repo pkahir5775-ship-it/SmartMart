@@ -1,4 +1,4 @@
-import { memo } from "react";
+import { memo, useEffect, useState } from "react";
 import {
   Bar,
   BarChart,
@@ -23,7 +23,29 @@ const formatCompactCurrency = (value) => {
   return `₹${Math.round(amount)}`;
 };
 
-export const CategorySalesChart = memo(({ data = [] }) => (
+const useCompactChart = () => {
+  const [compact, setCompact] = useState(
+    () => typeof window !== "undefined" && typeof window.matchMedia === "function"
+      ? window.matchMedia("(max-width: 479.98px)").matches
+      : false
+  );
+
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+      return undefined;
+    }
+    const media = window.matchMedia("(max-width: 479.98px)");
+    const onChange = (event) => setCompact(event.matches);
+    media.addEventListener("change", onChange);
+    return () => media.removeEventListener("change", onChange);
+  }, []);
+
+  return compact;
+};
+
+export const CategorySalesChart = memo(({ data = [] }) => {
+  const isCompact = useCompactChart();
+  return (
   <AnimatedCard className="flex h-full flex-col">
     <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
       <div>
@@ -65,8 +87,13 @@ export const CategorySalesChart = memo(({ data = [] }) => (
             <YAxis
               type="category"
               dataKey="categoryName"
-              width={130}
-              tick={{ fontSize: 11, fill: "#475569", fontWeight: 500 }}
+              width={isCompact ? 82 : 124}
+              tickFormatter={(value) => {
+                const label = String(value || "");
+                const limit = isCompact ? 11 : 18;
+                return label.length > limit ? `${label.slice(0, limit - 1)}…` : label;
+              }}
+              tick={{ fontSize: isCompact ? 10 : 11, fill: "#475569", fontWeight: 500 }}
               axisLine={false}
               tickLine={false}
             />
@@ -99,4 +126,5 @@ export const CategorySalesChart = memo(({ data = [] }) => (
       </div>
     )}
   </AnimatedCard>
-));
+  );
+});

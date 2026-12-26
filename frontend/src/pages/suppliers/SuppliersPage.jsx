@@ -360,7 +360,7 @@ export const SuppliersPage = () => {
                       )}
                     </div>
                     <div className="mt-auto pt-3">
-                      <div className="grid grid-cols-3 gap-2 border-t border-neutral-100 pt-3">
+                      <div className="grid grid-cols-2 gap-2 border-t border-neutral-100 pt-3 min-[400px]:grid-cols-3">
                         <Button
                           variant="outline"
                           size="sm"

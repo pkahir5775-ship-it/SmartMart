@@ -351,8 +351,8 @@ export const CashierSalesReportPage = () => {
                     Select a staff member to inspect individual transactions.
                   </p>
                 </div>
-                <div className="no-scrollbar overflow-x-auto">
-                  <table className="sm-table min-w-[760px]">
+                <div className="no-scrollbar hidden overflow-x-auto md:block">
+                  <table className="sm-table min-w-[700px]">
                     <thead>
                       <tr>
                         <th>Cashier</th>
@@ -437,7 +437,7 @@ export const CashierSalesReportPage = () => {
                                         </p>
                                       ) : (
                                         <div
-                                          className="no-scrollbar overflow-x-auto"
+                                          className="sm-table-wrap rounded-none border-0 shadow-none"
                                           data-pagination-content="cashier-transactions"
                                         >
                                           <table className="sm-table min-w-[650px]">
@@ -502,6 +502,100 @@ export const CashierSalesReportPage = () => {
                       })}
                     </tbody>
                   </table>
+                </div>
+
+                {/* Mobile Cashier Cards */}
+                <div className="space-y-2.5 p-3 md:hidden">
+                  {cashiers.map((cashier) => {
+                    const expanded = selectedCashierId === cashier.cashierId;
+                    const cashierDetails = expanded ? selectedDetails : null;
+                    return (
+                      <article key={cashier.cashierId} className="sm-mobile-card space-y-3 text-xs">
+                        <button
+                          type="button"
+                          aria-expanded={expanded}
+                          onClick={() => toggleCashier(cashier.cashierId)}
+                          className="flex w-full items-start justify-between gap-2 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/30"
+                        >
+                          <div className="min-w-0">
+                            <p className="flex items-center gap-1.5 text-sm font-semibold text-content">
+                              {expanded ? (
+                                <ChevronDown className="h-4 w-4 shrink-0 text-primary-600" />
+                              ) : (
+                                <ChevronRight className="h-4 w-4 shrink-0 text-neutral-400" />
+                              )}
+                              <span className="break-words">{cashier.cashierName}</span>
+                            </p>
+                            {cashier.cashierEmail && (
+                              <p className="mt-0.5 pl-5.5 text-content-muted break-all">
+                                {cashier.cashierEmail}
+                              </p>
+                            )}
+                          </div>
+                          <Badge tone="neutral" className="shrink-0">
+                            {formatRole(cashier.cashierRole)}
+                          </Badge>
+                        </button>
+                        <dl className="grid grid-cols-2 gap-2 rounded-control bg-surface-muted p-2.5">
+                          <div>
+                            <dt className="text-content-muted">Transactions</dt>
+                            <dd className="mt-0.5 font-semibold tabular-nums">{cashier.transactionCount}</dd>
+                          </div>
+                          <div>
+                            <dt className="text-content-muted">Units sold</dt>
+                            <dd className="mt-0.5 font-semibold tabular-nums">{cashier.totalUnitsSold}</dd>
+                          </div>
+                          <div>
+                            <dt className="text-content-muted">Avg. sale</dt>
+                            <dd className="mt-0.5 font-medium tabular-nums">{formatCurrency(cashier.averageTransactionValue)}</dd>
+                          </div>
+                          <div>
+                            <dt className="text-content-muted">Revenue</dt>
+                            <dd className="mt-0.5 font-bold text-content tabular-nums">{formatCurrency(cashier.totalRevenue)}</dd>
+                          </div>
+                        </dl>
+                        {expanded && (
+                          <div className="space-y-2 border-t border-outline pt-3">
+                            {detailError ? (
+                              <ErrorState message={detailError} onRetry={retry} />
+                            ) : detailsLoading ? (
+                              <LoadingState label="Loading transactions..." />
+                            ) : cashierDetails?.sales?.length ? (
+                              <>
+                                {cashierDetails.sales.map((sale) => (
+                                  <div key={sale.saleNumber} className="rounded-control border border-outline bg-surface p-2.5 space-y-1">
+                                    <div className="flex items-start justify-between gap-2">
+                                      <span className="font-mono font-semibold text-primary-700 break-all">{sale.saleNumber}</span>
+                                      <span className="shrink-0 font-bold tabular-nums">{formatCurrency(sale.totalAmount)}</span>
+                                    </div>
+                                    <p className="text-content-muted">
+                                      {formatSaleDateTime(sale.saleDate)} · {sale.customerName || "Walk-in Customer"}
+                                    </p>
+                                    <p className="text-neutral-600">
+                                      {(sale.items || []).map((item) => `${item.productName} × ${item.quantity}`).join(", ") || "—"}
+                                    </p>
+                                  </div>
+                                ))}
+                                {cashierDetails.pagination.totalPages > 1 && (
+                                  <Pagination
+                                    page={cashierDetails.pagination.page}
+                                    totalPages={cashierDetails.pagination.totalPages}
+                                    total={cashierDetails.pagination.totalSales}
+                                    onPageChange={setDetailPage}
+                                    scopeId="cashier-transactions-mobile"
+                                  />
+                                )}
+                              </>
+                            ) : (
+                              <p className="text-center text-content-muted py-2">
+                                No transactions found for this cashier.
+                              </p>
+                            )}
+                          </div>
+                        )}
+                      </article>
+                    );
+                  })}
                 </div>
               </section>
             )}

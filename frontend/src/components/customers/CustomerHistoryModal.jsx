@@ -246,7 +246,7 @@ export const CustomerHistoryModal = ({ customerId, onClose }) => {
                 disabled={adjusting}
                 required
               />
-              <Button type="submit" size="sm" disabled={adjusting}>
+              <Button type="submit" size="sm" disabled={adjusting} className="w-full sm:w-auto">
                 {adjusting ? "Saving…" : "Adjust"}
               </Button>
             </form>

@@ -155,16 +155,17 @@ export const Pagination = ({
           {total} total)
         </p>
 
-        <div className="flex flex-wrap items-center justify-center gap-1.5">
+        <div className="flex flex-wrap items-center justify-center gap-1 sm:gap-1.5">
           <Button
             variant="outline"
             size="sm"
+            className="px-2.5 sm:px-3"
             disabled={disabled || page <= 1}
             onClick={() => onPageChange(page - 1)}
             aria-label="Previous page"
           >
             <ChevronLeft className="h-4 w-4" />
-            Previous
+            <span className="hidden sm:inline">Previous</span>
           </Button>
 
           {getPageNumbers(page, totalPages).map((number, index) =>
@@ -173,7 +174,7 @@ export const Pagination = ({
                 key={number}
                 variant={page === number ? "primary" : "outline"}
                 size="sm"
-                className="min-w-9 px-2"
+                className="min-w-8 px-1.5 sm:min-w-9 sm:px-2"
                 disabled={disabled || page === number}
                 aria-label={`Go to page ${number}`}
                 aria-current={page === number ? "page" : undefined}
@@ -185,7 +186,7 @@ export const Pagination = ({
               <span
                 key={`${number}-${index}`}
                 aria-hidden="true"
-                className="px-1 text-sm text-content-muted"
+                className="px-0.5 text-sm text-content-muted sm:px-1"
               >
                 …
               </span>
@@ -195,11 +196,12 @@ export const Pagination = ({
           <Button
             variant="outline"
             size="sm"
+            className="px-2.5 sm:px-3"
             disabled={disabled || page >= totalPages}
             onClick={() => onPageChange(page + 1)}
             aria-label="Next page"
           >
-            Next
+            <span className="hidden sm:inline">Next</span>
             <ChevronRight className="h-4 w-4" />
           </Button>
         </div>

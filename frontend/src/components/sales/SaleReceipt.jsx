@@ -64,7 +64,7 @@ export const SaleReceipt = ({ sale, cashier }) => {
 
   return (
     <article
-      className="invoice-print mx-auto w-full max-w-4xl rounded-card border border-outline bg-surface p-5 text-content shadow-card sm:p-8"
+      className="invoice-print mx-auto w-full max-w-4xl rounded-card border border-outline bg-surface p-4 text-content shadow-card sm:p-8"
       aria-label={`Receipt for sale ${sale.saleNumber}`}
     >
       <header className="border-b border-outline pb-5 text-center">

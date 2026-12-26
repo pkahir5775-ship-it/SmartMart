@@ -126,7 +126,7 @@ export const AuthLayout = () => {
       </aside>
 
       {/* Right Auth Form Canvas */}
-      <main className="relative flex flex-1 flex-col items-center justify-center overflow-x-clip px-4 py-6 sm:px-6 sm:py-8 lg:px-8 lg:py-5 xl:px-12">
+      <main className="relative flex flex-1 flex-col items-center justify-center overflow-x-clip px-3 py-6 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:px-6 sm:py-8 lg:px-8 lg:py-5 xl:px-12">
         {/* Subtle light-theme ambient accents */}
         <div
           aria-hidden="true"
@@ -154,8 +154,8 @@ export const AuthLayout = () => {
           transition={{ duration: reducedMotion ? 0 : 0.26, ease: [0.22, 1, 0.36, 1] }}
           className={`w-full rounded-[1.375rem] border border-outline/90 bg-surface/95 shadow-[0_20px_50px_-20px_rgb(15_23_42_/_0.14),0_4px_12px_-2px_rgb(15_23_42_/_0.04)] ring-1 ring-white backdrop-blur-sm transition-[max-width] duration-200 ${
             isSignup
-              ? "max-w-[600px] p-5 sm:px-7 sm:py-6 xl:max-w-[640px] xl:px-8 xl:py-7"
-              : "max-w-[440px] p-6 sm:p-8"
+              ? "max-w-[600px] p-4 sm:px-7 sm:py-6 xl:max-w-[640px] xl:px-8 xl:py-7"
+              : "max-w-[440px] p-5 sm:p-8"
           }`}
         >
           <Outlet />

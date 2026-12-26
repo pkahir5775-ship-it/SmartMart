@@ -121,7 +121,7 @@ export const AdminSidebar = ({ collapsed, onToggleCollapse }) => {
       animate={{ width: sidebarWidth }}
       transition={{ duration: reducedMotion ? 0 : 0.2, ease: [0.22, 1, 0.36, 1] }}
       aria-label="Admin sidebar"
-      className="sticky top-0 hidden h-dvh shrink-0 flex-col self-start overflow-hidden border-r border-outline bg-surface shadow-[1px_0_0_rgb(15_23_42_/_0.02)] md:flex"
+      className="sticky top-0 hidden h-dvh shrink-0 flex-col self-start overflow-hidden border-r border-outline bg-surface shadow-[1px_0_0_rgb(15_23_42_/_0.02)] lg:flex"
     >
       <div
         className={`flex h-16 shrink-0 items-center border-b border-outline ${

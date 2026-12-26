@@ -258,9 +258,9 @@ const PurchaseOrderFormBody = ({
             {form.items.map((line, index) => (
               <div
                 key={index}
-                className="grid grid-cols-1 gap-2.5 rounded-card border border-outline bg-surface-muted/70 p-3 sm:grid-cols-12 sm:items-end"
+                className="grid grid-cols-2 gap-2.5 rounded-card border border-outline bg-surface-muted/70 p-3 md:grid-cols-12 md:items-end"
               >
-                <div className="sm:col-span-5">
+                <div className="col-span-2 md:col-span-5">
                   <Select
                     label="Product"
                     value={line.productId}
@@ -268,7 +268,7 @@ const PurchaseOrderFormBody = ({
                     options={productOptions}
                   />
                 </div>
-                <div className="sm:col-span-2">
+                <div className="col-span-1 md:col-span-2">
                   <Input
                     type="number"
                     min="1"
@@ -280,7 +280,7 @@ const PurchaseOrderFormBody = ({
                     }
                   />
                 </div>
-                <div className="sm:col-span-2">
+                <div className="col-span-1 md:col-span-2">
                   <Input
                     type="number"
                     min="0"
@@ -290,7 +290,7 @@ const PurchaseOrderFormBody = ({
                     onChange={(e) => updateLine(index, "unitCost", e.target.value)}
                   />
                 </div>
-                <div className="sm:col-span-2">
+                <div className="col-span-1 md:col-span-2">
                   <Select
                     label="GST %"
                     value={line.taxRate}
@@ -298,8 +298,8 @@ const PurchaseOrderFormBody = ({
                     options={GST_OPTIONS}
                   />
                 </div>
-                <div className="flex items-center justify-between gap-2 sm:col-span-1 sm:justify-end">
-                  <span className="text-xs font-bold text-content tabular-nums sm:hidden">
+                <div className="col-span-1 flex items-center justify-end gap-2 self-end pb-0.5 md:col-span-1 md:pb-0">
+                  <span className="text-xs font-bold text-content tabular-nums md:hidden">
                     {formatCurrency(computedLines[index]?.lineTotal || 0)}
                   </span>
                   <button

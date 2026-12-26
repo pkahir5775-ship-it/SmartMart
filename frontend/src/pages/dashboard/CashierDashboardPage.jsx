@@ -406,8 +406,8 @@ export const CashierDashboardPage = () => {
           className="grid grid-cols-1 gap-5 lg:grid-cols-12"
         >
           <div className="flex flex-col rounded-card border border-outline bg-surface shadow-card lg:col-span-7">
-            <div className="flex items-center justify-between gap-2 border-b border-outline/80 px-4 py-3.5 sm:px-5">
-              <div>
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-outline/80 px-4 py-3.5 sm:px-5">
+              <div className="min-w-0">
                 <h2 className="text-base font-bold tracking-[-0.015em] text-content">
                   Recent completed sales
                 </h2>
@@ -512,8 +512,8 @@ export const CashierDashboardPage = () => {
           </div>
 
           <div className="flex flex-col rounded-card border border-outline bg-surface shadow-card lg:col-span-5">
-            <div className="flex items-center justify-between gap-2 border-b border-outline/80 px-4 py-3.5 sm:px-5">
-              <div>
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-outline/80 px-4 py-3.5 sm:px-5">
+              <div className="min-w-0">
                 <h2 className="text-base font-bold tracking-[-0.015em] text-content">
                   Held bills queue
                 </h2>
@@ -545,7 +545,7 @@ export const CashierDashboardPage = () => {
                   return (
                     <div
                       key={bill._id}
-                      className="flex items-center justify-between gap-3 p-4 transition-colors hover:bg-neutral-50"
+                      className="flex flex-wrap items-center justify-between gap-2.5 p-4 transition-colors hover:bg-neutral-50 sm:flex-nowrap sm:gap-3"
                     >
                       <div className="min-w-0">
                         <p className="font-mono text-xs font-semibold text-content">

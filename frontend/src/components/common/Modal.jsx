@@ -46,23 +46,23 @@ export const Modal = ({
             aria-modal="true"
             aria-labelledby={titleId}
             tabIndex={-1}
-            className={`relative z-10 max-h-[90dvh] w-full overscroll-contain ${maxWidth} border border-outline bg-surface p-4 shadow-overlay sm:p-6 ${
+            className={`relative z-10 max-h-[90dvh] w-full min-w-0 overscroll-contain ${maxWidth} border border-outline bg-surface p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-overlay sm:p-6 ${
               centered
-                ? "min-w-0 overflow-hidden rounded-2xl sm:rounded-panel"
+                ? "overflow-hidden rounded-2xl sm:rounded-panel"
                 : "no-scrollbar overflow-y-auto rounded-t-2xl sm:rounded-panel"
             } ${dialogClassName}`}
           >
-            <div className="mb-4 flex shrink-0 items-center justify-between gap-4 border-b border-neutral-100 pb-3.5">
+            <div className="mb-4 flex shrink-0 items-center justify-between gap-3 border-b border-neutral-100 pb-3.5">
               <h2
                 id={titleId}
-                className="text-base font-semibold tracking-tight text-content sm:text-lg"
+                className="min-w-0 break-words text-base font-semibold tracking-tight text-content sm:text-lg"
               >
                 {title}
               </h2>
               <button
                 type="button"
                 onClick={onClose}
-                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-control text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+                className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-control text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
                 aria-label="Close modal"
               >
                 <X className="h-4.5 w-4.5" />

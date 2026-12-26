@@ -147,7 +147,7 @@ export const SaleConfirmation = ({ sale, cashier, onStartNewSale }) => {
                       {formatCurrency(item.lineTotal)}
                     </p>
                   </div>
-                  <div className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-xs text-neutral-600 sm:grid-cols-4">
+                  <div className="mt-2 grid grid-cols-1 gap-x-4 gap-y-1 text-xs text-neutral-600 min-[360px]:grid-cols-2 sm:grid-cols-4">
                     <span>Subtotal {formatCurrency(item.lineSubtotal)}</span>
                     <span>Discount {formatCurrency(item.lineDiscount)}</span>
                     <span>Taxable {formatCurrency(item.taxableAmount)}</span>

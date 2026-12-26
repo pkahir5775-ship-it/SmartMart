@@ -50,7 +50,7 @@ const ProductCard = ({ product, cartQuantity, onAdd, disabled, reducedMotion }) 
       initial={reducedMotion ? false : { opacity: 0, y: 4 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: reducedMotion ? 0 : 0.14, ease: "easeOut" }}
-      className={`group flex h-56 min-w-0 flex-col overflow-hidden rounded-card border bg-surface p-3.5 shadow-card transition-[border-color,background-color,box-shadow,transform] duration-150 sm:p-4 ${
+      className={`group flex min-h-56 min-w-0 flex-col overflow-hidden rounded-card border bg-surface p-3.5 shadow-card transition-[border-color,background-color,box-shadow,transform] duration-150 sm:p-4 ${
         outOfStock
           ? "border-outline/80 bg-neutral-50/50 opacity-85"
           : cartQuantity > 0
@@ -307,7 +307,7 @@ export const ProductSearchPanel = ({
             <p className="text-xs font-medium text-content-muted">
               Loading products…
             </p>
-            <div className="grid grid-cols-1 gap-3 pb-1 sm:grid-cols-2 xl:grid-cols-3">
+            <div className="grid grid-cols-1 gap-3 pb-1 sm:grid-cols-2 lg:grid-cols-3">
               {Array.from({ length: 6 }).map((_, idx) => (
                 <ProductSkeletonCard key={idx} />
               ))}
@@ -340,7 +340,7 @@ export const ProductSearchPanel = ({
             />
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-3 pb-1 sm:grid-cols-2 xl:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3 pb-1 sm:grid-cols-2 lg:grid-cols-3">
             {products.map((product) => (
               <ProductCard
                 key={product._id}

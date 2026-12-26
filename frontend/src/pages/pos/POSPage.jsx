@@ -627,7 +627,7 @@ export const POSPage = () => {
     <PageTransition>
       <MotionConfig reducedMotion="user">
         <div
-          className={`mx-auto flex min-h-dvh w-full max-w-none flex-col gap-2.5 p-2.5 sm:gap-3 sm:p-3.5 lg:h-dvh lg:overflow-hidden ${SMOOTH_SCROLL}`}
+          className={`mx-auto flex min-h-dvh w-full max-w-none flex-col gap-2.5 p-2.5 pt-[max(0.625rem,env(safe-area-inset-top))] pr-[max(0.625rem,env(safe-area-inset-right))] pl-[max(0.625rem,env(safe-area-inset-left))] sm:gap-3 sm:p-3.5 lg:h-dvh lg:overflow-hidden ${SMOOTH_SCROLL}`}
         >
           {/* Billing toolbar: terminal identity, scan first, then quick actions */}
           <motion.header
@@ -638,7 +638,7 @@ export const POSPage = () => {
               <button
                 type="button"
                 onClick={() => setMobileNavOpen(true)}
-                className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-control text-neutral-600 transition-colors hover:bg-neutral-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 active:scale-95 md:hidden"
+                className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-control text-neutral-600 transition-colors hover:bg-neutral-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 active:scale-95 lg:hidden"
                 aria-label="Open navigation menu"
               >
                 <Menu className="h-5 w-5" />
@@ -668,7 +668,7 @@ export const POSPage = () => {
               />
 
               {/* Scanner: takes all spare width so it is always the main target */}
-              <div className="min-w-[min(100%,14rem)] flex-1 basis-[calc(100%-3.5rem)] md:basis-0 lg:min-w-[18rem]">
+              <div className="min-w-0 flex-1 basis-[calc(100%-3.25rem)] lg:min-w-[18rem] lg:basis-0">
                 <BarcodeScannerInput
                   onScan={handleScan}
                   disabled={scannerDisabled}
@@ -677,7 +677,7 @@ export const POSPage = () => {
               </div>
 
               {/* Quick actions */}
-              <div className="flex w-full shrink-0 flex-wrap items-center gap-2 sm:flex-nowrap md:basis-full lg:w-auto lg:basis-auto">
+              <div className="flex w-full shrink-0 flex-wrap items-center gap-1.5 sm:flex-nowrap sm:gap-2 lg:w-auto lg:basis-auto">
                 {!scannerDisabled && (
                   <CameraBarcodeScanner onScan={handleScan} compact />
                 )}
@@ -811,7 +811,7 @@ export const POSPage = () => {
                   animate={{ opacity: 1, y: 0 }}
                   exit={reducedMotion ? undefined : { opacity: 0, y: 24 }}
                   transition={{ duration: reducedMotion ? 0 : 0.22, ease: "easeOut" }}
-                  className="sticky bottom-0 z-20 flex items-center justify-between gap-3 rounded-panel border border-outline bg-surface/95 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-overlay backdrop-blur lg:hidden"
+                  className="sticky bottom-0 z-20 flex items-center justify-between gap-2.5 rounded-panel border border-outline bg-surface/95 p-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] shadow-overlay backdrop-blur sm:gap-3 sm:p-3 lg:hidden"
                 >
                   <div className="flex min-w-0 items-center gap-3">
                     <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-control bg-primary-50 text-primary-700">
@@ -834,7 +834,7 @@ export const POSPage = () => {
                       size="sm"
                       onClick={handleProceedToCheckout}
                       disabled={checkoutBlocked}
-                      className="h-11 px-6"
+                      className="h-11 px-4 sm:px-6"
                     >
                       Checkout
                     </Button>
@@ -876,7 +876,7 @@ export const POSPage = () => {
             dialogClassName="flex flex-col"
           >
             <ProductSearchPanel
-              className="h-[calc(90dvh-8rem)] max-h-[46rem]"
+              className="h-[calc(90dvh-7.5rem)] max-h-[46rem] min-h-[20rem]"
               search={search}
               onSearchChange={handleSearchChange}
               page={productPage}

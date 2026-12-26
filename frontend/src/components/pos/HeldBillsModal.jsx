@@ -176,7 +176,7 @@ export const HeldBillsModal = ({
                         </p>
                       </div>
 
-                      <div className="flex shrink-0 flex-row items-center justify-between gap-3 border-t border-outline pt-3 sm:flex-col sm:items-end sm:border-t-0 sm:pt-0">
+                      <div className="flex shrink-0 flex-row flex-wrap items-center justify-between gap-3 border-t border-outline pt-3 sm:flex-col sm:items-end sm:border-t-0 sm:pt-0">
                         <div className="text-left sm:text-right">
                           <p className="text-[11px] uppercase tracking-wide text-neutral-500">
                             Est. Total

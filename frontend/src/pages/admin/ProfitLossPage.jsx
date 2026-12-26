@@ -395,15 +395,34 @@ const QuickRangeMenu = ({ range, onSelect, disabled }) => {
 const MOBILE_QUERY = "(max-width: 639.98px)";
 
 const subscribeToMobile = (onChange) => {
+  if (typeof window === "undefined") return () => {};
+
+  if (typeof window.matchMedia !== "function") {
+    window.addEventListener("resize", onChange);
+    return () => window.removeEventListener("resize", onChange);
+  }
+
   const media = window.matchMedia(MOBILE_QUERY);
+  if (typeof media.addEventListener !== "function") {
+    media.addListener(onChange);
+    return () => media.removeListener(onChange);
+  }
+
   media.addEventListener("change", onChange);
   return () => media.removeEventListener("change", onChange);
+};
+
+const getIsMobile = () => {
+  if (typeof window === "undefined") return false;
+  return typeof window.matchMedia === "function"
+    ? window.matchMedia(MOBILE_QUERY).matches
+    : window.innerWidth <= 639.98;
 };
 
 const useIsMobile = () =>
   useSyncExternalStore(
     subscribeToMobile,
-    () => window.matchMedia(MOBILE_QUERY).matches,
+    getIsMobile,
     () => false,
   );
 
@@ -1508,7 +1527,7 @@ export const ProfitLossPage = () => {
             subtitle="A transparent view of revenue, recorded costs, and operating expenses."
             className="mb-0"
             actions={
-              <div className="grid w-full grid-cols-2 gap-3 sm:contents">
+              <div className="grid w-full grid-cols-1 gap-3 min-[360px]:grid-cols-2 sm:contents">
                 <Button
                   variant="outline"
                   onClick={exportPdf}
@@ -1581,7 +1600,7 @@ export const ProfitLossPage = () => {
             className="sm-filter-bar max-sm:hidden!"
             aria-label="Report period"
           >
-            <div className="grid gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-[minmax(180px,0.9fr)_minmax(150px,1fr)_minmax(150px,1fr)_auto] lg:items-end">
+            <div className="grid gap-3 sm:grid-cols-3 sm:gap-4 xl:grid-cols-[minmax(180px,0.9fr)_minmax(150px,1fr)_minmax(150px,1fr)_auto] xl:items-end">
               <label className="space-y-1.5 text-xs font-medium text-content">
                 <span className="inline-flex items-center gap-1.5">
                   <CalendarDays
@@ -1628,7 +1647,7 @@ export const ProfitLossPage = () => {
                   aria-label="Report end date"
                 />
               </label>
-              <div className="flex flex-col gap-3 sm:col-span-3 sm:flex-row sm:justify-end lg:col-span-1 lg:justify-start">
+              <div className="flex flex-col gap-3 sm:col-span-3 sm:flex-row sm:justify-end xl:col-span-1 xl:justify-start">
                 <QuickRangeMenu
                   range={range}
                   disabled={Boolean(exporting)}
@@ -2328,7 +2347,7 @@ export const ProfitLossPage = () => {
           loading={deleting}
         />
         {deleteError && (
-          <div className="fixed bottom-4 right-4 z-[60] max-w-sm">
+          <div className="fixed inset-x-3 bottom-[max(1rem,env(safe-area-inset-bottom))] z-[60] sm:inset-x-auto sm:right-4 sm:max-w-sm">
             <NoticeBanner
               tone="error"
               message={deleteError}

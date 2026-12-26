@@ -408,10 +408,10 @@ export const NewSalesReturnPage = () => {
                   </p>
                 </div>
 
-                {/* Product Selection Table */}
-                <div className="sm-table-wrap shadow-none">
-                  <table className="sm-table min-w-[920px]">
-                    <thead>
+                {/* Product Selection Table (responsive card layout on mobile/tablet, single DOM inputs) */}
+                <div className="sm-table-wrap overflow-x-auto shadow-none max-xl:border-0 max-xl:bg-transparent max-xl:shadow-none">
+                  <table className="sm-table block w-full xl:table xl:min-w-[920px]">
+                    <thead className="hidden xl:table-header-group">
                       <tr>
                         <th>Product</th>
                         <th className="text-right">Purchased</th>
@@ -424,7 +424,7 @@ export const NewSalesReturnPage = () => {
                         <th>Restock batch</th>
                       </tr>
                     </thead>
-                    <tbody>
+                    <tbody className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:table-row-group">
                       {sale.items.map((item, index) => {
                         const preview = returnPreviews[index];
                         const remaining = getRemainingReturnableQuantity(item);
@@ -432,17 +432,17 @@ export const NewSalesReturnPage = () => {
                         return (
                           <tr
                             key={`${item.productId}-${index}`}
-                            className={
+                            className={`flex flex-col gap-2 rounded-card border border-outline bg-surface p-3.5 shadow-card xl:table-row xl:rounded-none xl:border-0 xl:p-0 xl:shadow-none ${
                               preview?.invalid
-                                ? "bg-danger-50/40"
+                                ? "bg-danger-50/40 border-danger-200"
                                 : isSelected
-                                  ? "bg-primary-50/35"
+                                  ? "bg-primary-50/35 border-primary-200"
                                   : remaining === 0
                                     ? "bg-neutral-50/60 opacity-75"
                                     : ""
-                            }
+                            }`}
                           >
-                            <td>
+                            <td className="block border-b border-outline p-0! pb-2.5! xl:table-cell xl:border-b xl:px-4! xl:py-3.5!">
                               <p className="font-semibold text-content">
                                 {item.productName}
                               </p>
@@ -466,13 +466,13 @@ export const NewSalesReturnPage = () => {
                                 </p>
                               )}
                             </td>
-                            <td className="text-right font-medium tabular-nums">
+                            <td className="flex items-center justify-between gap-2 border-0 p-0! text-right font-medium tabular-nums before:text-xs before:font-medium before:text-content-muted before:content-['Purchased'] xl:table-cell xl:border-b xl:px-4! xl:py-3.5! xl:before:content-none">
                               {item.quantity}
                             </td>
-                            <td className="text-right text-content-muted tabular-nums">
+                            <td className="flex items-center justify-between gap-2 border-0 p-0! text-right text-content-muted tabular-nums before:text-xs before:font-medium before:text-content-muted before:content-['Returned'] xl:table-cell xl:border-b xl:px-4! xl:py-3.5! xl:before:content-none">
                               {item.returnedQuantity}
                             </td>
-                            <td className="text-right tabular-nums">
+                            <td className="flex items-center justify-between gap-2 border-0 p-0! text-right tabular-nums before:text-xs before:font-medium before:text-content-muted before:content-['Remaining'] xl:table-cell xl:border-b xl:px-4! xl:py-3.5! xl:before:content-none">
                               <span
                                 className={`inline-flex min-w-7 items-center justify-center rounded-full px-2 py-0.5 text-xs font-bold ${
                                   remaining > 0
@@ -483,34 +483,36 @@ export const NewSalesReturnPage = () => {
                                 {remaining}
                               </span>
                             </td>
-                            <td className="text-right whitespace-nowrap tabular-nums">
+                            <td data-label="Unit price" className="flex items-center justify-between gap-2 border-0 p-0! text-right whitespace-nowrap tabular-nums before:text-xs before:font-medium before:text-content-muted before:content-[attr(data-label)] xl:table-cell xl:border-b xl:px-4! xl:py-3.5! xl:before:content-none">
                               {formatCurrency(item.unitSellingPrice)}
                             </td>
-                            <td className="text-right whitespace-nowrap text-success-700 tabular-nums">
+                            <td data-label="Line discount" className="flex items-center justify-between gap-2 border-0 p-0! text-right whitespace-nowrap text-success-700 tabular-nums before:text-xs before:font-medium before:text-content-muted before:content-[attr(data-label)] xl:table-cell xl:border-b xl:px-4! xl:py-3.5! xl:before:content-none">
                               {formatCurrency(item.lineDiscount)}
                             </td>
-                            <td className="text-right whitespace-nowrap tabular-nums">
-                              <span className="font-medium text-content">
-                                {formatCurrency(item.taxBreakdown?.totalTax)}
-                              </span>
-                              <span className="block text-xs text-content-muted">
-                                {item.taxRate}%
-                              </span>
-                              {item.taxBreakdown?.taxType === "intrastate" && (
-                                <span className="block text-[10px] text-content-muted">
-                                  CGST {formatCurrency(item.taxBreakdown.cgstAmount)} · SGST {formatCurrency(item.taxBreakdown.sgstAmount)}
+                            <td className="flex items-start justify-between gap-2 border-0 p-0! text-right whitespace-nowrap tabular-nums before:text-xs before:font-medium before:text-content-muted before:content-['GST'] xl:table-cell xl:border-b xl:px-4! xl:py-3.5! xl:before:content-none">
+                              <div className="text-right">
+                                <span className="font-medium text-content">
+                                  {formatCurrency(item.taxBreakdown?.totalTax)}
                                 </span>
-                              )}
-                              {item.taxBreakdown?.taxType === "interstate" && (
-                                <span className="block text-[10px] text-content-muted">
-                                  IGST {formatCurrency(item.taxBreakdown.igstAmount)}
+                                <span className="block text-xs text-content-muted">
+                                  {item.taxRate}%
                                 </span>
-                              )}
+                                {item.taxBreakdown?.taxType === "intrastate" && (
+                                  <span className="block text-[10px] text-content-muted">
+                                    CGST {formatCurrency(item.taxBreakdown.cgstAmount)} · SGST {formatCurrency(item.taxBreakdown.sgstAmount)}
+                                  </span>
+                                )}
+                                {item.taxBreakdown?.taxType === "interstate" && (
+                                  <span className="block text-[10px] text-content-muted">
+                                    IGST {formatCurrency(item.taxBreakdown.igstAmount)}
+                                  </span>
+                                )}
+                              </div>
                             </td>
-                            <td className="text-right">
+                            <td data-label="Return qty" className="flex items-center justify-between gap-3 border-t border-outline p-0! pt-2.5! text-right before:text-xs before:font-semibold before:text-content before:content-[attr(data-label)] xl:table-cell xl:border-b xl:border-t-0 xl:px-4! xl:py-3.5! xl:before:content-none">
                               <input
                                 aria-label={`Return quantity for ${item.productName}`}
-                                className={`${inputClassName} ml-auto w-24 text-right font-semibold tabular-nums ${
+                                className={`${inputClassName} w-28 text-right font-semibold tabular-nums xl:ml-auto xl:w-24 ${
                                   preview?.invalid
                                     ? "border-danger-600 focus:border-danger-600"
                                     : isSelected
@@ -532,12 +534,12 @@ export const NewSalesReturnPage = () => {
                                 }
                               />
                             </td>
-                            <td>
+                            <td data-label="Restock batch" className="block border-0 p-0! pt-1! before:mb-1 before:block before:text-xs before:font-semibold before:text-content before:content-[attr(data-label)] xl:table-cell xl:border-b xl:px-4! xl:py-3.5! xl:before:content-none">
                               {item.returnBatchOptions?.length ? (
                                 <>
                                   <select
                                     aria-label={`Restock batch for ${item.productName}`}
-                                    className={`${inputClassName} min-w-[200px]`}
+                                    className={`${inputClassName} w-full xl:min-w-[200px]`}
                                     value={batchSelections[index] || ""}
                                     disabled={item.returnBatchOptions.length === 1}
                                     onChange={(event) =>
@@ -569,7 +571,7 @@ export const NewSalesReturnPage = () => {
                                   )}
                                 </>
                               ) : (
-                                <p className="flex max-w-56 items-start gap-1.5 text-xs font-medium text-danger-700">
+                                <p className="flex items-start gap-1.5 text-xs font-medium text-danger-700 xl:max-w-56">
                                   <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                                   <span>
                                     {item.returnBatchError || "No eligible existing batch is available."}

@@ -56,9 +56,9 @@ export const NotificationBell = () => {
 
   return (
     <Dropdown
-      widthClass="w-[min(90vw,24rem)]"
-      panelPositionClassName="fixed right-0 top-16 mt-2 md:absolute md:right-0 md:top-auto"
-      panelMaxHeightClassName="max-h-[min(80dvh,calc(100dvh-5.25rem))] md:max-h-[min(80dvh,32rem)]"
+      widthClass="w-[min(calc(100vw-1rem),24rem)]"
+      panelPositionClassName="fixed inset-x-2 top-[calc(4rem+env(safe-area-inset-top))] mt-2 sm:inset-x-auto sm:right-3 lg:absolute lg:right-0 lg:top-auto"
+      panelMaxHeightClassName="max-h-[min(80dvh,calc(100dvh-5.5rem-env(safe-area-inset-top)))] lg:max-h-[min(80dvh,32rem)]"
       className="shrink-0"
       trigger={(isOpen) => (
         <motion.button
@@ -107,7 +107,7 @@ export const NotificationBell = () => {
                 type="button"
                 onClick={closeMenu}
                 aria-label="Close notifications"
-                className="inline-flex h-8 w-8 items-center justify-center rounded-control text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-content focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 md:hidden"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-control text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-content focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 lg:hidden"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>

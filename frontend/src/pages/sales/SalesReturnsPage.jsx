@@ -616,7 +616,7 @@ export const SalesReturnsPage = () => {
                             className="overflow-hidden border-t border-outline bg-surface-muted/50"
                           >
                             <div className="space-y-3 p-4 sm:p-5">
-                              <div className="sm-table-wrap shadow-none">
+                              <div className="sm-table-wrap hidden shadow-none md:block">
                                 <table className="sm-table min-w-[680px]">
                                   <thead>
                                     <tr>
@@ -683,6 +683,62 @@ export const SalesReturnsPage = () => {
                                     })}
                                   </tbody>
                                 </table>
+                              </div>
+                              <div className="space-y-2.5 md:hidden">
+                                {salesReturn.items.map((item) => {
+                                  const status = item.stockStatus || "restocked";
+                                  return (
+                                    <article key={item._id} className="sm-mobile-card space-y-2 text-xs">
+                                      <div className="flex items-start justify-between gap-2">
+                                        <div className="min-w-0">
+                                          <p className="font-semibold text-content break-words">
+                                            {item.productName}
+                                          </p>
+                                          <p className="font-mono text-[11px] text-content-muted">
+                                            {item.sku} · Qty {item.quantity}
+                                          </p>
+                                        </div>
+                                        <Badge
+                                          tone={stockStatusTone[status] || "neutral"}
+                                          className="shrink-0 text-[11px]"
+                                        >
+                                          {status}
+                                        </Badge>
+                                      </div>
+                                      <dl className="grid grid-cols-2 gap-2 rounded-control bg-surface-muted p-2.5">
+                                        <div>
+                                          <dt className="text-content-muted">Unit price</dt>
+                                          <dd className="mt-0.5 tabular-nums">{formatCurrency(item.unitSellingPrice)}</dd>
+                                        </div>
+                                        <div>
+                                          <dt className="text-content-muted">Discount</dt>
+                                          <dd className="mt-0.5 text-success-700 tabular-nums">{formatCurrency(item.discountAmount)}</dd>
+                                        </div>
+                                        <div>
+                                          <dt className="text-content-muted">GST</dt>
+                                          <dd className="mt-0.5 tabular-nums">{formatCurrency(item.taxBreakdown?.totalTax)}</dd>
+                                        </div>
+                                        <div>
+                                          <dt className="text-content-muted">
+                                            {salesReturn.loyaltyDeductionAmount > 0 ? "Gross return" : "Refund"}
+                                          </dt>
+                                          <dd className="mt-0.5 font-semibold text-content tabular-nums">{formatCurrency(item.refundAmount)}</dd>
+                                        </div>
+                                      </dl>
+                                      {item.batchAllocations?.map((allocation) => (
+                                        <p
+                                          key={`${allocation.batchId}-${allocation.batchNo}`}
+                                          className="text-[11px] text-content-muted tabular-nums"
+                                        >
+                                          Batch <span className="font-mono font-medium text-neutral-700">{allocation.batchNo}</span> · Qty {allocation.quantity}
+                                          {allocation.expiryDate
+                                            ? ` · exp ${formatDateTime(allocation.expiryDate)}`
+                                            : " · no expiry"}
+                                        </p>
+                                      ))}
+                                    </article>
+                                  );
+                                })}
                               </div>
 
                               <div className="flex flex-wrap items-center justify-between gap-2 rounded-control border border-outline bg-surface px-3.5 py-2.5 text-xs text-content-muted">

@@ -491,7 +491,7 @@ export const AuditLogsPage = () => {
         ) : detailError ? (
           <ErrorState message={detailError} />
         ) : selectedLog ? (
-          <div className="space-y-5">
+          <div className="max-h-[70dvh] space-y-5 overflow-y-auto overscroll-contain pr-1">
             <dl className="grid grid-cols-1 gap-3 rounded-card border border-outline bg-surface-muted/70 p-4 text-sm sm:grid-cols-2">
               <div>
                 <dt className="text-xs text-content-muted">Date &amp; time</dt>

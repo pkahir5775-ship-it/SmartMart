@@ -2,7 +2,7 @@ export const PageHeader = ({ title, subtitle, actions, className = "mb-5" }) => 
   return (
     <div className={`flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between ${className}`}>
       <div className="min-w-0">
-        <h1 className="text-xl font-bold tracking-[-0.02em] text-content sm:text-[1.625rem] sm:leading-tight">
+        <h1 className="break-words text-xl font-bold tracking-[-0.02em] text-content sm:text-[1.625rem] sm:leading-tight">
           {title}
         </h1>
         {subtitle && (

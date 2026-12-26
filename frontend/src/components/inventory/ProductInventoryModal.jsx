@@ -106,7 +106,7 @@ export const ProductInventoryModal = ({ productId, onClose }) => {
               </p>
             ) : (
               <div className="sm-table-wrap shadow-none">
-                <table className="sm-table text-xs">
+                <table className="sm-table min-w-[460px] text-xs">
                   <thead>
                     <tr>
                       <th>Batch No</th>

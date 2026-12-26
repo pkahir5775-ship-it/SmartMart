@@ -519,13 +519,13 @@ export const CameraBarcodeScanner = ({ onScan, compact = false }) => {
           </div>
 
           {cameraDevices.length > 1 && (
-            <label className="flex items-center justify-between gap-3 text-sm text-neutral-700">
+            <label className="flex flex-col items-stretch justify-between gap-1.5 text-sm text-neutral-700 sm:flex-row sm:items-center sm:gap-3">
               <span className="font-medium">Camera</span>
               <select
                 aria-label="Select camera"
                 value={selectedCameraId}
                 onChange={(event) => setSelectedCameraId(event.target.value)}
-                className="min-w-0 max-w-[75%] rounded-control border border-outline bg-surface px-3 py-2 text-sm text-content focus:border-primary-600 focus:outline-none focus:ring-4 focus:ring-primary-600/10"
+                className="min-w-0 w-full rounded-control border border-outline bg-surface px-3 py-2 text-sm text-content focus:border-primary-600 focus:outline-none focus:ring-4 focus:ring-primary-600/10 sm:max-w-[75%]"
               >
                 <option value="">Rear camera (default)</option>
                 {cameraDevices.map((device) => (

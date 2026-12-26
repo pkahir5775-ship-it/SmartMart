@@ -81,7 +81,7 @@ export const AdminLayout = () => {
           className={
             isPosWorkspace
               ? "min-h-dvh w-full flex-1 p-0"
-              : "mx-auto w-full max-w-[1600px] flex-1 p-3.5 sm:p-5 lg:p-6 max-md:pt-20"
+              : "mx-auto w-full max-w-[1600px] flex-1 p-3 pb-[max(1rem,env(safe-area-inset-bottom))] max-lg:pt-[calc(4.875rem+env(safe-area-inset-top))] sm:p-5 lg:p-6"
           }
         >
           <Outlet />

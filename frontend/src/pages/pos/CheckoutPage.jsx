@@ -1269,7 +1269,7 @@ export const CheckoutPage = ({ isModal = false, onClose }) => {
                       </div>
                     ) : (
                       <div
-                        className={`grid grid-cols-2 gap-2 ${
+                        className={`grid grid-cols-1 gap-2 min-[380px]:grid-cols-2 ${
                           showManualDiscount ? "" : "md:flex md:shrink-0"
                         }`}
                       >
@@ -1386,7 +1386,7 @@ export const CheckoutPage = ({ isModal = false, onClose }) => {
                       </div>
 
                       <div
-                        className={`min-h-0 flex-1 overflow-y-auto p-3.5 sm:p-5 ${NO_SCROLLBAR}`}
+                        className={`min-h-0 flex-1 overflow-y-auto p-3.5 pb-[max(1rem,env(safe-area-inset-bottom))] sm:p-5 ${NO_SCROLLBAR}`}
                       >
                         {availableCouponsLoading ? (
                           <div
@@ -1953,7 +1953,7 @@ export const CheckoutPage = ({ isModal = false, onClose }) => {
                         <Wallet className="h-4 w-4 text-primary-700" />
                         <span className="font-medium">Cash</span>
                       </label>
-                      <label className="flex cursor-pointer items-center gap-2.5 rounded-control border border-outline px-3 py-2 text-sm text-content transition-colors hover:border-primary-200 has-[:checked]:border-primary-300 has-[:checked]:bg-primary-50">
+                      <label className="flex cursor-pointer flex-wrap items-center gap-x-2.5 gap-y-1 rounded-control border border-outline px-3 py-2 text-sm text-content transition-colors hover:border-primary-200 has-[:checked]:border-primary-300 has-[:checked]:bg-primary-50">
                         <input
                           type="radio"
                           name="checkoutPaymentMethod"
@@ -1962,7 +1962,7 @@ export const CheckoutPage = ({ isModal = false, onClose }) => {
                           onChange={() => setPaymentMethod("razorpay")}
                           className="accent-primary-600"
                         />
-                        <CreditCard className="h-4 w-4 text-primary-700" />
+                        <CreditCard className="h-4 w-4 shrink-0 text-primary-700" />
                         <span className="font-medium">Razorpay</span>
                         <span className="ml-auto text-[11px] text-content-muted">
                           UPI · cards · net banking
@@ -2000,7 +2000,7 @@ export const CheckoutPage = ({ isModal = false, onClose }) => {
           {/* Tablet / mobile: payable amount + Complete Sale always reachable.
                 Sticky inside the scrolling area, so it never covers cart items or inputs. */}
           <div className="no-print sticky bottom-0 z-20 shrink-0 rounded-panel border border-outline bg-surface/95 p-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] shadow-overlay backdrop-blur lg:hidden">
-            <div className="flex items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 sm:flex-nowrap sm:gap-3">
               <div className="min-w-0 leading-tight">
                 <p className="text-[11px] font-medium text-content-muted">
                   Final payable amount
@@ -2009,7 +2009,7 @@ export const CheckoutPage = ({ isModal = false, onClose }) => {
                   <AnimatedValue value={formatCurrency(payableAmount)} />
                 </p>
               </div>
-              {renderCompleteSaleButton("shrink-0 px-5 sm:px-8")}
+              {renderCompleteSaleButton("shrink-0 px-3.5 text-sm sm:px-8 sm:text-base")}
             </div>
           </div>
         </>
@@ -2027,10 +2027,11 @@ export const CheckoutPage = ({ isModal = false, onClose }) => {
             ? `Sale ${checkoutSaleResult.saleNumber}`
             : "Checkout"
         }
-        maxWidth="max-w-[95vw]"
+        maxWidth="max-w-full sm:max-w-[95vw] 2xl:max-w-[1440px]"
+        dialogClassName="max-sm:h-dvh max-sm:max-h-dvh max-sm:rounded-none max-sm:border-0"
       >
         <PageTransition
-          className={`h-[calc(90dvh-7rem)] min-h-[22rem] overflow-y-auto lg:overflow-hidden ${NO_SCROLLBAR}`}
+          className={`h-[calc(100dvh-5.5rem-env(safe-area-inset-bottom))] min-h-[20rem] overflow-y-auto sm:h-[calc(90dvh-7rem)] lg:overflow-hidden ${NO_SCROLLBAR}`}
         >
           <MotionConfig reducedMotion="user">{checkoutContent}</MotionConfig>
         </PageTransition>

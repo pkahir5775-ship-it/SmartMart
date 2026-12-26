@@ -97,7 +97,7 @@ export const GrnDetailModal = ({ grn, grnId, onClose }) => {
           </div>
 
           <div className="sm-table-wrap shadow-none">
-            <table className="sm-table text-xs">
+            <table className="sm-table min-w-[520px] text-xs">
               <thead>
                 <tr>
                   <th>Product</th>

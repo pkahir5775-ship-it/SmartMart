@@ -10,7 +10,7 @@ export const LowStockOverview = ({ items = [], loading = false }) => {
 
   return (
     <AnimatedCard delay={0.14} className="flex h-full flex-col">
-      <div className="mb-4 flex items-center justify-between gap-2">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
         <div className="min-w-0">
           <div className="flex items-center gap-2">
             <h2 className="text-base font-bold tracking-[-0.015em] text-content">

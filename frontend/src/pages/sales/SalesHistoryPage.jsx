@@ -503,7 +503,7 @@ export const SalesHistoryPage = () => {
                       <span>{totalItems(sale)} item(s)</span>
                     </div>
 
-                    <dl className="mt-3 grid grid-cols-3 gap-2 rounded-control bg-surface-muted px-3 py-2.5 text-xs">
+                    <dl className="mt-3 grid grid-cols-1 gap-2 rounded-control bg-surface-muted px-3 py-2.5 text-xs min-[380px]:grid-cols-3">
                       <div className="min-w-0">
                         <dt className="text-content-muted">Subtotal</dt>
                         <dd className="mt-0.5 font-medium text-neutral-800 tabular-nums">
@@ -524,7 +524,7 @@ export const SalesHistoryPage = () => {
                       </div>
                     </dl>
 
-                    <div className="mt-auto flex justify-end gap-1 border-t border-neutral-100 pt-3 [&:not(:first-child)]:mt-4">
+                    <div className="mt-auto flex flex-wrap justify-end gap-1 border-t border-neutral-100 pt-3 [&:not(:first-child)]:mt-4">
                       <Link
                         to={`/sales/${sale._id}`}
                         aria-label={`View receipt for ${sale.saleNumber}`}

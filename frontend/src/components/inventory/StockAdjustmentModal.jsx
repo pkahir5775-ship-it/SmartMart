@@ -217,7 +217,7 @@ const StockAdjustmentFormBody = ({
           </button>
 
           {showBatchFields && (
-            <div className="mt-3 grid grid-cols-1 gap-3 rounded-card border border-outline bg-surface-muted/70 p-3.5 sm:grid-cols-3">
+            <div className="mt-3 grid grid-cols-1 gap-3 rounded-card border border-outline bg-surface-muted/70 p-3.5 sm:grid-cols-2 md:grid-cols-3">
               <Input
                 id="adjBatchNo"
                 label="Batch No"

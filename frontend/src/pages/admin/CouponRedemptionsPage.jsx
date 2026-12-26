@@ -411,8 +411,8 @@ export const CouponRedemptionsPage = () => {
                     No coupon redemptions in this date range.
                   </p>
                 ) : (
-                  <div className="no-scrollbar overflow-x-auto">
-                    <table className="sm-table min-w-[420px]">
+                  <div className="sm-table-wrap rounded-none border-0 shadow-none">
+                    <table className="sm-table">
                       <thead>
                         <tr>
                           <th>Coupon</th>
@@ -474,8 +474,8 @@ export const CouponRedemptionsPage = () => {
                   No coupon records are available.
                 </p>
               ) : (
-                <div className="no-scrollbar overflow-x-auto">
-                  <table className="sm-table min-w-[480px]">
+                <div className="sm-table-wrap rounded-none border-0 shadow-none">
+                  <table className="sm-table">
                     <thead>
                       <tr>
                         <th>Coupon</th>
@@ -635,7 +635,7 @@ export const CouponRedemptionsPage = () => {
         ) : detailError ? (
           <ErrorState message={detailError} />
         ) : selectedRedemption ? (
-          <dl className="grid grid-cols-1 gap-3 rounded-card border border-outline bg-surface-muted/70 p-4 text-sm sm:grid-cols-2">
+          <dl className="grid max-h-[70dvh] grid-cols-1 gap-3 overflow-y-auto overscroll-contain rounded-card border border-outline bg-surface-muted/70 p-4 text-sm sm:grid-cols-2">
             {detailRows(selectedRedemption).map(([label, value]) => (
               <div key={label}>
                 <dt className="text-xs text-content-muted">{label}</dt>
