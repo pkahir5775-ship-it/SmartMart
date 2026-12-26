@@ -2,6 +2,7 @@ import { NavLink } from "react-router-dom";
 import { motion, useReducedMotion } from "motion/react";
 import { PanelLeftClose, PanelLeftOpen, ShoppingBag } from "lucide-react";
 import { ADMIN_NAV_ITEMS } from "../../constants/navigation";
+import { useUiStore } from "../../store/useUiStore";
 
 const NAV_GROUPS = [
   { label: "Overview", paths: ["/dashboard"] },
@@ -69,7 +70,7 @@ export const SidebarNavList = ({ collapsed = false, onNavigate }) => {
                   onClick={onNavigate}
                   title={collapsed ? label : undefined}
                   className={({ isActive }) =>
-                    `group relative flex min-h-9.5 items-center gap-3 rounded-xl px-3 text-[13.5px] font-medium transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 ${
+                    `group relative flex min-h-9.5 items-center gap-3 rounded-xl px-3 text-[13.5px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 ${
                       collapsed ? "justify-center px-0" : ""
                     } ${
                       isActive
@@ -111,17 +112,18 @@ export const SidebarNavList = ({ collapsed = false, onNavigate }) => {
   );
 };
 
-export const AdminSidebar = ({ collapsed, onToggleCollapse }) => {
-  const reducedMotion = useReducedMotion();
-  const sidebarWidth = collapsed ? 76 : 256;
+export const AdminSidebar = () => {
+  const collapsed = useUiStore((state) => state.sidebarCollapsed);
+  const onToggleCollapse = useUiStore(
+    (state) => state.toggleSidebarCollapsed,
+  );
 
   return (
-    <motion.aside
-      initial={false}
-      animate={{ width: sidebarWidth }}
-      transition={{ duration: reducedMotion ? 0 : 0.2, ease: [0.22, 1, 0.36, 1] }}
+    <aside
       aria-label="Admin sidebar"
-      className="sticky top-0 hidden h-dvh shrink-0 flex-col self-start overflow-hidden border-r border-outline bg-surface shadow-[1px_0_0_rgb(15_23_42_/_0.02)] lg:flex"
+      className={`sticky top-0 hidden h-dvh shrink-0 flex-col self-start overflow-hidden border-r border-outline bg-surface shadow-[1px_0_0_rgb(15_23_42_/_0.02)] transition-[width] duration-150 ease-out motion-reduce:transition-none lg:flex ${
+        collapsed ? "w-[76px]" : "w-64"
+      }`}
     >
       <div
         className={`flex h-16 shrink-0 items-center border-b border-outline ${
@@ -192,6 +194,6 @@ export const AdminSidebar = ({ collapsed, onToggleCollapse }) => {
           )}
         </div>
       </div>
-    </motion.aside>
+    </aside>
   );
 };

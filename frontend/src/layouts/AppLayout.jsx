@@ -211,7 +211,7 @@ const SidebarNavLinks = ({ collapsed = false, onNavigate, role }) => {
                   onClick={onNavigate}
                   title={collapsed ? label : undefined}
                   className={({ isActive }) =>
-                    `group relative flex min-h-9.5 items-center gap-3 rounded-xl px-3 text-[13.5px] font-medium transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 ${
+                    `group relative flex min-h-9.5 items-center gap-3 rounded-xl px-3 text-[13.5px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 ${
                       collapsed ? "justify-center px-0" : ""
                     } ${
                       isActive
@@ -255,16 +255,142 @@ const SidebarNavLinks = ({ collapsed = false, onNavigate, role }) => {
   );
 };
 
+const AppMobileNavigation = ({ user, onLogout }) => {
+  const mobileNavOpen = useUiStore((state) => state.mobileNavOpen);
+  const setMobileNavOpen = useUiStore((state) => state.setMobileNavOpen);
+
+  return (
+    <Drawer
+      isOpen={mobileNavOpen}
+      onClose={() => setMobileNavOpen(false)}
+      title="SmartMart"
+    >
+      <div className="flex h-full flex-col justify-between gap-4">
+        <SidebarNavLinks
+          onNavigate={() => setMobileNavOpen(false)}
+          role={user?.role}
+        />
+        <div className="border-t border-outline pt-3">
+          <div className="mb-3 flex items-center gap-3 rounded-control border border-outline bg-surface-muted p-2.5">
+            <div
+              aria-hidden="true"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-control bg-primary-600 text-sm font-semibold text-white"
+            >
+              {user?.name?.charAt(0)?.toUpperCase() || "U"}
+            </div>
+            <div className="min-w-0">
+              <p className="truncate text-sm font-semibold text-content">
+                {user?.name}
+              </p>
+              <p className="truncate text-xs text-content-muted">{user?.email}</p>
+            </div>
+          </div>
+          <Button
+            variant="outline"
+            size="sm"
+            className="w-full justify-start"
+            onClick={onLogout}
+          >
+            <LogOut className="h-4 w-4" aria-hidden="true" />
+            Sign Out
+          </Button>
+        </div>
+      </div>
+    </Drawer>
+  );
+};
+
+const AppDesktopSidebar = ({ role }) => {
+  const sidebarCollapsed = useUiStore((state) => state.sidebarCollapsed);
+  const toggleSidebarCollapsed = useUiStore(
+    (state) => state.toggleSidebarCollapsed,
+  );
+
+  return (
+    <aside
+      aria-label="Application sidebar"
+      className={`sticky top-0 hidden h-dvh shrink-0 flex-col self-start overflow-hidden border-r border-outline bg-surface shadow-[1px_0_0_rgb(15_23_42_/_0.02)] transition-[width] duration-150 ease-out motion-reduce:transition-none lg:flex ${
+        sidebarCollapsed ? "w-[76px]" : "w-64"
+      }`}
+    >
+      <div
+        className={`flex h-16 shrink-0 items-center border-b border-outline ${
+          sidebarCollapsed ? "justify-center gap-1 px-1.5" : "justify-between px-4"
+        }`}
+      >
+        <div className="flex min-w-0 items-center gap-2.5">
+          <span
+            className={`flex shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-primary-500 to-primary-700 text-white shadow-[0_2px_8px_-2px_rgb(79_70_229_/_0.45)] ring-1 ring-inset ring-white/20 ${
+              sidebarCollapsed ? "h-8 w-8" : "h-9 w-9"
+            }`}
+          >
+            <ShoppingBag className="h-[18px] w-[18px]" aria-hidden="true" />
+          </span>
+          {!sidebarCollapsed && (
+            <div className="min-w-0">
+              <p className="truncate text-[15px] font-bold tracking-[-0.02em] text-content">
+                SmartMart
+              </p>
+              <p className="mt-0.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-primary-600">
+                {ROLE_SUBTITLES[role] || "Retail suite"}
+              </p>
+            </div>
+          )}
+        </div>
+
+        <button
+          type="button"
+          onClick={toggleSidebarCollapsed}
+          className={`inline-flex shrink-0 items-center justify-center rounded-lg text-neutral-400 transition-colors hover:bg-neutral-100 hover:text-primary-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 ${
+            sidebarCollapsed ? "h-7 w-7" : "h-8 w-8"
+          }`}
+          aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+          title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+        >
+          {sidebarCollapsed ? (
+            <PanelLeftOpen className="h-4 w-4" aria-hidden="true" />
+          ) : (
+            <PanelLeftClose className="h-4 w-4" aria-hidden="true" />
+          )}
+        </button>
+      </div>
+
+      <div className="no-scrollbar min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-2.5 py-4">
+        <SidebarNavLinks collapsed={sidebarCollapsed} role={role} />
+      </div>
+
+      <div className="shrink-0 border-t border-outline p-3">
+        <div
+          className={`flex min-h-10 items-center rounded-xl border border-outline/80 bg-surface-muted/80 px-3 text-xs font-medium text-neutral-600 ${
+            sidebarCollapsed ? "justify-center px-1" : "justify-between gap-2"
+          }`}
+          title={sidebarCollapsed ? "SmartMart Retail v1.0 — Online" : undefined}
+        >
+          <span className={`inline-flex items-center ${sidebarCollapsed ? "" : "gap-2 min-w-0"}`}>
+            <span className="relative flex h-2 w-2 shrink-0" aria-hidden="true">
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-success-600 opacity-50 motion-reduce:hidden" />
+              <span className="relative inline-flex h-2 w-2 rounded-full bg-success-600" />
+            </span>
+            <span className={sidebarCollapsed ? "sr-only" : "truncate font-semibold text-neutral-700"}>
+              {sidebarCollapsed ? "v1" : "System Online"}
+            </span>
+          </span>
+          {!sidebarCollapsed && (
+            <span className="rounded-md bg-surface px-1.5 py-0.5 font-mono text-[10px] font-semibold text-neutral-500 ring-1 ring-inset ring-outline">
+              v1.0
+            </span>
+          )}
+        </div>
+      </div>
+    </aside>
+  );
+};
+
 export const AppLayout = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const reducedMotion = useReducedMotion();
-  const {
-    mobileNavOpen,
-    setMobileNavOpen,
-    sidebarCollapsed,
-    toggleSidebarCollapsed,
-  } = useUiStore();
+  const setMobileNavOpen = useUiStore((state) => state.setMobileNavOpen);
   const user = useAuthStore((state) => state.user);
   const logout = useAuthStore((state) => state.logout);
   const isPosWorkspace = location.pathname === "/pos";
@@ -288,127 +414,13 @@ export const AppLayout = () => {
     navigate("/login", { replace: true });
   };
 
-  const sidebarWidth = sidebarCollapsed ? 76 : 256;
-
   return (
     <div className="relative isolate flex min-h-dvh overflow-x-clip bg-canvas text-content">
       {/* Mobile Drawer */}
-      <Drawer
-        isOpen={mobileNavOpen}
-        onClose={() => setMobileNavOpen(false)}
-        title="SmartMart"
-      >
-        <div className="flex h-full flex-col justify-between gap-4">
-          <SidebarNavLinks
-            onNavigate={() => setMobileNavOpen(false)}
-            role={user?.role}
-          />
-          <div className="border-t border-outline pt-3">
-            <div className="mb-3 flex items-center gap-3 rounded-control border border-outline bg-surface-muted p-2.5">
-              <div
-                aria-hidden="true"
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-control bg-primary-600 text-sm font-semibold text-white"
-              >
-                {user?.name?.charAt(0)?.toUpperCase() || "U"}
-              </div>
-              <div className="min-w-0">
-                <p className="truncate text-sm font-semibold text-content">
-                  {user?.name}
-                </p>
-                <p className="truncate text-xs text-content-muted">{user?.email}</p>
-              </div>
-            </div>
-            <Button
-              variant="outline"
-              size="sm"
-              className="w-full justify-start"
-              onClick={handleLogout}
-            >
-              <LogOut className="h-4 w-4" aria-hidden="true" />
-              Sign Out
-            </Button>
-          </div>
-        </div>
-      </Drawer>
+      <AppMobileNavigation user={user} onLogout={handleLogout} />
 
       {/* Desktop Sidebar — matched to AdminSidebar; tablets use clean slide-over drawer */}
-      <motion.aside
-        initial={false}
-        animate={{ width: sidebarWidth }}
-        transition={{ duration: reducedMotion ? 0 : 0.2, ease: [0.22, 1, 0.36, 1] }}
-        aria-label="Application sidebar"
-        className="sticky top-0 hidden h-dvh shrink-0 flex-col self-start overflow-hidden border-r border-outline bg-surface shadow-[1px_0_0_rgb(15_23_42_/_0.02)] lg:flex"
-      >
-        <div
-          className={`flex h-16 shrink-0 items-center border-b border-outline ${
-            sidebarCollapsed ? "justify-center gap-1 px-1.5" : "justify-between px-4"
-          }`}
-        >
-          <div className="flex min-w-0 items-center gap-2.5">
-            <span
-              className={`flex shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-primary-500 to-primary-700 text-white shadow-[0_2px_8px_-2px_rgb(79_70_229_/_0.45)] ring-1 ring-inset ring-white/20 ${
-                sidebarCollapsed ? "h-8 w-8" : "h-9 w-9"
-              }`}
-            >
-              <ShoppingBag className="h-[18px] w-[18px]" aria-hidden="true" />
-            </span>
-            {!sidebarCollapsed && (
-              <div className="min-w-0">
-                <p className="truncate text-[15px] font-bold tracking-[-0.02em] text-content">
-                  SmartMart
-                </p>
-                <p className="mt-0.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-primary-600">
-                  {ROLE_SUBTITLES[user?.role] || "Retail suite"}
-                </p>
-              </div>
-            )}
-          </div>
-
-          <button
-            type="button"
-            onClick={toggleSidebarCollapsed}
-            className={`inline-flex shrink-0 items-center justify-center rounded-lg text-neutral-400 transition-colors hover:bg-neutral-100 hover:text-primary-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 ${
-              sidebarCollapsed ? "h-7 w-7" : "h-8 w-8"
-            }`}
-            aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-            title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-          >
-            {sidebarCollapsed ? (
-              <PanelLeftOpen className="h-4 w-4" aria-hidden="true" />
-            ) : (
-              <PanelLeftClose className="h-4 w-4" aria-hidden="true" />
-            )}
-          </button>
-        </div>
-
-        <div className="no-scrollbar min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-2.5 py-4">
-          <SidebarNavLinks collapsed={sidebarCollapsed} role={user?.role} />
-        </div>
-
-        <div className="shrink-0 border-t border-outline p-3">
-          <div
-            className={`flex min-h-10 items-center rounded-xl border border-outline/80 bg-surface-muted/80 px-3 text-xs font-medium text-neutral-600 ${
-              sidebarCollapsed ? "justify-center px-1" : "justify-between gap-2"
-            }`}
-            title={sidebarCollapsed ? "SmartMart Retail v1.0 — Online" : undefined}
-          >
-            <span className={`inline-flex items-center ${sidebarCollapsed ? "" : "gap-2 min-w-0"}`}>
-              <span className="relative flex h-2 w-2 shrink-0" aria-hidden="true">
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-success-600 opacity-50 motion-reduce:hidden" />
-                <span className="relative inline-flex h-2 w-2 rounded-full bg-success-600" />
-              </span>
-              <span className={sidebarCollapsed ? "sr-only" : "truncate font-semibold text-neutral-700"}>
-                {sidebarCollapsed ? "v1" : "System Online"}
-              </span>
-            </span>
-            {!sidebarCollapsed && (
-              <span className="rounded-md bg-surface px-1.5 py-0.5 font-mono text-[10px] font-semibold text-neutral-500 ring-1 ring-inset ring-outline">
-                v1.0
-              </span>
-            )}
-          </div>
-        </div>
-      </motion.aside>
+      <AppDesktopSidebar role={user?.role} />
 
       {/* Main Content Area */}
       <div

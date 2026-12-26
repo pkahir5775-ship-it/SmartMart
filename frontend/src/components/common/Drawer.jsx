@@ -3,6 +3,12 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { X } from "lucide-react";
 import { useDialogFocus } from "./useDialogFocus";
 
+const BACKDROP_TRANSITION = { duration: 0.12, ease: "easeOut" };
+const DRAWER_TRANSITION = {
+  duration: 0.16,
+  ease: [0.22, 1, 0.36, 1],
+};
+
 export const Drawer = ({ isOpen, onClose, title, children }) => {
   const dialogRef = useRef(null);
   const titleId = useId();
@@ -17,9 +23,9 @@ export const Drawer = ({ isOpen, onClose, title, children }) => {
             initial={reducedMotion ? false : { opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={reducedMotion ? undefined : { opacity: 0 }}
-            transition={{ duration: reducedMotion ? 0 : 0.18 }}
+            transition={reducedMotion ? { duration: 0 } : BACKDROP_TRANSITION}
             onClick={onClose}
-            className="fixed inset-0 bg-neutral-900/45 backdrop-blur-[3px]"
+            className="fixed inset-0 bg-neutral-900/45"
             aria-hidden="true"
           />
           <motion.aside
@@ -27,11 +33,7 @@ export const Drawer = ({ isOpen, onClose, title, children }) => {
             initial={reducedMotion ? false : { x: "-100%" }}
             animate={{ x: 0 }}
             exit={reducedMotion ? undefined : { x: "-100%" }}
-            transition={
-              reducedMotion
-                ? { duration: 0 }
-                : { type: "spring", stiffness: 360, damping: 36 }
-            }
+            transition={reducedMotion ? { duration: 0 } : DRAWER_TRANSITION}
             role="dialog"
             aria-modal="true"
             aria-labelledby={titleId}
