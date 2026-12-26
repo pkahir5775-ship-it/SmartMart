@@ -20,6 +20,10 @@ import {
 import { PageBanner } from "../../components/common/PageHeader";
 import { PageTransition } from "../../components/motion/PageTransition";
 import { Pagination } from "../../components/common/Pagination";
+import {
+  MobileFiltersButton,
+  MobileFiltersModal
+} from "../../components/common/MobileFiltersModal";
 import { DashboardStatCard } from "../../components/dashboard/DashboardStatCard";
 import { formatCurrency } from "../../utils/formatCurrency";
 import { DASHBOARD_EVENTS } from "../../constants/dashboardEvents";
@@ -57,6 +61,7 @@ const formatRole = (role) => role || "Former staff";
 
 export const CashierSalesReportPage = () => {
   const [range, setRange] = useState(makeInitialRange);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
   const [summaryResult, setSummaryResult] = useState({
     key: "",
@@ -208,6 +213,62 @@ export const CashierSalesReportPage = () => {
 
   const retry = () => setRefreshKey((current) => current + 1);
 
+  const renderFilterFields = () => (
+    <>
+      <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end sm:gap-4">
+        <label className="block min-w-0">
+          <span className="mb-1.5 block text-xs font-medium text-content-muted">
+            From date
+          </span>
+          <span className="relative block min-w-0">
+            <CalendarDays className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-neutral-400" />
+            <input
+              aria-label="From date"
+              className={inputClassName}
+              type="date"
+              value={range.dateFrom}
+              onChange={(event) => updateRange("dateFrom", event.target.value)}
+            />
+          </span>
+        </label>
+        <label className="block min-w-0">
+          <span className="mb-1.5 block text-xs font-medium text-content-muted">
+            To date
+          </span>
+          <span className="relative block min-w-0">
+            <CalendarDays className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-neutral-400" />
+            <input
+              aria-label="To date"
+              className={inputClassName}
+              type="date"
+              value={range.dateTo}
+              onChange={(event) => updateRange("dateTo", event.target.value)}
+            />
+          </span>
+        </label>
+        <div className="flex min-w-0 flex-wrap gap-2 sm:justify-end">
+          <Button
+            variant="outline"
+            onClick={() => {
+              setRange(makeInitialRange());
+              setDetailPage(1);
+            }}
+          >
+            <RotateCcw className="h-4 w-4" />
+            Last 30 days
+          </Button>
+          <Button variant="outline" onClick={retry} disabled={cashiersLoading}>
+            Refresh
+          </Button>
+        </div>
+      </div>
+      <p className="mt-4 rounded-control bg-surface-muted/70 px-3.5 py-2.5 text-xs leading-relaxed text-content-muted">
+        Revenue uses the saved final amount for each completed sale, including
+        tax. The date range applies to the original sale date.
+      </p>
+    </>
+  );
+
   return (
     <PageTransition>
       <div className="mx-auto w-full max-w-7xl space-y-5 sm:space-y-6">
@@ -222,66 +283,22 @@ export const CashierSalesReportPage = () => {
           }
         />
 
+        <MobileFiltersButton onClick={() => setFiltersOpen(true)} />
+
         <section
           aria-label="Cashier sales date filters"
-          className="sm-filter-bar"
+          className="sm-filter-bar hidden md:block"
         >
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end sm:gap-4">
-            <label className="block min-w-0">
-              <span className="mb-1.5 block text-xs font-medium text-content-muted">
-                From date
-              </span>
-              <span className="relative block">
-                <CalendarDays className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-neutral-400" />
-                <input
-                  aria-label="From date"
-                  className={inputClassName}
-                  type="date"
-                  value={range.dateFrom}
-                  onChange={(event) =>
-                    updateRange("dateFrom", event.target.value)
-                  }
-                />
-              </span>
-            </label>
-            <label className="block min-w-0">
-              <span className="mb-1.5 block text-xs font-medium text-content-muted">
-                To date
-              </span>
-              <span className="relative block">
-                <CalendarDays className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-neutral-400" />
-                <input
-                  aria-label="To date"
-                  className={inputClassName}
-                  type="date"
-                  value={range.dateTo}
-                  onChange={(event) =>
-                    updateRange("dateTo", event.target.value)
-                  }
-                />
-              </span>
-            </label>
-            <div className="flex flex-wrap gap-2 sm:justify-end">
-              <Button
-                variant="outline"
-                onClick={() => {
-                  setRange(makeInitialRange());
-                  setDetailPage(1);
-                }}
-              >
-                <RotateCcw className="h-4 w-4" />
-                Last 30 days
-              </Button>
-              <Button variant="outline" onClick={retry} disabled={cashiersLoading}>
-                Refresh
-              </Button>
-            </div>
-          </div>
-          <p className="mt-4 rounded-control bg-surface-muted/70 px-3.5 py-2.5 text-xs leading-relaxed text-content-muted">
-            Revenue uses the saved final amount for each completed sale,
-            including tax. The date range applies to the original sale date.
-          </p>
+          {renderFilterFields()}
         </section>
+
+        <MobileFiltersModal
+          isOpen={filtersOpen}
+          onClose={() => setFiltersOpen(false)}
+          title="Cashier sales filters"
+        >
+          {renderFilterFields()}
+        </MobileFiltersModal>
 
         {summaryError ? (
           <ErrorState message={summaryError} onRetry={retry} />

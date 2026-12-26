@@ -507,7 +507,7 @@ const MobileFilterSheet = ({
     "block min-w-0 space-y-1.5 text-xs font-medium text-content";
 
   return (
-    <div className="fixed inset-0 z-[70] flex items-end sm:hidden">
+    <div className="fixed inset-0 z-[70] flex items-center justify-center p-3 sm:hidden">
       <motion.div
         data-testid="filter-backdrop"
         className="absolute inset-0 bg-black/45"
@@ -524,7 +524,7 @@ const MobileFilterSheet = ({
         role="dialog"
         aria-modal="true"
         aria-labelledby="profit-loss-filter-title"
-        className="relative flex max-h-[90dvh] w-full flex-col overflow-hidden rounded-t-2xl border-t border-outline bg-surface shadow-overlay"
+        className="relative flex max-h-[90dvh] w-full max-w-[32rem] min-w-0 flex-col overflow-hidden rounded-2xl border border-outline bg-surface shadow-overlay"
         initial={reducedMotion ? false : { y: "100%" }}
         animate={{ y: 0 }}
         exit={reducedMotion ? { opacity: 0 } : { y: "100%" }}
@@ -555,7 +555,7 @@ const MobileFilterSheet = ({
             if (!invalid) onApply(draft);
           }}
         >
-          <div className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-4 py-4">
+          <div className="min-h-0 min-w-0 flex-1 space-y-5 overflow-x-hidden overflow-y-auto overscroll-contain px-4 py-4">
             <div className="space-y-3">
               <p className="text-xs font-semibold text-content">
                 Report period
@@ -575,7 +575,7 @@ const MobileFilterSheet = ({
                   <option value="custom">Custom date range</option>
                 </select>
               </label>
-              <div className="grid grid-cols-1 gap-3 min-[360px]:grid-cols-2">
+              <div className="grid min-w-0 grid-cols-1 gap-3 min-[420px]:grid-cols-2">
                 <label className={labelClass}>
                   Start date
                   <input

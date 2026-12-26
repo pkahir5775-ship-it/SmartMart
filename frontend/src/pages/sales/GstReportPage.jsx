@@ -19,6 +19,10 @@ import {
   TableSkeleton,
 } from "../../components/common/LoadingState";
 import { NoticeBanner } from "../../components/common/NoticeBanner";
+import {
+  MobileFiltersButton,
+  MobileFiltersModal
+} from "../../components/common/MobileFiltersModal";
 import { PageBanner } from "../../components/common/PageHeader";
 import { PageTransition } from "../../components/motion/PageTransition";
 import { Pagination } from "../../components/common/Pagination";
@@ -86,6 +90,7 @@ const downloadReportBlob = (blob, filename) => {
 export const GstReportPage = () => {
   const [range, setRange] = useState(initialRange);
   const [datePreset, setDatePreset] = useState("month");
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [gstRate, setGstRate] = useState("");
   const [page, setPage] = useState(1);
   const [refreshKey, setRefreshKey] = useState(0);
@@ -164,6 +169,112 @@ export const GstReportPage = () => {
     setPage(1);
     setExportError("");
   };
+
+  const renderQuickRanges = () => (
+    <div className="mb-4 flex flex-wrap items-center gap-2">
+      <span className="mr-1 text-xs font-medium text-content-muted">
+        Quick range
+      </span>
+      {[
+        ["today", "Today"],
+        ["week", "This Week"],
+        ["month", "This Month"],
+        ["custom", "Custom"],
+      ].map(([preset, label]) => (
+        <button
+          key={preset}
+          type="button"
+          aria-pressed={datePreset === preset}
+          className={`rounded-control px-3 py-1.5 text-xs font-medium transition-colors ${
+            datePreset === preset
+              ? "bg-primary-50 text-primary-700 ring-1 ring-primary-200"
+              : "bg-surface-muted text-content-muted hover:bg-neutral-200/70 hover:text-content"
+          }`}
+          onClick={() => {
+            setDatePreset(preset);
+            if (preset !== "custom") setRange(rangeForPreset(preset));
+            setPage(1);
+            setExportError("");
+          }}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+
+  const renderFilterFields = () => (
+    <>
+      <label className="block min-w-0">
+        <span className="mb-1.5 block text-xs font-medium text-content-muted">
+          From date
+        </span>
+        <span className="relative block min-w-0">
+          <CalendarDays className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-neutral-400" />
+          <input
+            aria-label="From date"
+            className={`${INPUT_CLASS} pl-10`}
+            type="date"
+            value={range.dateFrom}
+            onChange={(event) => {
+              setRange((current) => ({
+                ...current,
+                dateFrom: event.target.value,
+              }));
+              setDatePreset("custom");
+              setPage(1);
+              setExportError("");
+            }}
+          />
+        </span>
+      </label>
+      <label className="block min-w-0">
+        <span className="mb-1.5 block text-xs font-medium text-content-muted">
+          To date
+        </span>
+        <span className="relative block min-w-0">
+          <CalendarDays className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-neutral-400" />
+          <input
+            aria-label="To date"
+            className={`${INPUT_CLASS} pl-10`}
+            type="date"
+            value={range.dateTo}
+            onChange={(event) => {
+              setRange((current) => ({
+                ...current,
+                dateTo: event.target.value,
+              }));
+              setDatePreset("custom");
+              setPage(1);
+              setExportError("");
+            }}
+          />
+        </span>
+      </label>
+      <label className="block min-w-0">
+        <span className="mb-1.5 block text-xs font-medium text-content-muted">
+          GST rate
+        </span>
+        <select
+          aria-label="GST rate"
+          className={INPUT_CLASS}
+          value={gstRate}
+          onChange={(event) => {
+            setGstRate(event.target.value);
+            setPage(1);
+            setExportError("");
+          }}
+        >
+          <option value="">All GST rates</option>
+          {[0, 5, 12, 18, 28].map((rate) => (
+            <option key={rate} value={rate}>
+              {rate}%
+            </option>
+          ))}
+        </select>
+      </label>
+    </>
+  );
 
   const exportFilename = (extension) =>
     `SmartMart-GST-Report-${range.dateFrom || "all"}-to-${range.dateTo || "all"}${
@@ -263,106 +374,12 @@ export const GstReportPage = () => {
           />
         )}
 
-        <section className="sm-filter-bar">
-          <div className="mb-4 flex flex-wrap items-center gap-2">
-            <span className="mr-1 text-xs font-medium text-content-muted">
-              Quick range
-            </span>
-            {[
-              ["today", "Today"],
-              ["week", "This Week"],
-              ["month", "This Month"],
-              ["custom", "Custom"],
-            ].map(([preset, label]) => (
-              <button
-                key={preset}
-                type="button"
-                aria-pressed={datePreset === preset}
-                className={`rounded-control px-3 py-1.5 text-xs font-medium transition-colors ${
-                  datePreset === preset
-                    ? "bg-primary-50 text-primary-700 ring-1 ring-primary-200"
-                    : "bg-surface-muted text-content-muted hover:bg-neutral-200/70 hover:text-content"
-                }`}
-                onClick={() => {
-                  setDatePreset(preset);
-                  if (preset !== "custom") setRange(rangeForPreset(preset));
-                  setPage(1);
-                  setExportError("");
-                }}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
+        <MobileFiltersButton onClick={() => setFiltersOpen(true)} />
+
+        <section className="sm-filter-bar hidden md:block">
+          {renderQuickRanges()}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <label>
-              <span className="mb-1.5 block text-xs font-medium text-content-muted">
-                From date
-              </span>
-              <span className="relative block">
-                <CalendarDays className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-neutral-400" />
-                <input
-                  aria-label="From date"
-                  className={`${INPUT_CLASS} pl-10`}
-                  type="date"
-                  value={range.dateFrom}
-                  onChange={(event) => {
-                    setRange((current) => ({
-                      ...current,
-                      dateFrom: event.target.value,
-                    }));
-                    setDatePreset("custom");
-                    setPage(1);
-                    setExportError("");
-                  }}
-                />
-              </span>
-            </label>
-            <label>
-              <span className="mb-1.5 block text-xs font-medium text-content-muted">
-                To date
-              </span>
-              <span className="relative block">
-                <CalendarDays className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-neutral-400" />
-                <input
-                  aria-label="To date"
-                  className={`${INPUT_CLASS} pl-10`}
-                  type="date"
-                  value={range.dateTo}
-                  onChange={(event) => {
-                    setRange((current) => ({
-                      ...current,
-                      dateTo: event.target.value,
-                    }));
-                    setDatePreset("custom");
-                    setPage(1);
-                    setExportError("");
-                  }}
-                />
-              </span>
-            </label>
-            <label>
-              <span className="mb-1.5 block text-xs font-medium text-content-muted">
-                GST rate
-              </span>
-              <select
-                aria-label="GST rate"
-                className={INPUT_CLASS}
-                value={gstRate}
-                onChange={(event) => {
-                  setGstRate(event.target.value);
-                  setPage(1);
-                  setExportError("");
-                }}
-              >
-                <option value="">All GST rates</option>
-                {[0, 5, 12, 18, 28].map((rate) => (
-                  <option key={rate} value={rate}>
-                    {rate}%
-                  </option>
-                ))}
-              </select>
-            </label>
+            {renderFilterFields()}
             <div className="flex items-end">
               <Button
                 variant="outline"
@@ -379,6 +396,22 @@ export const GstReportPage = () => {
             current product or transaction schemas.
           </p>
         </section>
+
+        <MobileFiltersModal
+          isOpen={filtersOpen}
+          onClose={() => setFiltersOpen(false)}
+          onReset={clearFilters}
+          resetLabel="Clear filters"
+        >
+          {renderQuickRanges()}
+          <div className="grid min-w-0 grid-cols-1 gap-3">
+            {renderFilterFields()}
+          </div>
+          <p className="rounded-control bg-surface-muted/70 px-3.5 py-2.5 text-xs text-content-muted">
+            HSN reporting is unavailable because HSN codes are not stored in the
+            current product or transaction schemas.
+          </p>
+        </MobileFiltersModal>
 
         {error ? (
           <ErrorState

@@ -29,6 +29,10 @@ import {
 import { PageBanner } from "../../components/common/PageHeader";
 import { PageTransition } from "../../components/motion/PageTransition";
 import { Pagination } from "../../components/common/Pagination";
+import {
+  MobileFiltersButton,
+  MobileFiltersModal
+} from "../../components/common/MobileFiltersModal";
 import { useDebounce } from "../../hooks/useDebounce";
 import { formatCurrency } from "../../utils/formatCurrency";
 import { formatDateTime } from "../../utils/formatDateTime";
@@ -57,6 +61,7 @@ export const SalesReturnsPage = () => {
   const [stockStatus, setStockStatus] = useState("all");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [page, setPage] = useState(1);
   const [refreshKey, setRefreshKey] = useState(0);
   // UI-only: tracks which return cards are expanded to show item/batch details
@@ -153,6 +158,12 @@ export const SalesReturnsPage = () => {
   const hasActiveFilters = Boolean(
     search || stockStatus !== "all" || dateFrom || dateTo
   );
+  const activeFilterCount = [
+    Boolean(search),
+    stockStatus !== "all",
+    Boolean(dateFrom),
+    Boolean(dateTo)
+  ].filter(Boolean).length;
 
   const refresh = () => setRefreshKey((current) => current + 1);
   const clearFilters = () => {
@@ -162,6 +173,110 @@ export const SalesReturnsPage = () => {
     setDateTo("");
     setPage(1);
   };
+
+  const renderFilterFields = () => (
+    <>
+      <label className="relative block min-w-0">
+        <span className="mb-1.5 block text-xs font-medium text-neutral-700">
+          Search
+        </span>
+        <span className="relative block min-w-0">
+          <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-neutral-400" aria-hidden="true" />
+          <input
+            className={`${inputClassName} pl-9 ${search ? "pr-8" : ""}`}
+            value={search}
+            onChange={(event) => {
+              setSearch(event.target.value);
+              setPage(1);
+            }}
+            maxLength={80}
+            placeholder="Return, sale, product, SKU"
+          />
+          {search && (
+            <button
+              type="button"
+              onClick={() => {
+                setSearch("");
+                setPage(1);
+              }}
+              aria-label="Clear search text"
+              className="absolute top-1/2 right-2.5 inline-flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full text-neutral-400 transition-colors hover:bg-neutral-100 hover:text-neutral-700"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          )}
+        </span>
+      </label>
+
+      <label className="block min-w-0">
+        <span className="mb-1.5 block text-xs font-medium text-neutral-700">
+          Stock status
+        </span>
+        <select
+          className={inputClassName}
+          value={stockStatus}
+          onChange={(event) => {
+            setStockStatus(event.target.value);
+            setPage(1);
+          }}
+        >
+          <option value="all">All stock statuses</option>
+          <option value="restocked">Restocked</option>
+          <option value="quarantined">Quarantined</option>
+          <option value="approved">Approved</option>
+          <option value="rejected">Rejected</option>
+        </select>
+      </label>
+
+      <label className="block min-w-0">
+        <span className="mb-1.5 block text-xs font-medium text-neutral-700">
+          From date
+        </span>
+        <span className="relative block min-w-0">
+          <CalendarDays className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-neutral-400" aria-hidden="true" />
+          <input
+            className={`${inputClassName} pl-9`}
+            type="date"
+            value={dateFrom}
+            onChange={(event) => {
+              setDateFrom(event.target.value);
+              setPage(1);
+            }}
+          />
+        </span>
+      </label>
+
+      <label className="block min-w-0">
+        <span className="mb-1.5 block text-xs font-medium text-neutral-700">
+          To date
+        </span>
+        <span className="relative block min-w-0">
+          <CalendarDays className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-neutral-400" aria-hidden="true" />
+          <input
+            className={`${inputClassName} pl-9`}
+            type="date"
+            value={dateTo}
+            onChange={(event) => {
+              setDateTo(event.target.value);
+              setPage(1);
+            }}
+          />
+        </span>
+      </label>
+    </>
+  );
+
+  const renderDateError = () =>
+    invalidDateRange && (
+      <p
+        role="alert"
+        className="mt-3 flex items-center gap-2 rounded-control border border-danger-200 bg-danger-50 px-3 py-2 text-xs font-medium text-danger-700"
+      >
+        <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
+        End date must be on or after start date.
+      </p>
+    );
+
   const toggleReturnDetails = (returnId) => {
     setExpandedReturns((current) => ({
       ...current,
@@ -271,10 +386,15 @@ export const SalesReturnsPage = () => {
             </section>
           )}
 
+          <MobileFiltersButton
+            onClick={() => setFiltersOpen(true)}
+            activeCount={activeFilterCount}
+          />
+
           {/* Filters Card */}
           <section
             aria-label="Filter sales returns"
-            className="rounded-card border border-outline bg-surface p-3.5 shadow-card sm:p-4"
+            className="hidden rounded-card border border-outline bg-surface p-3.5 shadow-card sm:p-4 md:block"
           >
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-content-muted">
@@ -295,105 +415,23 @@ export const SalesReturnsPage = () => {
             </div>
 
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              <label className="relative block">
-                <span className="mb-1.5 block text-xs font-medium text-neutral-700">
-                  Search
-                </span>
-                <span className="relative block">
-                  <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-neutral-400" aria-hidden="true" />
-                  <input
-                    className={`${inputClassName} pl-9 ${search ? "pr-8" : ""}`}
-                    value={search}
-                    onChange={(event) => {
-                      setSearch(event.target.value);
-                      setPage(1);
-                    }}
-                    maxLength={80}
-                    placeholder="Return, sale, product, SKU"
-                  />
-                  {search && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSearch("");
-                        setPage(1);
-                      }}
-                      aria-label="Clear search text"
-                      className="absolute top-1/2 right-2.5 inline-flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full text-neutral-400 transition-colors hover:bg-neutral-100 hover:text-neutral-700"
-                    >
-                      <X className="h-3.5 w-3.5" />
-                    </button>
-                  )}
-                </span>
-              </label>
-
-              <label className="block">
-                <span className="mb-1.5 block text-xs font-medium text-neutral-700">
-                  Stock status
-                </span>
-                <select
-                  className={inputClassName}
-                  value={stockStatus}
-                  onChange={(event) => {
-                    setStockStatus(event.target.value);
-                    setPage(1);
-                  }}
-                >
-                  <option value="all">All stock statuses</option>
-                  <option value="restocked">Restocked</option>
-                  <option value="quarantined">Quarantined</option>
-                  <option value="approved">Approved</option>
-                  <option value="rejected">Rejected</option>
-                </select>
-              </label>
-
-              <label className="block">
-                <span className="mb-1.5 block text-xs font-medium text-neutral-700">
-                  From date
-                </span>
-                <span className="relative block">
-                  <CalendarDays className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-neutral-400" aria-hidden="true" />
-                  <input
-                    className={`${inputClassName} pl-9`}
-                    type="date"
-                    value={dateFrom}
-                    onChange={(event) => {
-                      setDateFrom(event.target.value);
-                      setPage(1);
-                    }}
-                  />
-                </span>
-              </label>
-
-              <label className="block">
-                <span className="mb-1.5 block text-xs font-medium text-neutral-700">
-                  To date
-                </span>
-                <span className="relative block">
-                  <CalendarDays className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-neutral-400" aria-hidden="true" />
-                  <input
-                    className={`${inputClassName} pl-9`}
-                    type="date"
-                    value={dateTo}
-                    onChange={(event) => {
-                      setDateTo(event.target.value);
-                      setPage(1);
-                    }}
-                  />
-                </span>
-              </label>
+              {renderFilterFields()}
             </div>
-
-            {invalidDateRange && (
-              <p
-                role="alert"
-                className="mt-3 flex items-center gap-2 rounded-control border border-danger-200 bg-danger-50 px-3 py-2 text-xs font-medium text-danger-700"
-              >
-                <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
-                End date must be on or after start date.
-              </p>
-            )}
+            {renderDateError()}
           </section>
+
+          <MobileFiltersModal
+            isOpen={filtersOpen}
+            onClose={() => setFiltersOpen(false)}
+            onReset={clearFilters}
+            resetLabel="Clear filters"
+            title="Sales return filters"
+          >
+            <div className="grid min-w-0 grid-cols-1 gap-3">
+              {renderFilterFields()}
+            </div>
+            {renderDateError()}
+          </MobileFiltersModal>
 
           {error && !invalidDateRange ? (
             <ErrorState message={error} onRetry={refresh} />

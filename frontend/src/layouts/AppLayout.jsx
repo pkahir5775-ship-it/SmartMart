@@ -417,11 +417,8 @@ export const AppLayout = () => {
         }`}
       >
         {!isPosWorkspace && (
-          <motion.header
-            initial={false}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: reducedMotion ? 0 : 0.18, ease: "easeOut" }}
-            className="sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between gap-2 border-b border-outline/90 bg-surface/85 px-3 shadow-[0_1px_2px_rgb(15_23_42_/_0.03)] backdrop-blur-xl sm:gap-3 sm:px-5 lg:px-6"
+          <header
+            className="fixed inset-x-0 top-0 z-30 flex h-16 shrink-0 items-center justify-between gap-2 border-b border-outline/90 bg-surface/85 px-3 shadow-[0_1px_2px_rgb(15_23_42_/_0.03)] backdrop-blur-xl sm:gap-3 sm:px-5 lg:px-6 md:sticky md:inset-x-auto md:top-0"
           >
             <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
               <button
@@ -569,14 +566,15 @@ export const AppLayout = () => {
                 )}
               </Dropdown>
             </div>
-          </motion.header>
+          </header>
         )}
 
         <main
+          data-route-scroll-container
           className={
             isPosWorkspace
               ? "min-h-dvh w-full flex-1 p-0"
-              : "mx-auto w-full max-w-[1600px] flex-1 p-3.5 sm:p-5 lg:p-6"
+              : "mx-auto w-full max-w-[1600px] flex-1 p-3.5 sm:p-5 lg:p-6 max-md:pt-20"
           }
         >
           <Outlet />

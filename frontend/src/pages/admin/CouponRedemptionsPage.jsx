@@ -21,6 +21,10 @@ import {
   TableSkeleton
 } from "../../components/common/LoadingState";
 import { Modal } from "../../components/common/Modal";
+import {
+  MobileFiltersButton,
+  MobileFiltersModal
+} from "../../components/common/MobileFiltersModal";
 import { PageBanner } from "../../components/common/PageHeader";
 import { PageTransition } from "../../components/motion/PageTransition";
 import { Pagination } from "../../components/common/Pagination";
@@ -75,6 +79,7 @@ const detailRows = (redemption) => [
 
 export const CouponRedemptionsPage = () => {
   const [filters, setFilters] = useState(INITIAL_FILTERS);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [range, setRange] = useState(initialRange);
   const [page, setPage] = useState(1);
   const [refreshKey, setRefreshKey] = useState(0);
@@ -234,6 +239,99 @@ export const CouponRedemptionsPage = () => {
     setDetailLoading(false);
   };
 
+  const renderFilterFields = () => (
+    <>
+      <label className="block min-w-0">
+        <span className="mb-1.5 block text-xs font-medium text-content-muted">
+          Coupon code
+        </span>
+        <input
+          aria-label="Coupon code"
+          className={INPUT_CLASS}
+          value={filters.couponCode}
+          onChange={(event) => updateFilter("couponCode", event.target.value)}
+          placeholder="e.g. SAVE10"
+          maxLength={32}
+        />
+      </label>
+      <label className="block min-w-0">
+        <span className="mb-1.5 block text-xs font-medium text-content-muted">
+          Sale number
+        </span>
+        <input
+          aria-label="Sale number"
+          className={INPUT_CLASS}
+          value={filters.saleNumber}
+          onChange={(event) => updateFilter("saleNumber", event.target.value)}
+          placeholder="e.g. SALE-20261211-0001"
+          maxLength={80}
+        />
+      </label>
+      <label className="block min-w-0">
+        <span className="mb-1.5 block text-xs font-medium text-content-muted">
+          Cashier
+        </span>
+        <input
+          aria-label="Cashier"
+          className={INPUT_CLASS}
+          value={filters.cashier}
+          onChange={(event) => updateFilter("cashier", event.target.value)}
+          placeholder="Cashier name"
+          maxLength={80}
+        />
+      </label>
+      <label className="block min-w-0">
+        <span className="mb-1.5 block text-xs font-medium text-content-muted">
+          Customer
+        </span>
+        <input
+          aria-label="Customer"
+          className={INPUT_CLASS}
+          value={filters.customer}
+          onChange={(event) => updateFilter("customer", event.target.value)}
+          placeholder="Customer name"
+          maxLength={120}
+        />
+      </label>
+      <label className="block min-w-0">
+        <span className="mb-1.5 block text-xs font-medium text-content-muted">
+          From date
+        </span>
+        <input
+          aria-label="From date"
+          className={INPUT_CLASS}
+          type="date"
+          value={range.dateFrom}
+          onChange={(event) => {
+            setRange((current) => ({
+              ...current,
+              dateFrom: event.target.value
+            }));
+            setPage(1);
+          }}
+        />
+      </label>
+      <label className="block min-w-0">
+        <span className="mb-1.5 block text-xs font-medium text-content-muted">
+          To date
+        </span>
+        <input
+          aria-label="To date"
+          className={INPUT_CLASS}
+          type="date"
+          value={range.dateTo}
+          onChange={(event) => {
+            setRange((current) => ({
+              ...current,
+              dateTo: event.target.value
+            }));
+            setPage(1);
+          }}
+        />
+      </label>
+    </>
+  );
+
   return (
     <PageTransition>
       <div className="mx-auto w-full max-w-7xl space-y-5 sm:space-y-6">
@@ -248,96 +346,11 @@ export const CouponRedemptionsPage = () => {
           }
         />
 
-        <section className="sm-filter-bar">
+        <MobileFiltersButton onClick={() => setFiltersOpen(true)} />
+
+        <section className="sm-filter-bar hidden md:block">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <label>
-              <span className="mb-1.5 block text-xs font-medium text-content-muted">
-                Coupon code
-              </span>
-              <input
-                aria-label="Coupon code"
-                className={INPUT_CLASS}
-                value={filters.couponCode}
-                onChange={(event) => updateFilter("couponCode", event.target.value)}
-                placeholder="e.g. SAVE10"
-                maxLength={32}
-              />
-            </label>
-            <label>
-              <span className="mb-1.5 block text-xs font-medium text-content-muted">
-                Sale number
-              </span>
-              <input
-                aria-label="Sale number"
-                className={INPUT_CLASS}
-                value={filters.saleNumber}
-                onChange={(event) => updateFilter("saleNumber", event.target.value)}
-                placeholder="e.g. SALE-20261211-0001"
-                maxLength={80}
-              />
-            </label>
-            <label>
-              <span className="mb-1.5 block text-xs font-medium text-content-muted">
-                Cashier
-              </span>
-              <input
-                aria-label="Cashier"
-                className={INPUT_CLASS}
-                value={filters.cashier}
-                onChange={(event) => updateFilter("cashier", event.target.value)}
-                placeholder="Cashier name"
-                maxLength={80}
-              />
-            </label>
-            <label>
-              <span className="mb-1.5 block text-xs font-medium text-content-muted">
-                Customer
-              </span>
-              <input
-                aria-label="Customer"
-                className={INPUT_CLASS}
-                value={filters.customer}
-                onChange={(event) => updateFilter("customer", event.target.value)}
-                placeholder="Customer name"
-                maxLength={120}
-              />
-            </label>
-            <label>
-              <span className="mb-1.5 block text-xs font-medium text-content-muted">
-                From date
-              </span>
-              <input
-                aria-label="From date"
-                className={INPUT_CLASS}
-                type="date"
-                value={range.dateFrom}
-                onChange={(event) => {
-                  setRange((current) => ({
-                    ...current,
-                    dateFrom: event.target.value
-                  }));
-                  setPage(1);
-                }}
-              />
-            </label>
-            <label>
-              <span className="mb-1.5 block text-xs font-medium text-content-muted">
-                To date
-              </span>
-              <input
-                aria-label="To date"
-                className={INPUT_CLASS}
-                type="date"
-                value={range.dateTo}
-                onChange={(event) => {
-                  setRange((current) => ({
-                    ...current,
-                    dateTo: event.target.value
-                  }));
-                  setPage(1);
-                }}
-              />
-            </label>
+            {renderFilterFields()}
             <div className="flex items-end sm:col-span-2">
               <Button variant="outline" className="w-full" onClick={clearFilters}>
                 <X className="h-4 w-4" />
@@ -346,6 +359,15 @@ export const CouponRedemptionsPage = () => {
             </div>
           </div>
         </section>
+
+        <MobileFiltersModal
+          isOpen={filtersOpen}
+          onClose={() => setFiltersOpen(false)}
+          onReset={clearFilters}
+          resetLabel="Clear filters"
+        >
+          <div className="grid grid-cols-1 gap-3">{renderFilterFields()}</div>
+        </MobileFiltersModal>
 
         {analyticsError ? (
           <ErrorState message={analyticsError} />

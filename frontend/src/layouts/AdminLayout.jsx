@@ -77,10 +77,11 @@ export const AdminLayout = () => {
         )}
 
         <main
+          data-route-scroll-container
           className={
             isPosWorkspace
               ? "min-h-dvh w-full flex-1 p-0"
-              : "mx-auto w-full max-w-[1600px] flex-1 p-3.5 sm:p-5 lg:p-6"
+              : "mx-auto w-full max-w-[1600px] flex-1 p-3.5 sm:p-5 lg:p-6 max-md:pt-20"
           }
         >
           <Outlet />

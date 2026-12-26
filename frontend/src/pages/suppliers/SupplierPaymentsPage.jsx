@@ -19,6 +19,10 @@ import { EmptyState } from "../../components/common/EmptyState";
 import { ErrorState } from "../../components/common/ErrorState";
 import { LoadingState, TableSkeleton } from "../../components/common/LoadingState";
 import { Modal } from "../../components/common/Modal";
+import {
+  MobileFiltersButton,
+  MobileFiltersModal
+} from "../../components/common/MobileFiltersModal";
 import { NoticeBanner } from "../../components/common/NoticeBanner";
 import { PageBanner } from "../../components/common/PageHeader";
 import { Pagination } from "../../components/common/Pagination";
@@ -65,6 +69,7 @@ export const SupplierPaymentsPage = () => {
   const [range, setRange] = useState(makeInitialRange);
   const [supplierId, setSupplierId] = useState("");
   const [paymentStatus, setPaymentStatus] = useState("outstanding");
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [billPage, setBillPage] = useState(1);
   const [historyPage, setHistoryPage] = useState(1);
   const [refreshTick, setRefreshTick] = useState(0);
@@ -322,6 +327,79 @@ export const SupplierPaymentsPage = () => {
     }
   };
 
+  const renderFilterFields = () => (
+    <>
+      <label className="block min-w-0">
+        <span className="mb-1.5 block text-xs font-medium text-neutral-700">
+          From date
+        </span>
+        <span className="relative block min-w-0">
+          <CalendarDays className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-neutral-400" />
+          <input
+            aria-label="From date"
+            className={`${inputClassName} pl-10`}
+            type="date"
+            value={range.dateFrom}
+            onChange={(event) => updateRange("dateFrom", event.target.value)}
+          />
+        </span>
+      </label>
+      <label className="block min-w-0">
+        <span className="mb-1.5 block text-xs font-medium text-neutral-700">
+          To date
+        </span>
+        <span className="relative block min-w-0">
+          <CalendarDays className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-neutral-400" />
+          <input
+            aria-label="To date"
+            className={`${inputClassName} pl-10`}
+            type="date"
+            value={range.dateTo}
+            onChange={(event) => updateRange("dateTo", event.target.value)}
+          />
+        </span>
+      </label>
+      <label className="block min-w-0">
+        <span className="mb-1.5 block text-xs font-medium text-neutral-700">
+          Supplier
+        </span>
+        <select
+          aria-label="Filter by supplier"
+          className={inputClassName}
+          value={supplierId}
+          onChange={(event) => {
+            setSupplierId(event.target.value);
+            setBillPage(1);
+            setHistoryPage(1);
+          }}
+        >
+          <option value="">All suppliers</option>
+          {suppliers.map((supplier) => (
+            <option key={supplier._id} value={supplier._id}>
+              {supplier.name}
+              {supplier.isActive ? "" : " (Inactive)"}
+            </option>
+          ))}
+        </select>
+      </label>
+    </>
+  );
+
+  const renderFilterNotice = () => (
+    <>
+      {supplierError && (
+        <p role="alert" className="mt-3 text-xs text-danger-700">
+          {supplierError}
+        </p>
+      )}
+      <p className="mt-4 rounded-control bg-surface-muted px-3.5 py-2.5 text-xs leading-relaxed text-content-muted">
+        Purchase date filters apply to purchase orders; payment history uses
+        the recorded payment date. Balances include approved and received
+        purchase orders, using the saved purchase total including tax.
+      </p>
+    </>
+  );
+
   return (
     <PageTransition>
       <div className="mx-auto w-full max-w-7xl space-y-5 sm:space-y-6">
@@ -342,61 +420,11 @@ export const SupplierPaymentsPage = () => {
           onDismiss={() => setNotice("")}
         />
 
-        <section className="rounded-card border border-outline bg-surface p-4 shadow-card sm:p-5">
+        <MobileFiltersButton onClick={() => setFiltersOpen(true)} />
+
+        <section className="hidden rounded-card border border-outline bg-surface p-4 shadow-card sm:p-5 md:block">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4 lg:items-end">
-            <label className="block min-w-0">
-              <span className="mb-1.5 block text-xs font-medium text-neutral-700">
-                From date
-              </span>
-              <span className="relative block">
-                <CalendarDays className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-neutral-400" />
-                <input
-                  aria-label="From date"
-                  className={`${inputClassName} pl-10`}
-                  type="date"
-                  value={range.dateFrom}
-                  onChange={(event) => updateRange("dateFrom", event.target.value)}
-                />
-              </span>
-            </label>
-            <label className="block min-w-0">
-              <span className="mb-1.5 block text-xs font-medium text-neutral-700">
-                To date
-              </span>
-              <span className="relative block">
-                <CalendarDays className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-neutral-400" />
-                <input
-                  aria-label="To date"
-                  className={`${inputClassName} pl-10`}
-                  type="date"
-                  value={range.dateTo}
-                  onChange={(event) => updateRange("dateTo", event.target.value)}
-                />
-              </span>
-            </label>
-            <label className="block min-w-0">
-              <span className="mb-1.5 block text-xs font-medium text-neutral-700">
-                Supplier
-              </span>
-              <select
-                aria-label="Filter by supplier"
-                className={inputClassName}
-                value={supplierId}
-                onChange={(event) => {
-                  setSupplierId(event.target.value);
-                  setBillPage(1);
-                  setHistoryPage(1);
-                }}
-              >
-                <option value="">All suppliers</option>
-                {suppliers.map((supplier) => (
-                  <option key={supplier._id} value={supplier._id}>
-                    {supplier.name}
-                    {supplier.isActive ? "" : " (Inactive)"}
-                  </option>
-                ))}
-              </select>
-            </label>
+            {renderFilterFields()}
             <div className="flex gap-2 lg:justify-end">
               <Button variant="outline" onClick={resetFilters}>
                 <RotateCcw className="h-4 w-4" />
@@ -411,17 +439,29 @@ export const SupplierPaymentsPage = () => {
               </Button>
             </div>
           </div>
-          {supplierError && (
-            <p role="alert" className="mt-3 text-xs text-danger-700">
-              {supplierError}
-            </p>
-          )}
-          <p className="mt-4 rounded-control bg-surface-muted px-3.5 py-2.5 text-xs leading-relaxed text-content-muted">
-            Purchase date filters apply to purchase orders; payment history uses
-            the recorded payment date. Balances include approved and received
-            purchase orders, using the saved purchase total including tax.
-          </p>
+          {renderFilterNotice()}
         </section>
+
+        <MobileFiltersModal
+          isOpen={filtersOpen}
+          onClose={() => setFiltersOpen(false)}
+          onReset={resetFilters}
+          resetLabel="Reset"
+          title="Supplier payment filters"
+        >
+          <div className="grid min-w-0 grid-cols-1 gap-3">
+            {renderFilterFields()}
+          </div>
+          <Button
+            variant="outline"
+            className="w-full"
+            onClick={() => setRefreshTick((current) => current + 1)}
+            disabled={overviewLoading || historyLoading}
+          >
+            Refresh
+          </Button>
+          {renderFilterNotice()}
+        </MobileFiltersModal>
 
         {overviewError ? (
           <ErrorState

@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useLayoutEffect } from "react";
 import {
   BrowserRouter,
   Navigate,
@@ -76,6 +76,18 @@ const AppRoutes = () => {
   const location = useLocation();
   const navigate = useNavigate();
   const backgroundLocation = location.state?.backgroundLocation;
+  const contentLocation = backgroundLocation || location;
+  const contentPath = contentLocation.pathname;
+
+  useLayoutEffect(() => {
+    window.scrollTo(0, 0);
+    document
+      .querySelectorAll("[data-route-scroll-container]")
+      .forEach((container) => {
+        container.scrollTop = 0;
+        container.scrollLeft = 0;
+      });
+  }, [contentPath]);
 
   return (
     <>

@@ -14,6 +14,10 @@ import {
   TableSkeleton
 } from "../../components/common/LoadingState";
 import { Modal } from "../../components/common/Modal";
+import {
+  MobileFiltersButton,
+  MobileFiltersModal
+} from "../../components/common/MobileFiltersModal";
 import { NoticeBanner } from "../../components/common/NoticeBanner";
 import { Pagination } from "../../components/common/Pagination";
 import { PageBanner } from "../../components/common/PageHeader";
@@ -105,6 +109,7 @@ const ChangeList = ({ changes }) => {
 
 export const AuditLogsPage = () => {
   const [filters, setFilters] = useState(INITIAL_FILTERS);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [page, setPage] = useState(1);
   const [refreshKey, setRefreshKey] = useState(0);
   const [filterOptions, setFilterOptions] = useState({
@@ -184,6 +189,98 @@ export const AuditLogsPage = () => {
     setPage(1);
   };
 
+  const clearFilters = () => {
+    setFilters(INITIAL_FILTERS);
+    setPage(1);
+  };
+
+  const renderSearchField = (desktop = false) => (
+    <label className={`block min-w-0 ${desktop ? "lg:col-span-2" : ""}`}>
+      <span className="mb-1.5 block text-xs font-medium text-content-muted">
+        Search
+      </span>
+      <span className="relative block">
+        <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-neutral-400" />
+        <input
+          aria-label="Search audit logs"
+          className={`${INPUT_CLASS} pl-10`}
+          value={filters.search}
+          onChange={(event) => updateFilter("search", event.target.value)}
+          placeholder="Search users, references, or activity"
+        />
+      </span>
+    </label>
+  );
+
+  const renderAdditionalFilters = () => (
+    <>
+      <FilterSelect
+        label="User"
+        value={filters.userId}
+        options={filterOptions.users.map((user) => ({
+          value: String(user.id),
+          label: `${user.name} (${user.role})`
+        }))}
+        onChange={(value) => updateFilter("userId", value === "all" ? "" : value)}
+      />
+      <FilterSelect
+        label="Role"
+        value={filters.role}
+        options={filterOptions.roles.map((role) => ({ value: role, label: role }))}
+        onChange={(value) => updateFilter("role", value)}
+      />
+      <FilterSelect
+        label="Module"
+        value={filters.module}
+        options={filterOptions.modules.map((module) => ({
+          value: module,
+          label: labelize(module)
+        }))}
+        onChange={(value) => updateFilter("module", value)}
+      />
+      <FilterSelect
+        label="Action"
+        value={filters.action}
+        options={filterOptions.actions.map((action) => ({
+          value: action,
+          label: labelize(action)
+        }))}
+        onChange={(value) => updateFilter("action", value)}
+      />
+      <label className="block min-w-0">
+        <span className="mb-1.5 block text-xs font-medium text-content-muted">
+          From date
+        </span>
+        <input
+          aria-label="From date"
+          className={INPUT_CLASS}
+          type="date"
+          value={filters.dateFrom}
+          onChange={(event) => updateFilter("dateFrom", event.target.value)}
+        />
+      </label>
+      <label className="block min-w-0">
+        <span className="mb-1.5 block text-xs font-medium text-content-muted">
+          To date
+        </span>
+        <input
+          aria-label="To date"
+          className={INPUT_CLASS}
+          type="date"
+          value={filters.dateTo}
+          onChange={(event) => updateFilter("dateTo", event.target.value)}
+        />
+      </label>
+    </>
+  );
+
+  const clearFilterButton = (
+    <Button variant="outline" className="w-full" onClick={clearFilters}>
+      <X className="h-4 w-4" />
+      Clear filters
+    </Button>
+  );
+
   const openDetails = async (id) => {
     const requestId = detailRequestRef.current + 1;
     detailRequestRef.current = requestId;
@@ -225,95 +322,23 @@ export const AuditLogsPage = () => {
           }
         />
 
+        <div className="grid items-end gap-3 md:hidden sm:grid-cols-[minmax(0,1fr)_auto]">
+          {renderSearchField()}
+          <MobileFiltersButton
+            onClick={() => setFiltersOpen(true)}
+            className="sm:w-auto"
+          />
+        </div>
+
         <section
           aria-label="Audit log filters"
-          className="sm-filter-bar"
+          className="sm-filter-bar hidden md:block"
         >
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <label className="block min-w-0 lg:col-span-2">
-              <span className="mb-1.5 block text-xs font-medium text-content-muted">
-                Search
-              </span>
-              <span className="relative block">
-                <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-neutral-400" />
-                <input
-                  aria-label="Search audit logs"
-                  className={`${INPUT_CLASS} pl-10`}
-                  value={filters.search}
-                  onChange={(event) => updateFilter("search", event.target.value)}
-                  placeholder="Search users, references, or activity"
-                />
-              </span>
-            </label>
-            <FilterSelect
-              label="User"
-              value={filters.userId}
-              options={filterOptions.users.map((user) => ({
-                value: String(user.id),
-                label: `${user.name} (${user.role})`
-              }))}
-              onChange={(value) => updateFilter("userId", value === "all" ? "" : value)}
-            />
-            <FilterSelect
-              label="Role"
-              value={filters.role}
-              options={filterOptions.roles.map((role) => ({ value: role, label: role }))}
-              onChange={(value) => updateFilter("role", value)}
-            />
-            <FilterSelect
-              label="Module"
-              value={filters.module}
-              options={filterOptions.modules.map((module) => ({
-                value: module,
-                label: labelize(module)
-              }))}
-              onChange={(value) => updateFilter("module", value)}
-            />
-            <FilterSelect
-              label="Action"
-              value={filters.action}
-              options={filterOptions.actions.map((action) => ({
-                value: action,
-                label: labelize(action)
-              }))}
-              onChange={(value) => updateFilter("action", value)}
-            />
-            <label className="block min-w-0">
-              <span className="mb-1.5 block text-xs font-medium text-content-muted">
-                From date
-              </span>
-              <input
-                aria-label="From date"
-                className={INPUT_CLASS}
-                type="date"
-                value={filters.dateFrom}
-                onChange={(event) => updateFilter("dateFrom", event.target.value)}
-              />
-            </label>
-            <label className="block min-w-0">
-              <span className="mb-1.5 block text-xs font-medium text-content-muted">
-                To date
-              </span>
-              <input
-                aria-label="To date"
-                className={INPUT_CLASS}
-                type="date"
-                value={filters.dateTo}
-                onChange={(event) => updateFilter("dateTo", event.target.value)}
-              />
-            </label>
+            {renderSearchField(true)}
+            {renderAdditionalFilters()}
             <div className="flex items-end">
-              <Button
-                variant="outline"
-                className="w-full"
-                onClick={() => {
-                  setFilters(INITIAL_FILTERS);
-                  setPage(1);
-                }}
-              >
-                <X className="h-4 w-4" />
-                Clear filters
-              </Button>
+              {clearFilterButton}
             </div>
           </div>
           {optionsError && (
@@ -324,6 +349,23 @@ export const AuditLogsPage = () => {
             />
           )}
         </section>
+
+        <MobileFiltersModal
+          isOpen={filtersOpen}
+          onClose={() => setFiltersOpen(false)}
+          onReset={clearFilters}
+          resetLabel="Clear filters"
+        >
+          <div className="grid grid-cols-1 gap-3">
+            {renderAdditionalFilters()}
+          </div>
+          {optionsError && (
+            <NoticeBanner
+              tone="error"
+              message={optionsError}
+            />
+          )}
+        </MobileFiltersModal>
 
         {error ? (
           <ErrorState
