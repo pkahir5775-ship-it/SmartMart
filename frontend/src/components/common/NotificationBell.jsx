@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Bell } from "lucide-react";
+import { Bell, X } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { motion } from "motion/react";
 import { Dropdown } from "./Dropdown";
@@ -57,6 +57,8 @@ export const NotificationBell = () => {
   return (
     <Dropdown
       widthClass="w-[min(90vw,24rem)]"
+      panelPositionClassName="fixed right-0 top-16 mt-2 md:absolute md:right-0 md:top-auto"
+      panelMaxHeightClassName="max-h-[min(80dvh,calc(100dvh-5.25rem))] md:max-h-[min(80dvh,32rem)]"
       className="shrink-0"
       trigger={(isOpen) => (
         <motion.button
@@ -83,30 +85,40 @@ export const NotificationBell = () => {
       )}
     >
       {(closeMenu) => (
-        <div>
+        <div className="min-w-0">
           <div className="flex items-center justify-between gap-2 px-2.5 py-2.5">
-            <div>
+            <div className="min-w-0">
               <p className="text-sm font-semibold text-content">Notifications</p>
               <p className="text-xs text-content-muted">
                 {unreadCount} unread
               </p>
             </div>
-            {unreadCount > 0 && (
+            <div className="flex shrink-0 items-center gap-1">
+              {unreadCount > 0 && (
+                <button
+                  type="button"
+                  onClick={readAll}
+                  className="whitespace-nowrap rounded-control px-2.5 py-1 text-xs font-semibold text-primary-700 transition-colors hover:bg-primary-50"
+                >
+                  Mark all read
+                </button>
+              )}
               <button
                 type="button"
-                onClick={readAll}
-                className="rounded-control px-2.5 py-1 text-xs font-semibold text-primary-700 transition-colors hover:bg-primary-50"
+                onClick={closeMenu}
+                aria-label="Close notifications"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-control text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-content focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 md:hidden"
               >
-                Mark all read
+                <X className="h-4 w-4" aria-hidden="true" />
               </button>
-            )}
+            </div>
           </div>
           {(error || actionError) && (
             <p role="alert" className="px-2.5 pb-2 text-xs text-danger-700">
               {actionError || error}
             </p>
           )}
-          <div className="no-scrollbar max-h-80 space-y-1 overflow-y-auto overscroll-contain">
+          <div className="no-scrollbar max-h-[min(20rem,50dvh)] min-w-0 space-y-1 overflow-y-auto overscroll-contain">
             {isLoading && notifications.length === 0 ? (
               <p className="px-2.5 py-5 text-center text-xs text-content-muted">
                 Loading notifications…
@@ -126,14 +138,14 @@ export const NotificationBell = () => {
                   }`}
                 >
                   <div className="flex items-start justify-between gap-2">
-                    <span className="text-xs font-semibold text-content">
+                    <span className="min-w-0 flex-1 break-words text-xs font-semibold text-content">
                       {item.title}
                     </span>
                     {!item.isRead && (
                       <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-primary-600" />
                     )}
                   </div>
-                  <span className="mt-1 block text-xs leading-relaxed text-neutral-600">
+                  <span className="mt-1 block break-words text-xs leading-relaxed text-neutral-600">
                     {item.message}
                   </span>
                   <span className="mt-1.5 block text-[11px] text-neutral-400">

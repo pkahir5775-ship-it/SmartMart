@@ -14,6 +14,8 @@ export const Dropdown = ({
   children,
   align = "right",
   widthClass = "w-64",
+  panelPositionClassName = "",
+  panelMaxHeightClassName = "max-h-[min(80dvh,32rem)]",
   className = ""
 }) => {
   const [open, setOpen] = useState(false);
@@ -89,8 +91,9 @@ export const Dropdown = ({
             transition={{ duration: reducedMotion ? 0 : 0.15, ease: "easeOut" }}
             id={contentId}
             aria-labelledby={triggerId}
-            className={`no-scrollbar absolute z-50 mt-2 max-h-[min(80dvh,32rem)] max-w-[calc(100vw-1rem)] overflow-y-auto overscroll-contain ${widthClass} ${
-              align === "left" ? "left-0" : "right-0"
+            className={`no-scrollbar z-50 ${panelMaxHeightClassName} max-w-[calc(100vw-1rem)] overflow-y-auto overscroll-contain ${widthClass} ${
+              panelPositionClassName ||
+              `absolute mt-2 ${align === "left" ? "left-0" : "right-0"}`
             } rounded-card border border-outline bg-surface p-1.5 shadow-overlay`}
           >
             {typeof children === "function" ? children(closeMenu) : children}
