@@ -39,7 +39,7 @@ export const Input = forwardRef(function Input(
           id={inputId}
           aria-invalid={error ? true : props["aria-invalid"]}
           aria-describedby={describedBy}
-          className={`h-control w-full rounded-control border bg-surface text-sm text-content shadow-xs placeholder:text-neutral-400 transition-colors duration-150 hover:border-neutral-300 focus:border-primary-600 focus:outline-none focus:ring-4 focus:ring-primary-600/10 disabled:cursor-not-allowed disabled:bg-neutral-50 disabled:text-neutral-500 ${
+          className={`block h-control w-full rounded-control border bg-surface text-sm text-content shadow-xs placeholder:text-neutral-400 transition-colors duration-150 hover:border-neutral-300 focus:border-primary-600 focus:outline-none focus:ring-4 focus:ring-primary-600/10 disabled:cursor-not-allowed disabled:bg-neutral-50 disabled:text-neutral-500 ${
             Icon ? "pl-10" : "pl-3.5"
           } ${rightElement ? "pr-10" : "pr-3.5"} ${
             error ? "border-danger-600 focus:border-danger-600 focus:ring-danger-600/15" : "border-outline"

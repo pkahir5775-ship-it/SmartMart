@@ -1,4 +1,17 @@
-import { Barcode, Plus, RotateCw, Search, X } from "lucide-react";
+import { useState } from "react";
+import {
+  ArrowRight,
+  Barcode,
+  ChevronDown,
+  ChevronUp,
+  Minus,
+  Plus,
+  RotateCw,
+  Search,
+  ShoppingCart,
+  Trash2,
+  X,
+} from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 import { formatCurrency } from "../../utils/formatCurrency";
 import { Badge } from "../common/Badge";
@@ -50,7 +63,7 @@ const ProductCard = ({ product, cartQuantity, onAdd, disabled, reducedMotion }) 
       initial={reducedMotion ? false : { opacity: 0, y: 4 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: reducedMotion ? 0 : 0.14, ease: "easeOut" }}
-      className={`group flex min-h-56 min-w-0 flex-col overflow-hidden rounded-card border bg-surface p-3.5 shadow-card transition-[border-color,background-color,box-shadow,transform] duration-150 sm:p-4 ${
+      className={`group flex min-h-[12.25rem] min-w-0 flex-col overflow-hidden rounded-card border bg-surface p-3 shadow-card transition-[border-color,background-color,box-shadow,transform] duration-150 sm:min-h-56 sm:p-4 ${
         outOfStock
           ? "border-outline/80 bg-neutral-50/50 opacity-85"
           : cartQuantity > 0
@@ -162,10 +175,21 @@ export const ProductSearchPanel = ({
   categoriesError = "",
   onRetryCategories,
   onClearFilters,
+  totals = null,
+  onQuantityChange,
+  onRemove,
+  onCheckout,
+  checkoutDisabled = false,
 }) => {
   const reducedMotion = useReducedMotion();
+  const [mobileCartExpanded, setMobileCartExpanded] = useState(false);
   const cartQuantities = new Map(
     cartItems.map((item) => [item.productId, item.quantity])
+  );
+  const cartCount = cartItems.reduce((sum, item) => sum + item.quantity, 0);
+  const hasCartSummary = Boolean(totals && onCheckout);
+  const pricingByProductId = new Map(
+    (totals?.items || []).map((item) => [item.productId, item])
   );
   const categoryOptions = [
     { value: "", label: "All categories" },
@@ -178,9 +202,9 @@ export const ProductSearchPanel = ({
   return (
     <section
       aria-label="Search and filter products"
-      className={`flex min-h-0 min-w-0 flex-col gap-3 overflow-hidden ${className}`}
+      className={`flex min-h-0 min-w-0 flex-col gap-2 overflow-hidden sm:gap-3 ${className}`}
     >
-      <div className="shrink-0 space-y-2.5 rounded-card border border-outline bg-surface-muted/70 p-3">
+      <div className="shrink-0 space-y-2 rounded-card border border-outline bg-surface-muted/70 p-2 sm:space-y-2.5 sm:p-3">
         <div className="grid gap-3 sm:grid-cols-[minmax(0,1.4fr)_minmax(13rem,0.6fr)]">
           <Input
             id="posProductSearch"
@@ -203,29 +227,31 @@ export const ProductSearchPanel = ({
                 </button>
               ) : undefined
             }
-            className="h-11 bg-surface"
+            className="h-10 bg-surface sm:h-11"
           />
-          <Select
-            label="Category"
-            aria-label="Filter products by category"
-            value={categoryFilter}
-            onChange={(event) => onCategoryChange?.(event.target.value)}
-            options={categoryOptions}
-            disabled={categoriesLoading}
-            className="h-11 bg-surface"
-          />
+          <div className="hidden min-w-0 sm:block">
+            <Select
+              label="Category"
+              aria-label="Filter products by category"
+              value={categoryFilter}
+              onChange={(event) => onCategoryChange?.(event.target.value)}
+              options={categoryOptions}
+              disabled={categoriesLoading}
+              className="h-11 bg-surface"
+            />
+          </div>
         </div>
 
         {categories.length > 0 && (
           <div
             role="group"
             aria-label="Quick category filters"
-            className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5"
+            className="no-scrollbar flex flex-nowrap items-center gap-1.5 overflow-x-auto pb-0.5 touch-pan-x snap-x"
           >
             <button
               type="button"
               onClick={() => onCategoryChange?.("")}
-              className={`inline-flex shrink-0 items-center rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
+              className={`inline-flex h-8 shrink-0 snap-start items-center whitespace-nowrap rounded-full border px-3 text-xs font-medium transition-colors ${
                 categoryFilter === ""
                   ? "border-primary-600 bg-primary-600 text-white shadow-xs"
                   : "border-outline bg-surface text-neutral-600 hover:border-primary-200 hover:bg-primary-50 hover:text-primary-700"
@@ -241,7 +267,7 @@ export const ProductSearchPanel = ({
                   type="button"
                   onClick={() => onCategoryChange?.(category._id)}
                   disabled={categoriesLoading}
-                  className={`inline-flex shrink-0 items-center rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
+                  className={`inline-flex h-8 shrink-0 snap-start items-center whitespace-nowrap rounded-full border px-3 text-xs font-medium transition-colors ${
                     active
                       ? "border-primary-600 bg-primary-600 text-white shadow-xs"
                       : "border-outline bg-surface text-neutral-600 hover:border-primary-200 hover:bg-primary-50 hover:text-primary-700"
@@ -296,7 +322,7 @@ export const ProductSearchPanel = ({
       )}
 
       <div
-        className="no-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain scroll-smooth motion-reduce:scroll-auto"
+        className="no-scrollbar min-h-[7rem] flex-1 overflow-y-auto overscroll-contain scroll-smooth motion-reduce:scroll-auto"
         data-pagination-content="pos-products"
         role="region"
         aria-label="Product search results"
@@ -355,7 +381,7 @@ export const ProductSearchPanel = ({
         )}
       </div>
 
-      <div className="flex shrink-0 items-center justify-center border-t border-neutral-100 pt-1">
+      <div className="w-full shrink-0 border-t border-neutral-100 pt-1">
         {!loading && !error && pagination && (
           <Pagination
             page={pagination.page || page}
@@ -367,6 +393,136 @@ export const ProductSearchPanel = ({
           />
         )}
       </div>
+
+      {hasCartSummary && (
+        <aside
+          aria-label="Current cart preview"
+          className="shrink-0 overflow-hidden rounded-card border border-primary-200/80 bg-surface shadow-card lg:hidden"
+        >
+          <button
+            type="button"
+            onClick={() => setMobileCartExpanded((current) => !current)}
+            aria-expanded={mobileCartExpanded}
+            className="flex w-full items-center justify-between gap-2 bg-surface-muted/80 px-3 py-2 text-left transition-colors hover:bg-primary-50/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-500"
+          >
+            <div className="flex min-w-0 items-center gap-2">
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary-600 text-white">
+                <ShoppingCart className="h-3.5 w-3.5" aria-hidden="true" />
+              </span>
+              <div className="min-w-0 leading-tight">
+                <p className="text-xs font-semibold text-content tabular-nums">
+                  {cartCount} {cartCount === 1 ? "item" : "items"} in cart
+                </p>
+                <p className="truncate text-[11px] text-content-muted tabular-nums">
+                  Subtotal {formatCurrency(totals.subtotal)}
+                </p>
+              </div>
+            </div>
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-outline bg-surface px-2 py-0.5 text-[11px] font-semibold text-primary-700">
+              {mobileCartExpanded ? "Hide cart" : "View cart"}
+              {mobileCartExpanded ? (
+                <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+              ) : (
+                <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
+              )}
+            </span>
+          </button>
+
+          {mobileCartExpanded && (
+            <div className="max-h-[24dvh] divide-y divide-neutral-100 overflow-y-auto overscroll-contain border-t border-outline px-3 sm:max-h-[30dvh]">
+              {cartItems.length === 0 ? (
+                <p className="py-4 text-center text-xs text-content-muted">
+                  Your cart is empty. Add products from above.
+                </p>
+              ) : (
+                cartItems.map((item) => {
+                  const pricing = pricingByProductId.get(item.productId);
+                  const maxQty = Math.floor(item.availableStock);
+                  return (
+                    <div
+                      key={item.productId}
+                      className="flex flex-wrap items-center justify-between gap-2 py-2.5 sm:flex-nowrap"
+                    >
+                      <div className="min-w-0 flex-1 basis-[9rem]">
+                        <p className="truncate text-xs font-semibold text-content">
+                          {item.name}
+                        </p>
+                        <p className="mt-0.5 text-[11px] text-content-muted tabular-nums">
+                          {formatCurrency(item.sellingPrice)} × {item.quantity}
+                          {item.unit ? ` ${item.unit}` : ""}
+                        </p>
+                      </div>
+                      <div className="ml-auto flex shrink-0 items-center gap-1.5">
+                        {onQuantityChange && (
+                          <div className="inline-flex items-center rounded-lg border border-outline bg-surface">
+                            <button
+                              type="button"
+                              onClick={() => onQuantityChange(item.productId, item.quantity - 1)}
+                              disabled={disabled || item.quantity <= 1}
+                              aria-label={`Decrease ${item.name} quantity`}
+                              className="inline-flex h-7 w-7 items-center justify-center rounded-l-lg text-neutral-600 hover:bg-primary-50 hover:text-primary-700 disabled:opacity-35"
+                            >
+                              <Minus className="h-3 w-3" />
+                            </button>
+                            <span className="min-w-6 px-1 text-center text-xs font-bold text-content tabular-nums">
+                              {item.quantity}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => onQuantityChange(item.productId, item.quantity + 1)}
+                              disabled={disabled || item.quantity >= maxQty}
+                              aria-label={`Increase ${item.name} quantity`}
+                              className="inline-flex h-7 w-7 items-center justify-center rounded-r-lg text-neutral-600 hover:bg-primary-50 hover:text-primary-700 disabled:opacity-35"
+                            >
+                              <Plus className="h-3 w-3" />
+                            </button>
+                          </div>
+                        )}
+                        <span className="min-w-[3.75rem] text-right text-xs font-bold text-content tabular-nums">
+                          {formatCurrency(
+                            pricing?.lineTotal ?? item.sellingPrice * item.quantity
+                          )}
+                        </span>
+                        {onRemove && (
+                          <button
+                            type="button"
+                            onClick={() => onRemove(item.productId)}
+                            disabled={disabled}
+                            aria-label={`Remove ${item.name} from cart`}
+                            className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-neutral-400 hover:bg-danger-50 hover:text-danger-700 disabled:opacity-35"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          )}
+
+          <div className="flex items-center justify-between gap-2 border-t border-outline bg-surface px-3 py-2">
+            <div className="min-w-0 leading-tight">
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-content-muted">
+                Payable
+              </p>
+              <p className="truncate text-sm font-bold text-primary-700 tabular-nums">
+                {formatCurrency(totals.total)}
+              </p>
+            </div>
+            <Button
+              size="sm"
+              onClick={onCheckout}
+              disabled={checkoutDisabled || cartItems.length === 0}
+              className="h-9 shrink-0 px-3.5 text-xs"
+            >
+              Checkout
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Button>
+          </div>
+        </aside>
+      )}
     </section>
   );
 };

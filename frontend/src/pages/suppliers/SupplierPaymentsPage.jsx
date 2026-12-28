@@ -769,7 +769,12 @@ export const SupplierPaymentsPage = () => {
             </div>
           ) : historyLoading ? (
             <div className="p-4 sm:p-5">
-              <TableSkeleton rows={5} columns={5} />
+              <div className="hidden md:block">
+                <TableSkeleton rows={5} columns={5} />
+              </div>
+              <div className="md:hidden">
+                <LoadingState label="Loading payment history..." />
+              </div>
             </div>
           ) : payments.length === 0 ? (
             <div className="p-4 sm:p-5">

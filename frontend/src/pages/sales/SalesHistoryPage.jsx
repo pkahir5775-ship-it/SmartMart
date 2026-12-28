@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { AnimatePresence, MotionConfig, motion, useReducedMotion } from "motion/react";
 import {
@@ -22,6 +22,7 @@ import { NoticeBanner } from "../../components/common/NoticeBanner";
 import { PageBanner } from "../../components/common/PageHeader";
 import { PageTransition } from "../../components/motion/PageTransition";
 import { Pagination } from "../../components/common/Pagination";
+import { useDialogFocus } from "../../components/common/useDialogFocus";
 import { useDebounce } from "../../hooks/useDebounce";
 import { formatCurrency } from "../../utils/formatCurrency";
 import { formatDateTime } from "../../utils/formatDateTime";
@@ -54,6 +55,8 @@ export const SalesHistoryPage = () => {
   });
   // UI-only state: mobile filter bottom sheet
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const filtersSheetRef = useRef(null);
+  useDialogFocus(filtersOpen, filtersSheetRef, () => setFiltersOpen(false));
   const [downloadingSaleId, setDownloadingSaleId] = useState(null);
   const [invoiceDownloadError, setInvoiceDownloadError] = useState("");
 
@@ -354,7 +357,7 @@ export const SalesHistoryPage = () => {
           ) : loading ? (
             <>
               <div className="hidden lg:block">
-                <TableSkeleton rows={6} columns={8} />
+                <TableSkeleton rows={6} columns={9} />
               </div>
               <div className="lg:hidden">
                 <LoadingState label="Loading sales history..." />
@@ -592,6 +595,8 @@ export const SalesHistoryPage = () => {
                 onClick={() => setFiltersOpen(false)}
               />
               <motion.div
+                ref={filtersSheetRef}
+                tabIndex={-1}
                 key="filters-sheet"
                 role="dialog"
                 aria-modal="true"

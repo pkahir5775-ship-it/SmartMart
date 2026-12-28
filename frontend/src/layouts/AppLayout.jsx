@@ -600,7 +600,7 @@ export const AppLayout = () => {
           className={
             isPosWorkspace
               ? "min-h-dvh w-full flex-1 p-0"
-              : "mx-auto w-full max-w-[1600px] flex-1 p-3 pb-[max(1rem,env(safe-area-inset-bottom))] max-lg:pt-[calc(4.875rem+env(safe-area-inset-top))] sm:p-5 lg:p-6"
+              : "mx-auto w-full max-w-[1600px] flex-1 p-3 pt-[calc(4.875rem+env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] sm:p-5 sm:pt-[calc(5.25rem+env(safe-area-inset-top))] lg:p-6"
           }
         >
           <Outlet />

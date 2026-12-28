@@ -360,10 +360,11 @@ export const SuppliersPage = () => {
                       )}
                     </div>
                     <div className="mt-auto pt-3">
-                      <div className="grid grid-cols-2 gap-2 border-t border-neutral-100 pt-3 min-[400px]:grid-cols-3">
+                      <div className="grid grid-cols-3 gap-1.5 border-t border-neutral-100 pt-3 sm:gap-2">
                         <Button
                           variant="outline"
                           size="sm"
+                          className="px-2 text-[11px] sm:px-3 sm:text-xs"
                           onClick={() => setHistorySupplierId(sup._id)}
                         >
                           History
@@ -371,6 +372,7 @@ export const SuppliersPage = () => {
                         <Button
                           variant="outline"
                           size="sm"
+                          className="px-2 text-[11px] sm:px-3 sm:text-xs"
                           onClick={() => {
                             setEditingSupplier(sup);
                             setFormOpen(true);
@@ -381,6 +383,7 @@ export const SuppliersPage = () => {
                         <Button
                           variant="outline"
                           size="sm"
+                          className="px-1.5 text-[11px] sm:px-3 sm:text-xs"
                           onClick={() => setConfirmSupplier(sup)}
                         >
                           {sup.isActive ? "Deactivate" : "Activate"}

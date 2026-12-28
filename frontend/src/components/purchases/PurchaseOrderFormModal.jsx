@@ -298,7 +298,7 @@ const PurchaseOrderFormBody = ({
                     options={GST_OPTIONS}
                   />
                 </div>
-                <div className="col-span-1 flex items-center justify-end gap-2 self-end pb-0.5 md:col-span-1 md:pb-0">
+                <div className="col-span-1 flex items-center justify-end gap-2 self-end pb-1.5 md:col-span-1 md:pb-1">
                   <span className="text-xs font-bold text-content tabular-nums md:hidden">
                     {formatCurrency(computedLines[index]?.lineTotal || 0)}
                   </span>

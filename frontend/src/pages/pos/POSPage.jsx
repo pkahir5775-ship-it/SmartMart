@@ -691,7 +691,7 @@ export const POSPage = () => {
                     onClick={handleOpenFindProducts}
                     disabled={cartActionsDisabled}
                     aria-label="Find products"
-                    className="h-10 w-full shrink-0 gap-2 px-3 sm:w-auto sm:px-4"
+                    className="h-10 w-full shrink-0 gap-1.5 px-2.5 text-xs sm:w-auto sm:gap-2 sm:px-4"
                   >
                     <Search className="h-4 w-4" aria-hidden="true" />
                     <span className="truncate">Find Products</span>
@@ -873,10 +873,10 @@ export const POSPage = () => {
             title="Find Products"
             maxWidth="max-w-6xl"
             centered
-            dialogClassName="flex flex-col"
+            dialogClassName="flex h-[90dvh] max-h-[50rem] flex-col max-sm:h-dvh max-sm:max-h-dvh max-sm:rounded-none max-sm:border-0 max-sm:p-3"
           >
             <ProductSearchPanel
-              className="h-[calc(90dvh-7.5rem)] max-h-[46rem] min-h-[20rem]"
+              className="min-h-0 flex-1"
               search={search}
               onSearchChange={handleSearchChange}
               page={productPage}
@@ -903,6 +903,14 @@ export const POSPage = () => {
                 setCategoryFilter("");
                 setProductPage(1);
               }}
+              totals={totals}
+              onQuantityChange={handleQuantityChange}
+              onRemove={handleRemoveProduct}
+              onCheckout={() => {
+                setFindProductsOpen(false);
+                handleProceedToCheckout();
+              }}
+              checkoutDisabled={checkoutBlocked}
             />
           </Modal>
 

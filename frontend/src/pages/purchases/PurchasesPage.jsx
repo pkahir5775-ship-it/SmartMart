@@ -40,6 +40,7 @@ import { ErrorState } from "../../components/common/ErrorState";
 import { ConfirmDialog } from "../../components/common/ConfirmDialog";
 import { NoticeBanner } from "../../components/common/NoticeBanner";
 import { Pagination } from "../../components/common/Pagination";
+import { useDialogFocus } from "../../components/common/useDialogFocus";
 import { PoStatusBadge } from "../../components/purchases/PoStatusBadge";
 import { PurchaseOrderFormModal } from "../../components/purchases/PurchaseOrderFormModal";
 import { PurchaseOrderDetailModal } from "../../components/purchases/PurchaseOrderDetailModal";
@@ -140,6 +141,8 @@ export const PurchasesPage = () => {
 
   // UI-only state: mobile filter bottom sheet
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const filtersSheetRef = useRef(null);
+  useDialogFocus(filtersOpen, filtersSheetRef, () => setFiltersOpen(false));
 
   const debouncedPoSearch = useDebounce(poSearch, 300);
   const debouncedGrnSearch = useDebounce(grnSearch, 300);
@@ -1059,6 +1062,8 @@ export const PurchasesPage = () => {
                           onClick={() => setFiltersOpen(false)}
                         />
                         <motion.div
+                          ref={filtersSheetRef}
+                          tabIndex={-1}
                           key="filters-sheet"
                           role="dialog"
                           aria-modal="true"

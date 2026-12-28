@@ -12,7 +12,7 @@ import { Button } from "../../components/common/Button";
 import { ConfirmDialog } from "../../components/common/ConfirmDialog";
 import { EmptyState } from "../../components/common/EmptyState";
 import { Input } from "../../components/common/Input";
-import { TableSkeleton } from "../../components/common/LoadingState";
+import { LoadingState, TableSkeleton } from "../../components/common/LoadingState";
 import { NoticeBanner } from "../../components/common/NoticeBanner";
 import { Pagination } from "../../components/common/Pagination";
 import { PageBanner } from "../../components/common/PageHeader";
@@ -443,7 +443,14 @@ export const CouponsPage = () => {
           </div>
 
           {loading ? (
-            <TableSkeleton rows={5} columns={6} />
+            <>
+              <div className="hidden lg:block">
+                <TableSkeleton rows={5} columns={6} />
+              </div>
+              <div className="lg:hidden">
+                <LoadingState label="Loading coupons..." />
+              </div>
+            </>
           ) : coupons.length === 0 ? (
             <EmptyState
               title="No coupons found"
@@ -581,10 +588,11 @@ export const CouponsPage = () => {
                         Valid: {dateValue(coupon.startDate)} – {dateValue(coupon.expiryDate)}
                       </p>
                     </div>
-                    <div className="mt-3 grid grid-cols-2 gap-2 border-t border-neutral-100 pt-3 min-[380px]:grid-cols-3">
+                    <div className="mt-3 grid grid-cols-3 gap-1.5 border-t border-neutral-100 pt-3 sm:gap-2">
                       <Button
                         variant="outline"
                         size="sm"
+                        className="px-2 text-[11px] sm:px-3 sm:text-xs"
                         onClick={() => {
                           setEditingCoupon(coupon);
                           setForm(formFromCoupon(coupon));
@@ -596,6 +604,7 @@ export const CouponsPage = () => {
                       <Button
                         variant="outline"
                         size="sm"
+                        className="px-2 text-[11px] sm:px-3 sm:text-xs"
                         onClick={() => handleToggleStatus(coupon)}
                       >
                         {coupon.isActive ? "Disable" : "Enable"}
@@ -603,6 +612,7 @@ export const CouponsPage = () => {
                       <Button
                         variant="danger"
                         size="sm"
+                        className="px-2 text-[11px] sm:px-3 sm:text-xs"
                         onClick={() => setConfirmTarget(coupon)}
                       >
                         Delete

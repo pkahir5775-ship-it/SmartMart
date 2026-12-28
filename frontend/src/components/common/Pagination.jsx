@@ -133,7 +133,7 @@ export const Pagination = ({
 
   if (!totalPages || totalPages <= 1) {
     return (
-      <div ref={containerRef}>
+      <div ref={containerRef} className="w-full">
         {total > 0 ? (
           <p className="mt-4 text-xs text-content-muted" aria-live="polite">
             Showing {total} {total === 1 ? "item" : "items"}
@@ -144,22 +144,22 @@ export const Pagination = ({
   }
 
   return (
-    <div ref={containerRef}>
+    <div ref={containerRef} className="w-full">
       <nav
         aria-label="Pagination"
-        className="mt-4 flex min-w-0 flex-col items-center justify-between gap-3 border-t border-neutral-100 pt-4 sm:flex-row"
+        className="mt-3 flex w-full min-w-0 flex-col items-center justify-between gap-2 border-t border-neutral-100 pt-3 sm:mt-4 sm:flex-row sm:gap-3 sm:pt-4"
       >
-        <p className="text-xs text-content-muted tabular-nums" aria-live="polite">
+        <p className="text-[11px] text-content-muted tabular-nums sm:text-xs" aria-live="polite">
           Page <span className="font-semibold text-neutral-700">{page}</span> of{" "}
           <span className="font-semibold text-neutral-700">{totalPages}</span> (
           {total} total)
         </p>
 
-        <div className="flex flex-wrap items-center justify-center gap-1 sm:gap-1.5">
+        <div className="flex max-w-full flex-nowrap items-center justify-center gap-1 overflow-x-auto no-scrollbar sm:gap-1.5">
           <Button
             variant="outline"
             size="sm"
-            className="px-2.5 sm:px-3"
+            className="h-8 min-w-8 shrink-0 px-1.5 text-[11px] sm:h-9 sm:min-w-9 sm:px-3 sm:text-xs [&>svg]:h-3.5 [&>svg]:w-3.5 sm:[&>svg]:h-4 sm:[&>svg]:w-4"
             disabled={disabled || page <= 1}
             onClick={() => onPageChange(page - 1)}
             aria-label="Previous page"
@@ -174,7 +174,7 @@ export const Pagination = ({
                 key={number}
                 variant={page === number ? "primary" : "outline"}
                 size="sm"
-                className="min-w-8 px-1.5 sm:min-w-9 sm:px-2"
+                className="h-8 min-w-7 shrink-0 px-1.5 text-[11px] tabular-nums sm:h-9 sm:min-w-9 sm:px-2 sm:text-xs"
                 disabled={disabled || page === number}
                 aria-label={`Go to page ${number}`}
                 aria-current={page === number ? "page" : undefined}
@@ -186,7 +186,7 @@ export const Pagination = ({
               <span
                 key={`${number}-${index}`}
                 aria-hidden="true"
-                className="px-0.5 text-sm text-content-muted sm:px-1"
+                className="shrink-0 px-0.5 text-xs text-content-muted sm:px-1 sm:text-sm"
               >
                 …
               </span>
@@ -196,7 +196,7 @@ export const Pagination = ({
           <Button
             variant="outline"
             size="sm"
-            className="px-2.5 sm:px-3"
+            className="h-8 min-w-8 shrink-0 px-1.5 text-[11px] sm:h-9 sm:min-w-9 sm:px-3 sm:text-xs [&>svg]:h-3.5 [&>svg]:w-3.5 sm:[&>svg]:h-4 sm:[&>svg]:w-4"
             disabled={disabled || page >= totalPages}
             onClick={() => onPageChange(page + 1)}
             aria-label="Next page"

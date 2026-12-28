@@ -138,6 +138,7 @@ export const SaleDetailsPage = () => {
                     className="no-print"
                   >
                     <Button
+                      variant="outline"
                       onClick={handleDownloadInvoice}
                       disabled={downloadingInvoice}
                       aria-label="Download invoice PDF"

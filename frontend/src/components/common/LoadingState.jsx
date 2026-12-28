@@ -41,28 +41,30 @@ export const DashboardSkeleton = ({ cards = 4 }) => (
 
 export const TableSkeleton = ({ rows = 6, columns = 5 }) => (
   <div aria-hidden="true" className="sm-table-wrap">
-    <div className="border-b border-outline bg-surface-muted px-4 py-3">
-      <div className="grid gap-4" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
-        {Array.from({ length: columns }).map((_, idx) => (
-          <div key={idx} className="sm-shimmer h-3 w-20 rounded-md" />
-        ))}
-      </div>
-    </div>
-    <div className="divide-y divide-neutral-100">
-      {Array.from({ length: rows }).map((_, rowIdx) => (
-        <div
-          key={rowIdx}
-          className="grid items-center gap-4 px-4 py-3.5"
-          style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
-        >
-          {Array.from({ length: columns }).map((_, colIdx) => (
-            <div
-              key={colIdx}
-              className={`sm-shimmer h-3.5 rounded-md ${colIdx === 0 ? "w-3/4" : "w-2/3"}`}
-            />
+    <div className="min-w-[560px] md:min-w-0">
+      <div className="border-b border-outline bg-surface-muted px-4 py-3">
+        <div className="grid gap-4" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
+          {Array.from({ length: columns }).map((_, idx) => (
+            <div key={idx} className="sm-shimmer h-3 w-full max-w-20 rounded-md" />
           ))}
         </div>
-      ))}
+      </div>
+      <div className="divide-y divide-neutral-100">
+        {Array.from({ length: rows }).map((_, rowIdx) => (
+          <div
+            key={rowIdx}
+            className="grid items-center gap-4 px-4 py-3.5"
+            style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
+          >
+            {Array.from({ length: columns }).map((_, colIdx) => (
+              <div
+                key={colIdx}
+                className={`sm-shimmer h-3.5 rounded-md ${colIdx === 0 ? "w-3/4" : "w-2/3"}`}
+              />
+            ))}
+          </div>
+        ))}
+      </div>
     </div>
   </div>
 );

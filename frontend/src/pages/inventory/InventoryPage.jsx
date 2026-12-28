@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { AnimatePresence, MotionConfig, motion, useReducedMotion } from "motion/react";
 import {
@@ -36,6 +36,7 @@ import { EmptyState } from "../../components/common/EmptyState";
 import { ErrorState } from "../../components/common/ErrorState";
 import { NoticeBanner } from "../../components/common/NoticeBanner";
 import { Pagination } from "../../components/common/Pagination";
+import { useDialogFocus } from "../../components/common/useDialogFocus";
 import { DashboardStatCard } from "../../components/dashboard/DashboardStatCard";
 import { StockStatusBadge } from "../../components/inventory/StockStatusBadge";
 import { StockAdjustmentModal } from "../../components/inventory/StockAdjustmentModal";
@@ -116,6 +117,8 @@ export const InventoryPage = () => {
 
   // UI-only state: mobile filter bottom sheet
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const filtersSheetRef = useRef(null);
+  useDialogFocus(filtersOpen, filtersSheetRef, () => setFiltersOpen(false));
 
   const debouncedSearch = useDebounce(search, 300);
   const notificationTarget = location.state?.notificationTarget;
@@ -1009,6 +1012,8 @@ export const InventoryPage = () => {
                           onClick={() => setFiltersOpen(false)}
                         />
                         <motion.div
+                          ref={filtersSheetRef}
+                          tabIndex={-1}
                           key="filters-sheet"
                           role="dialog"
                           aria-modal="true"

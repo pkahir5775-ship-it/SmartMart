@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, MotionConfig, motion, useReducedMotion } from "motion/react";
 import {
   Barcode,
@@ -37,6 +37,7 @@ import { ConfirmDialog } from "../../components/common/ConfirmDialog";
 import { NoticeBanner } from "../../components/common/NoticeBanner";
 import { SafeProductImage } from "../../components/products/SafeProductImage";
 import { Pagination } from "../../components/common/Pagination";
+import { useDialogFocus } from "../../components/common/useDialogFocus";
 import { ProductFormModal } from "../../components/products/ProductFormModal";
 import { ProductDetailModal } from "../../components/products/ProductDetailModal";
 import { DASHBOARD_EVENTS } from "../../constants/dashboardEvents";
@@ -79,6 +80,8 @@ export const ProductsPage = () => {
 
   // UI-only state: mobile filter bottom sheet
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const filtersSheetRef = useRef(null);
+  useDialogFocus(filtersOpen, filtersSheetRef, () => setFiltersOpen(false));
 
   const activeFilterCount = [
     search.trim().length > 0,
@@ -203,16 +206,6 @@ export const ProductsPage = () => {
       active = false;
     };
   }, [debouncedSearch, categoryFilter, statusFilter, sortOption, page, refreshKey]);
-
-  // UI-only: close the filter sheet with Escape
-  useEffect(() => {
-    if (!filtersOpen) return undefined;
-    const onKey = (e) => {
-      if (e.key === "Escape") setFiltersOpen(false);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [filtersOpen]);
 
   const handleOpenAdd = () => {
     setEditingProduct(null);
@@ -503,7 +496,7 @@ export const ProductsPage = () => {
             {loading ? (
               <>
                 <div className="hidden lg:block">
-                  <TableSkeleton rows={6} columns={8} />
+                  <TableSkeleton rows={6} columns={9} />
                 </div>
                 <div className="lg:hidden">
                   <LoadingState label="Loading products..." />
@@ -775,6 +768,8 @@ export const ProductsPage = () => {
                 onClick={() => setFiltersOpen(false)}
               />
               <motion.div
+                ref={filtersSheetRef}
+                tabIndex={-1}
                 key="filters-sheet"
                 role="dialog"
                 aria-modal="true"

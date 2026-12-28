@@ -285,12 +285,12 @@ export const LoginPage = () => {
       {mode === "login" && (
         <motion.div
           {...revealMotion(0.2, reducedMotion)}
-          className="mt-5 flex items-center justify-center gap-1.5 rounded-xl border border-outline/80 bg-surface-muted/80 px-4 py-3 text-center text-[13px] text-neutral-600"
+          className="mt-5 flex flex-wrap items-center justify-center gap-x-1.5 gap-y-1 rounded-xl border border-outline/80 bg-surface-muted/80 px-4 py-3 text-center text-[13px] text-neutral-600"
         >
           <span>Need a staff account?</span>
           <Link
             to="/signup"
-            className="group inline-flex items-center gap-1 rounded font-semibold text-primary-700 transition-colors hover:text-primary-800 hover:underline underline-offset-4 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+            className="group inline-flex items-center gap-1 whitespace-nowrap rounded font-semibold text-primary-700 transition-colors hover:text-primary-800 hover:underline underline-offset-4 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
           >
             Request access
             <ArrowRight

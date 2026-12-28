@@ -373,7 +373,14 @@ export const AuditLogsPage = () => {
             onRetry={() => setRefreshKey((current) => current + 1)}
           />
         ) : loading ? (
-          <TableSkeleton rows={6} columns={7} />
+          <>
+            <div className="hidden lg:block">
+              <TableSkeleton rows={6} columns={7} />
+            </div>
+            <div className="lg:hidden">
+              <LoadingState label="Loading audit logs..." />
+            </div>
+          </>
         ) : logs.length === 0 ? (
           <EmptyState
             title="No audit activity found"

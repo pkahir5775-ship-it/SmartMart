@@ -65,6 +65,7 @@ import { EmptyState } from "../../components/common/EmptyState";
 import { ErrorState } from "../../components/common/ErrorState";
 import {
   DashboardSkeleton,
+  LoadingState,
   TableSkeleton,
 } from "../../components/common/LoadingState";
 import { Modal } from "../../components/common/Modal";
@@ -2178,7 +2179,12 @@ export const ProfitLossPage = () => {
                     className="px-4 py-4 sm:px-5"
                     aria-label="Loading expenses"
                   >
-                    <TableSkeleton rows={4} columns={6} />
+                    <div className="hidden lg:block">
+                      <TableSkeleton rows={4} columns={6} />
+                    </div>
+                    <div className="lg:hidden">
+                      <LoadingState label="Loading expenses..." />
+                    </div>
                   </div>
                 ) : expenses.length === 0 ? (
                   <div className="px-4 py-4 sm:px-5">
@@ -2265,7 +2271,7 @@ export const ProfitLossPage = () => {
                           <col className="w-28" />
                           <col className="w-28" />
                           <col className="w-32" />
-                          <col className="w-20" />
+                          <col className="w-28" />
                         </colgroup>
                         <thead>
                           <tr>

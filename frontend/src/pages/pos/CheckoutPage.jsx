@@ -34,6 +34,7 @@ import { Button } from "../../components/common/Button";
 import { EmptyState } from "../../components/common/EmptyState";
 import { Input } from "../../components/common/Input";
 import { Modal } from "../../components/common/Modal";
+import { useDialogFocus } from "../../components/common/useDialogFocus";
 import { NoticeBanner } from "../../components/common/NoticeBanner";
 import { PageHeader } from "../../components/common/PageHeader";
 import { PageTransition } from "../../components/motion/PageTransition";
@@ -177,6 +178,8 @@ export const CheckoutPage = ({ isModal = false, onClose }) => {
   const [pendingRazorpayVerification, setPendingRazorpayVerification] =
     useState(null);
   const checkoutInFlightRef = useRef(false);
+  const availableCouponsDialogRef = useRef(null);
+  const customerDialogRef = useRef(null);
   const couponValidationRequestRef = useRef(0);
   const lastCouponValidationRefreshKeyRef = useRef(0);
   const lastCartInventoryRefreshKeyRef = useRef(0);
@@ -565,7 +568,7 @@ export const CheckoutPage = ({ isModal = false, onClose }) => {
     setCustomerDraft(null);
   };
 
-  const cancelCustomerModal = () => {
+  const cancelCustomerModal = useCallback(() => {
     if (!customerDraft) return;
     setSelectedCustomer(customerDraft.selectedCustomer);
     setCustomerName(customerDraft.customerName);
@@ -574,7 +577,12 @@ export const CheckoutPage = ({ isModal = false, onClose }) => {
     setNotes(customerDraft.notes);
     setMobileError(customerDraft.mobileError);
     setCustomerDraft(null);
-  };
+  }, [customerDraft]);
+
+  useDialogFocus(availableCouponsOpen, availableCouponsDialogRef, () =>
+    setAvailableCouponsOpen(false),
+  );
+  useDialogFocus(Boolean(customerDraft), customerDialogRef, cancelCustomerModal);
 
   const handleApplyCoupon = async (codeToApply = couponCode) => {
     const code = codeToApply.trim().toUpperCase();
@@ -1354,6 +1362,8 @@ export const CheckoutPage = ({ isModal = false, onClose }) => {
                     }}
                   >
                     <motion.div
+                      ref={availableCouponsDialogRef}
+                      tabIndex={-1}
                       initial={{ opacity: 0, y: 24, scale: 0.98 }}
                       animate={{ opacity: 1, y: 0, scale: 1 }}
                       exit={{ opacity: 0, y: 24, scale: 0.98 }}
@@ -1554,11 +1564,15 @@ export const CheckoutPage = ({ isModal = false, onClose }) => {
                     animate={{ opacity: 1 }}
                     exit={{ opacity: 0 }}
                     className="fixed inset-0 z-50 flex items-end justify-center bg-neutral-900/45 backdrop-blur-[2px] sm:items-center sm:p-4"
-                    onKeyDown={(event) => {
-                      if (event.key === "Escape") cancelCustomerModal();
+                    onMouseDown={(event) => {
+                      if (!checkingOut && event.target === event.currentTarget) {
+                        cancelCustomerModal();
+                      }
                     }}
                   >
                     <motion.div
+                      ref={customerDialogRef}
+                      tabIndex={-1}
                       initial={{ opacity: 0, y: 24, scale: 0.98 }}
                       animate={{ opacity: 1, y: 0, scale: 1 }}
                       exit={{ opacity: 0, y: 24, scale: 0.98 }}
@@ -1725,6 +1739,7 @@ export const CheckoutPage = ({ isModal = false, onClose }) => {
                         <Button
                           variant="outline"
                           onClick={cancelCustomerModal}
+                          disabled={checkingOut}
                           className={PRESS}
                         >
                           Cancel
@@ -1745,35 +1760,6 @@ export const CheckoutPage = ({ isModal = false, onClose }) => {
                 )}
               </AnimatePresence>
 
-              {/* Payment Method Placeholder */}
-              <motion.section
-                {...revealMotion(0.14)}
-                className="shrink-0 rounded-card border border-outline bg-surface p-3.5 shadow-card sm:p-4"
-              >
-                <div className="flex items-center justify-between gap-3">
-                  <div className="flex min-w-0 items-start gap-3">
-                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-control bg-primary-50 text-primary-700">
-                      <Wallet className="h-4.5 w-4.5" />
-                    </div>
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <h2 className="text-sm font-semibold text-content sm:text-base">
-                          Payment Method
-                        </h2>
-                        <Badge tone="info">Coming Soon</Badge>
-                      </div>
-                      <p className="mt-0.5 text-sm text-neutral-600">
-                        Payment Methods will be available soon.
-                      </p>
-                      <p className="mt-0.5 text-xs text-content-muted">
-                        You can complete checkout now; the sale will be saved as
-                        an unpaid walk-in transaction.
-                      </p>
-                    </div>
-                  </div>
-                  <CreditCard className="hidden h-6 w-6 shrink-0 text-primary-300 sm:block" />
-                </div>
-              </motion.section>
             </div>
 
             {/* Right Column: Bill summary (scrolls) + pinned total & action */}

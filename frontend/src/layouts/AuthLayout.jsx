@@ -81,7 +81,9 @@ export const AuthLayout = () => {
               Modern retail operations, simplified.
             </h1>
             <p className="max-w-md text-[13.5px] leading-relaxed text-primary-100/90 xl:text-sm">
-              Sign in with your assigned store credentials to access billing, stock management, or store administration.
+              {isSignup
+                ? "Request a Cashier or Store Manager account to get started once approved by your Store Admin."
+                : "Sign in with your assigned store credentials to access billing, stock management, or store administration."}
             </p>
           </div>
 

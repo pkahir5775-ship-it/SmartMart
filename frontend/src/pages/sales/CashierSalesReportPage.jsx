@@ -305,7 +305,12 @@ export const CashierSalesReportPage = () => {
         ) : cashiersLoading ? (
           <div className="space-y-5">
             <DashboardSkeleton cards={3} />
-            <TableSkeleton rows={5} columns={6} />
+            <div className="hidden md:block">
+              <TableSkeleton rows={5} columns={6} />
+            </div>
+            <div className="md:hidden">
+              <LoadingState label="Loading cashier sales..." />
+            </div>
           </div>
         ) : (
           <>

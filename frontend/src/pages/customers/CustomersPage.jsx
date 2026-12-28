@@ -312,10 +312,11 @@ export const CustomersPage = () => {
                     <p className="mt-2 text-xs font-medium text-warning-700 tabular-nums">
                       {Number(customer.loyaltyPointsBalance) || 0} loyalty points
                     </p>
-                    <div className="mt-3 grid grid-cols-2 gap-2 border-t border-neutral-100 pt-3 min-[380px]:grid-cols-3">
+                    <div className="mt-3 grid grid-cols-3 gap-1.5 border-t border-neutral-100 pt-3 sm:gap-2">
                       <Button
                         variant="outline"
                         size="sm"
+                        className="px-2 text-[11px] sm:px-3 sm:text-xs"
                         onClick={() => setHistoryCustomerId(customer._id)}
                       >
                         History
@@ -323,6 +324,7 @@ export const CustomersPage = () => {
                       <Button
                         variant="outline"
                         size="sm"
+                        className="px-2 text-[11px] sm:px-3 sm:text-xs"
                         onClick={() => {
                           setEditingCustomer(customer);
                           setFormOpen(true);
@@ -333,6 +335,11 @@ export const CustomersPage = () => {
                       <Button
                         variant="outline"
                         size="sm"
+                        className={`px-2 text-[11px] sm:px-3 sm:text-xs ${
+                          customer.isActive
+                            ? "text-danger-700 hover:border-danger-200 hover:bg-danger-50 hover:text-danger-800"
+                            : "text-success-700 hover:border-success-200 hover:bg-success-50 hover:text-success-800"
+                        }`}
                         onClick={() => setConfirmCustomer(customer)}
                       >
                         {customer.isActive ? "Delete" : "Restore"}

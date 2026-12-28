@@ -16,6 +16,7 @@ import { EmptyState } from "../../components/common/EmptyState";
 import { ErrorState } from "../../components/common/ErrorState";
 import {
   DashboardSkeleton,
+  LoadingState,
   TableSkeleton,
 } from "../../components/common/LoadingState";
 import { NoticeBanner } from "../../components/common/NoticeBanner";
@@ -421,7 +422,12 @@ export const GstReportPage = () => {
         ) : loading ? (
           <div className="space-y-5">
             <DashboardSkeleton cards={3} />
-            <TableSkeleton rows={6} columns={6} />
+            <div className="hidden xl:block">
+              <TableSkeleton rows={6} columns={6} />
+            </div>
+            <div className="xl:hidden">
+              <LoadingState label="Loading GST report..." />
+            </div>
           </div>
         ) : !report ? (
           <ErrorState

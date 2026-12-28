@@ -7,6 +7,7 @@ export const Modal = ({
   isOpen,
   onClose,
   title,
+  subtitle,
   children,
   maxWidth = "max-w-lg",
   centered = false,
@@ -52,13 +53,20 @@ export const Modal = ({
                 : "no-scrollbar overflow-y-auto rounded-t-2xl sm:rounded-panel"
             } ${dialogClassName}`}
           >
-            <div className="mb-4 flex shrink-0 items-center justify-between gap-3 border-b border-neutral-100 pb-3.5">
-              <h2
-                id={titleId}
-                className="min-w-0 break-words text-base font-semibold tracking-tight text-content sm:text-lg"
-              >
-                {title}
-              </h2>
+            <div className="mb-4 flex shrink-0 items-start justify-between gap-3 border-b border-neutral-100 pb-3.5">
+              <div className="min-w-0">
+                <h2
+                  id={titleId}
+                  className="min-w-0 break-words text-base font-semibold tracking-tight text-content sm:text-lg"
+                >
+                  {title}
+                </h2>
+                {subtitle && (
+                  <p className="mt-0.5 break-words text-xs leading-relaxed text-content-muted sm:text-sm">
+                    {subtitle}
+                  </p>
+                )}
+              </div>
               <button
                 type="button"
                 onClick={onClose}

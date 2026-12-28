@@ -511,7 +511,14 @@ export const CouponRedemptionsPage = () => {
             onRetry={() => setRefreshKey((current) => current + 1)}
           />
         ) : historyLoading ? (
-          <TableSkeleton rows={6} columns={7} />
+          <>
+            <div className="hidden lg:block">
+              <TableSkeleton rows={6} columns={7} />
+            </div>
+            <div className="lg:hidden">
+              <LoadingState label="Loading coupon redemptions..." />
+            </div>
+          </>
         ) : redemptions.length === 0 ? (
           <EmptyState
             title="No coupon redemptions found"

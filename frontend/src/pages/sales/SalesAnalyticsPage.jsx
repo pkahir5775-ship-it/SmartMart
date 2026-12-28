@@ -35,6 +35,7 @@ import { EmptyState } from "../../components/common/EmptyState";
 import { ErrorState } from "../../components/common/ErrorState";
 import {
   DashboardSkeleton,
+  LoadingState,
   TableSkeleton,
 } from "../../components/common/LoadingState";
 import { PageBanner } from "../../components/common/PageHeader";
@@ -716,9 +717,12 @@ export const SalesAnalyticsPage = () => {
           ) : reportLoading ? (
             <div className="space-y-5">
               <DashboardSkeleton cards={6} />
-              <div className="grid grid-cols-1 gap-4 sm:gap-6 xl:grid-cols-2">
+              <div className="hidden grid-cols-1 gap-4 sm:gap-6 xl:grid xl:grid-cols-2">
                 <TableSkeleton rows={5} columns={4} />
                 <TableSkeleton rows={5} columns={3} />
+              </div>
+              <div className="xl:hidden">
+                <LoadingState label="Loading sales analytics..." />
               </div>
             </div>
           ) : !report ? (

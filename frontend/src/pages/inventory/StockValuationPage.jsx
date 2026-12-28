@@ -23,6 +23,7 @@ import { EmptyState } from "../../components/common/EmptyState";
 import { ErrorState } from "../../components/common/ErrorState";
 import {
   DashboardSkeleton,
+  LoadingState,
   TableSkeleton,
 } from "../../components/common/LoadingState";
 import { NoticeBanner } from "../../components/common/NoticeBanner";
@@ -449,7 +450,12 @@ export const StockValuationPage = () => {
         {loading ? (
           <div className="space-y-5" aria-label="Calculating stock valuation...">
             <DashboardSkeleton cards={6} />
-            <TableSkeleton rows={6} columns={8} />
+            <div className="hidden lg:block">
+              <TableSkeleton rows={6} columns={9} />
+            </div>
+            <div className="lg:hidden">
+              <LoadingState label="Calculating stock valuation..." />
+            </div>
           </div>
         ) : error ? (
           <ErrorState
@@ -546,7 +552,7 @@ export const StockValuationPage = () => {
               ) : (
                 <>
                   {/* Desktop table (scroll container for the sticky header) */}
-                  <div className="hidden max-h-[70vh] overflow-auto lg:block">
+                  <div className="sm-table-wrap hidden max-h-[70vh] overflow-auto lg:block">
                     <table className="sm-table min-w-[1050px] text-xs">
                       <thead>
                         <tr>
@@ -725,7 +731,7 @@ export const StockValuationPage = () => {
                 <>
                   {/* Desktop table (scroll container for the sticky header) */}
                   <div
-                    className="hidden max-h-[70vh] overflow-auto lg:block"
+                    className="sm-table-wrap hidden max-h-[70vh] overflow-auto lg:block"
                   >
                     <table className="sm-table min-w-[1000px] text-xs">
                       <thead>

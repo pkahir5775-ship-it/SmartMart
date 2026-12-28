@@ -24,6 +24,7 @@ import { EmptyState } from "../../components/common/EmptyState";
 import { ErrorState } from "../../components/common/ErrorState";
 import {
   DashboardSkeleton,
+  LoadingState,
   TableSkeleton
 } from "../../components/common/LoadingState";
 import { PageBanner } from "../../components/common/PageHeader";
@@ -438,7 +439,12 @@ export const SalesReturnsPage = () => {
           ) : loading ? (
             <div className="space-y-5">
               <DashboardSkeleton cards={3} />
-              <TableSkeleton rows={5} columns={4} />
+              <div className="hidden md:block">
+                <TableSkeleton rows={5} columns={4} />
+              </div>
+              <div className="md:hidden">
+                <LoadingState label="Loading sales returns..." />
+              </div>
             </div>
           ) : invalidDateRange ? null : returns.length === 0 ? (
             <EmptyState
