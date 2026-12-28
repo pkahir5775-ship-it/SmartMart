@@ -1,5 +1,7 @@
-import { useState } from "react";
-import { Loader2, Plus, Trash2 } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Loader2, Plus, Search, Trash2, X } from "lucide-react";
+import { getProducts } from "../../api/product.api";
+import { useDebounce } from "../../hooks/useDebounce";
 import { formatCurrency } from "../../utils/formatCurrency";
 import { Modal } from "../common/Modal";
 import { Input } from "../common/Input";
@@ -15,6 +17,7 @@ const GST_OPTIONS = [
   { value: "28", label: "28%" }
 ];
 
+const PRODUCT_SEARCH_LIMIT = 8;
 const round2 = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
 
 const buildEmptyLine = (products) => {
@@ -65,12 +68,155 @@ const PurchaseOrderFormBody = ({
     getInitialState(initialPo, suppliers, products)
   );
   const [errors, setErrors] = useState("");
+  const [productSearch, setProductSearch] = useState("");
+  const [searchResults, setSearchResults] = useState([]);
+  const [searchLoading, setSearchLoading] = useState(false);
+  const [searchError, setSearchError] = useState("");
+  const [searchNotice, setSearchNotice] = useState("");
+  const [searchedProducts, setSearchedProducts] = useState(() => new Map());
+  const [focusTarget, setFocusTarget] = useState(null);
+  const [highlightedProductId, setHighlightedProductId] = useState(null);
+  const searchRequestRef = useRef(null);
+  const quantityInputRefs = useRef(new Map());
+  const debouncedSearch = useDebounce(productSearch, 300).trim();
 
   const activeSuppliers = suppliers.filter(
     (s) => s.isActive || s._id === form.supplierId
   );
 
-  const productMap = new Map(products.map((p) => [p._id, p]));
+  const productMap = useMemo(() => {
+    const map = new Map(products.map((product) => [product._id, product]));
+    for (const [productId, product] of searchedProducts) {
+      map.set(productId, product);
+    }
+    return map;
+  }, [products, searchedProducts]);
+  const availableProducts = useMemo(
+    () => [...productMap.values()],
+    [productMap]
+  );
+
+  useEffect(() => {
+    if (!debouncedSearch) return undefined;
+
+    let active = true;
+    const controller = new AbortController();
+    searchRequestRef.current = controller;
+
+    getProducts(
+      {
+        search: debouncedSearch,
+        isActive: "true",
+        page: 1,
+        limit: PRODUCT_SEARCH_LIMIT,
+        sortBy: "name",
+        sortOrder: "asc"
+      },
+      { signal: controller.signal }
+    )
+      .then((response) => {
+        if (!active || controller.signal.aborted) return;
+        const resultProducts = response?.data?.products;
+        setSearchResults(Array.isArray(resultProducts) ? resultProducts : []);
+      })
+      .catch((error) => {
+        if (!active || controller.signal.aborted) return;
+        setSearchResults([]);
+        setSearchError(error.message || "Unable to search products.");
+      })
+      .finally(() => {
+        if (active && searchRequestRef.current === controller) {
+          searchRequestRef.current = null;
+          setSearchLoading(false);
+        }
+      });
+
+    return () => {
+      active = false;
+      controller.abort();
+      if (searchRequestRef.current === controller) {
+        searchRequestRef.current = null;
+      }
+    };
+  }, [debouncedSearch]);
+
+  useEffect(() => {
+    if (!focusTarget) return undefined;
+
+    const input = quantityInputRefs.current.get(focusTarget.productId);
+    if (!input) return undefined;
+
+    input.scrollIntoView?.({ block: "nearest", behavior: "auto" });
+    input.focus({ preventScroll: true });
+    setHighlightedProductId(focusTarget.productId);
+    const timer = window.setTimeout(() => {
+      setHighlightedProductId((current) =>
+        current === focusTarget.productId ? null : current
+      );
+    }, 1400);
+
+    return () => window.clearTimeout(timer);
+  }, [focusTarget]);
+
+  const handleProductSearchChange = (event) => {
+    const value = event.target.value;
+    searchRequestRef.current?.abort();
+    searchRequestRef.current = null;
+    setProductSearch(value);
+    setSearchResults([]);
+    setSearchError("");
+    setSearchNotice("");
+    setSearchLoading(Boolean(value.trim()));
+  };
+
+  const clearProductSearch = () => {
+    searchRequestRef.current?.abort();
+    searchRequestRef.current = null;
+    setProductSearch("");
+    setSearchResults([]);
+    setSearchError("");
+    setSearchNotice("");
+    setSearchLoading(false);
+  };
+
+  const focusProductQuantity = (productId) => {
+    setFocusTarget({ productId });
+  };
+
+  const addSearchProduct = (product) => {
+    const existingLine = form.items.find(
+      (item) => item.productId === product._id
+    );
+    setErrors("");
+
+    if (existingLine) {
+      setSearchNotice(
+        `${product.name} is already in this purchase order. Update its quantity on the highlighted line.`
+      );
+      focusProductQuantity(product._id);
+      return;
+    }
+
+    setSearchedProducts((current) => {
+      const next = new Map(current);
+      next.set(product._id, product);
+      return next;
+    });
+    setForm((current) => ({
+      ...current,
+      items: [
+        ...current.items,
+        {
+          productId: product._id,
+          quantityOrdered: "1",
+          unitCost: String(product.costPrice ?? 0),
+          taxRate: String(product.gstRate ?? 0)
+        }
+      ]
+    }));
+    setSearchNotice(`${product.name} added. Set the order quantity below.`);
+    focusProductQuantity(product._id);
+  };
 
   const updateLine = (index, field, value) => {
     setForm((prev) => {
@@ -92,8 +238,10 @@ const PurchaseOrderFormBody = ({
   };
 
   const addLine = () => {
-    const used = new Set(form.items.map((i) => i.productId));
-    const nextProduct = products.find((p) => !used.has(p._id)) || products[0];
+    const used = new Set(form.items.map((item) => item.productId));
+    const nextProduct =
+      availableProducts.find((product) => !used.has(product._id)) ||
+      availableProducts[0];
     if (!nextProduct) return;
 
     setForm((prev) => ({
@@ -200,9 +348,9 @@ const PurchaseOrderFormBody = ({
     label: s.companyName ? `${s.name} (${s.companyName})` : s.name
   }));
 
-  const productOptions = products.map((p) => ({
-    value: p._id,
-    label: `${p.name} (${p.sku})`
+  const productOptions = availableProducts.map((product) => ({
+    value: product._id,
+    label: `${product.name} (${product.sku})`
   }));
 
   return (
@@ -242,23 +390,132 @@ const PurchaseOrderFormBody = ({
             variant="outline"
             size="sm"
             onClick={addLine}
-            disabled={products.length === 0}
+            disabled={availableProducts.length === 0}
           >
             <Plus className="h-3.5 w-3.5" />
             Add Item
           </Button>
         </div>
 
-        {products.length === 0 ? (
+        {!isEditing && (
+          <div className="space-y-2">
+            <Input
+              id="poProductSearch"
+              label="Find products to add"
+              icon={Search}
+              type="search"
+              autoComplete="off"
+              placeholder="Search by name, SKU, or barcode..."
+              value={productSearch}
+              onChange={handleProductSearchChange}
+              rightElement={
+                productSearch ? (
+                  <button
+                    type="button"
+                    onClick={clearProductSearch}
+                    aria-label="Clear product search"
+                    className="inline-flex h-7 w-7 items-center justify-center rounded-full text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-content focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                ) : null
+              }
+            />
+
+            <div
+              className="min-h-5 text-xs text-content-muted"
+              aria-live="polite"
+            >
+              {searchLoading ? (
+                <span className="inline-flex items-center gap-1.5 text-primary-700">
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  Searching products...
+                </span>
+              ) : searchError ? (
+                <span role="alert" className="text-danger-700">
+                  {searchError}
+                </span>
+              ) : searchNotice ? (
+                <span>{searchNotice}</span>
+              ) : !productSearch.trim() ? (
+                <span>Search across product names, SKUs, and barcodes.</span>
+              ) : searchResults.length === 0 ? (
+                <span>No products match “{productSearch.trim()}”.</span>
+              ) : null}
+            </div>
+
+            {searchResults.length > 0 && (
+              <ul
+                className="max-h-60 overflow-y-auto overscroll-contain rounded-card border border-outline bg-surface divide-y divide-neutral-100"
+                aria-label="Product search results"
+              >
+                {searchResults.map((product) => {
+                  const alreadyAdded = form.items.some(
+                    (item) => item.productId === product._id
+                  );
+                  return (
+                    <li key={product._id}>
+                      <button
+                        type="button"
+                        onClick={() => addSearchProduct(product)}
+                        disabled={submitting}
+                        aria-label={
+                          alreadyAdded
+                            ? `Focus existing ${product.name} purchase order line`
+                            : `Add ${product.name} to purchase order`
+                        }
+                        className="flex w-full min-w-0 items-center justify-between gap-3 px-3 py-2.5 text-left transition-colors hover:bg-primary-50/70 focus-visible:bg-primary-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-500 disabled:cursor-not-allowed disabled:opacity-60"
+                      >
+                        <span className="min-w-0">
+                          <span className="block truncate text-sm font-medium text-content">
+                            {product.name}
+                          </span>
+                          <span className="mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-content-muted">
+                            <span>SKU: {product.sku || "—"}</span>
+                            <span>Barcode: {product.barcode || "—"}</span>
+                            <span>
+                              Current stock: {product.totalStock ?? "—"}
+                            </span>
+                            <span>
+                              Purchase price:{" "}
+                              {formatCurrency(Number(product.costPrice) || 0)}
+                            </span>
+                          </span>
+                        </span>
+                        <span
+                          className={`shrink-0 rounded-full px-2 py-1 text-[10px] font-semibold ${
+                            alreadyAdded
+                              ? "bg-success-50 text-success-700"
+                              : "bg-primary-50 text-primary-700"
+                          }`}
+                        >
+                          {alreadyAdded ? "In order" : "Add"}
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+        )}
+
+        {form.items.length === 0 ? (
           <p className="rounded-card border border-dashed border-outline py-5 text-center text-xs text-content-muted">
-            No products available yet. Create products first before placing a purchase order.
+            {availableProducts.length === 0
+              ? "Search above to add products to this purchase order."
+              : "Add a product to start this purchase order."}
           </p>
         ) : (
           <div className="space-y-2.5">
             {form.items.map((line, index) => (
               <div
                 key={index}
-                className="grid grid-cols-2 gap-2.5 rounded-card border border-outline bg-surface-muted/70 p-3 md:grid-cols-12 md:items-end"
+                className={`grid grid-cols-2 gap-2.5 rounded-card border p-3 transition-colors md:grid-cols-12 md:items-end ${
+                  highlightedProductId === line.productId
+                    ? "border-primary-400 bg-primary-50/70 ring-2 ring-primary-500/20"
+                    : "border-outline bg-surface-muted/70"
+                }`}
               >
                 <div className="col-span-2 md:col-span-5">
                   <Select
@@ -275,6 +532,13 @@ const PurchaseOrderFormBody = ({
                     step="1"
                     label="Qty"
                     value={line.quantityOrdered}
+                    ref={(input) => {
+                      if (input) {
+                        quantityInputRefs.current.set(line.productId, input);
+                      } else {
+                        quantityInputRefs.current.delete(line.productId);
+                      }
+                    }}
                     onChange={(e) =>
                       updateLine(index, "quantityOrdered", e.target.value)
                     }
