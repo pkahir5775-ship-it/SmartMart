@@ -11,6 +11,7 @@ export const Modal = ({
   children,
   maxWidth = "max-w-lg",
   centered = false,
+  overlayClassName = "",
   dialogClassName = "",
 }) => {
   const dialogRef = useRef(null);
@@ -26,7 +27,7 @@ export const Modal = ({
             centered
               ? "items-center p-3 sm:p-4"
               : "items-end p-0 sm:items-center sm:p-4"
-          }`}
+          } ${overlayClassName}`}
         >
           <motion.div
             initial={reducedMotion ? false : { opacity: 0 }}

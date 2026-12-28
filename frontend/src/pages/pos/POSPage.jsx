@@ -870,10 +870,24 @@ export const POSPage = () => {
           <Modal
             isOpen={findProductsOpen}
             onClose={() => setFindProductsOpen(false)}
-            title="Find Products"
+            title={
+              <span className="inline-flex flex-wrap items-center gap-2">
+                <span>Browse Products</span>
+                {!loadingProducts &&
+                  !productError &&
+                  productPagination?.total !== undefined && (
+                    <span className="inline-flex h-5.5 items-center rounded-full border border-primary-200/80 bg-primary-50 px-2 text-[11px] font-semibold leading-none text-primary-700 tabular-nums">
+                      {productPagination.total}{" "}
+                      {productPagination.total === 1 ? "item" : "items"}
+                    </span>
+                  )}
+              </span>
+            }
+            subtitle="Live prices, SKUs, and available stock"
             maxWidth="max-w-6xl"
             centered
-            dialogClassName="flex h-[90dvh] max-h-[50rem] flex-col max-sm:h-dvh max-sm:max-h-dvh max-sm:rounded-none max-sm:border-0 max-sm:p-3"
+            overlayClassName="max-sm:p-0"
+            dialogClassName="flex h-[90dvh] max-h-[54rem] flex-col max-sm:h-dvh max-sm:max-h-dvh max-sm:rounded-none max-sm:border-0 max-sm:p-3 max-sm:pt-[max(0.75rem,env(safe-area-inset-top))] max-sm:pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:p-5 lg:h-[88dvh] lg:p-6 [&>div:first-child]:mb-2.5 [&>div:first-child]:pb-2.5 sm:[&>div:first-child]:mb-3.5 sm:[&>div:first-child]:pb-3.5 [@media(max-height:540px)]:[&>div:first-child]:mb-2 [@media(max-height:540px)]:[&>div:first-child]:pb-2 [@media(max-height:540px)]:[&>div:first-child_p]:hidden"
           >
             <ProductSearchPanel
               className="min-h-0 flex-1"
