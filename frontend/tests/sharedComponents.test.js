@@ -14,6 +14,11 @@ let Dropdown;
 let Input;
 let Select;
 let Pagination;
+let RouteScrollReset;
+let MemoryRouter;
+let Link;
+let useLocation;
+let useNavigate;
 let root;
 let container;
 let originalGlobals;
@@ -63,6 +68,12 @@ before(async () => {
   ({ Select } = await vite.ssrLoadModule("/src/components/common/Select.jsx"));
   ({ Pagination } = await vite.ssrLoadModule(
     "/src/components/common/Pagination.jsx"
+  ));
+  ({ RouteScrollReset } = await vite.ssrLoadModule(
+    "/src/components/common/RouteScrollReset.jsx"
+  ));
+  ({ Link, MemoryRouter, useLocation, useNavigate } = await import(
+    "react-router-dom"
   ));
 
   container = document.createElement("div");
@@ -315,4 +326,150 @@ test("Pagination resets its list scroll for page and filter changes only", async
   assert.equal(windowScrollCalls[0][0], 0);
   assert.equal(windowScrollCalls[0][1], 100);
   window.scrollTo = originalScrollTo;
+});
+
+test("route navigation resets page scrollers instantly without resetting local scroll", async () => {
+  const historyRestorationDescriptor = Object.getOwnPropertyDescriptor(
+    window.history,
+    "scrollRestoration"
+  );
+  const documentScrollerDescriptor = Object.getOwnPropertyDescriptor(
+    document,
+    "scrollingElement"
+  );
+  Object.defineProperty(window.history, "scrollRestoration", {
+    configurable: true,
+    writable: true,
+    value: "auto"
+  });
+  Object.defineProperty(document, "scrollingElement", {
+    configurable: true,
+    value: document.documentElement
+  });
+
+  const RouteHarness = () => {
+    const location = useLocation();
+    const navigate = useNavigate();
+    const [refreshCount, setRefreshCount] = React.useState(0);
+
+    return React.createElement(
+      React.Fragment,
+      null,
+      React.createElement(RouteScrollReset),
+      React.createElement(Link, { id: "route-suppliers", to: "/suppliers" }, "Suppliers"),
+      React.createElement(Link, {
+        id: "route-filter",
+        to: "/products?status=active"
+      }, "Active products"),
+      React.createElement(Link, {
+        id: "route-modal",
+        to: "/pos/checkout",
+        state: { backgroundLocation: location }
+      }, "Open checkout"),
+      React.createElement(
+        "button",
+        { id: "route-back", onClick: () => navigate(-1) },
+        "Back"
+      ),
+      React.createElement(
+        "button",
+        { id: "route-forward", onClick: () => navigate(1) },
+        "Forward"
+      ),
+      React.createElement(
+        "button",
+        { id: "route-refresh", onClick: () => setRefreshCount((count) => count + 1) },
+        `Refresh ${refreshCount}`
+      ),
+      React.createElement(
+        "main",
+        { id: "route-content", "data-route-scroll-container": true },
+        React.createElement("div", { id: "nested-scroll" })
+      )
+    );
+  };
+
+  try {
+    await act(async () =>
+      root.render(
+        React.createElement(
+          MemoryRouter,
+          { initialEntries: ["/products"] },
+          React.createElement(RouteHarness)
+        )
+      )
+    );
+    assert.equal(window.history.scrollRestoration, "manual");
+
+    const pageScroller = document.scrollingElement;
+    const routeContainer = container.querySelector("#route-content");
+    const nestedScroller = container.querySelector("#nested-scroll");
+    const setScrollPositions = () => {
+      pageScroller.scrollTop = 320;
+      pageScroller.scrollLeft = 24;
+      routeContainer.scrollTop = 460;
+      routeContainer.scrollLeft = 18;
+      nestedScroller.scrollTop = 90;
+    };
+    const assertPageScrollReset = () => {
+      assert.equal(pageScroller.scrollTop, 0);
+      assert.equal(pageScroller.scrollLeft, 0);
+      assert.equal(routeContainer.scrollTop, 0);
+      assert.equal(routeContainer.scrollLeft, 0);
+      assert.equal(nestedScroller.scrollTop, 90);
+    };
+
+    setScrollPositions();
+    await act(async () => container.querySelector("#route-suppliers").click());
+    assertPageScrollReset();
+
+    setScrollPositions();
+    await act(async () => container.querySelector("#route-back").click());
+    assertPageScrollReset();
+
+    setScrollPositions();
+    await act(async () => container.querySelector("#route-forward").click());
+    assertPageScrollReset();
+
+    setScrollPositions();
+    await act(async () => container.querySelector("#route-back").click());
+    assertPageScrollReset();
+
+    setScrollPositions();
+    await act(async () => container.querySelector("#route-filter").click());
+    assert.equal(pageScroller.scrollTop, 320);
+    assert.equal(routeContainer.scrollTop, 460);
+    assert.equal(nestedScroller.scrollTop, 90);
+
+    await act(async () => container.querySelector("#route-modal").click());
+    assert.equal(pageScroller.scrollTop, 320);
+    assert.equal(routeContainer.scrollTop, 460);
+    assert.equal(nestedScroller.scrollTop, 90);
+
+    await act(async () => container.querySelector("#route-refresh").click());
+    assert.equal(pageScroller.scrollTop, 320);
+    assert.equal(routeContainer.scrollTop, 460);
+    assert.equal(nestedScroller.scrollTop, 90);
+  } finally {
+    await act(async () => root.unmount());
+    root = null;
+    if (historyRestorationDescriptor) {
+      Object.defineProperty(
+        window.history,
+        "scrollRestoration",
+        historyRestorationDescriptor
+      );
+    } else {
+      delete window.history.scrollRestoration;
+    }
+    if (documentScrollerDescriptor) {
+      Object.defineProperty(
+        document,
+        "scrollingElement",
+        documentScrollerDescriptor
+      );
+    } else {
+      delete document.scrollingElement;
+    }
+  }
 });

@@ -88,6 +88,13 @@
     -webkit-tap-highlight-color: transparent;
   }
 
+  @media (max-width: 1023px) {
+    /* Prevent native pull-to-refresh from rubber-banding content below the fixed app navbar. */
+    html:has([data-mobile-fixed-navbar]) {
+      overscroll-behavior-y: none;
+    }
+  }
+
   body {
     overflow-x: clip;
     background-color: var(--color-canvas);

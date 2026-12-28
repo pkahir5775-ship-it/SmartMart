@@ -9,6 +9,8 @@
     "dev": "nodemon src/server.js",
     "test": "node --test",
     "seed:products": "node scripts/seed-supermarket-products.js",
+    "benchmark:seed:products": "node scripts/seed-performance-products.js",
+    "benchmark:product-search": "node scripts/benchmark-product-search.js",
     "generate:product-images": "node scripts/generate-supermarket-product-images.js"
   },
   "keywords": [

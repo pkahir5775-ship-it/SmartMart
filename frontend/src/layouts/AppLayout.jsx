@@ -444,6 +444,7 @@ export const AppLayout = () => {
       >
         {!isPosWorkspace && (
           <header
+            data-mobile-fixed-navbar
             className="fixed inset-x-0 top-0 z-30 flex min-h-16 shrink-0 items-center justify-between gap-1.5 border-b border-outline/90 bg-surface/90 pt-[env(safe-area-inset-top)] pr-[max(0.75rem,env(safe-area-inset-right))] pl-[max(0.75rem,env(safe-area-inset-left))] shadow-[0_1px_2px_rgb(15_23_42_/_0.03)] backdrop-blur-xl sm:gap-3 sm:px-5 lg:sticky lg:inset-x-auto lg:top-0 lg:px-6"
           >
             <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">

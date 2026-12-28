@@ -150,7 +150,8 @@ test("Admin dashboard refetches only affected data and refreshes after reconnect
   };
   useAuthStore.setState({
     token: "admin-dashboard-token",
-    user: { id: "admin-user", name: "Admin", role: "Admin" }
+    user: { id: "admin-user", name: "Admin", role: "Admin" },
+    isAuthInitialized: true
   });
   axiosClient.defaults.adapter = async (config) => {
     const path = new URL(config.url, config.baseURL).pathname;

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { memo, useMemo, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import {
   AlertTriangle,
@@ -22,37 +22,45 @@ import { Button } from "../common/Button";
 import { ConfirmDialog } from "../common/ConfirmDialog";
 import { SafeProductImage } from "../products/SafeProductImage";
 
-const CartItem = ({ item, pricing, onQuantityChange, onRemove, disabled, reducedMotion }) => {
-  const [quantityDraft, setQuantityDraft] = useState(null);
-  const [quantityError, setQuantityError] = useState("");
-  const quantityLimit = Math.floor(item.availableStock);
-  const quantityText = quantityDraft ?? String(item.quantity);
-  const hasStockWarning = item.quantity > quantityLimit || !item.inventoryConsistent;
+const CartItem = memo(
+  ({
+    item,
+    pricing,
+    onQuantityChange,
+    onRemove,
+    disabled,
+    reducedMotion,
+  }) => {
+    const [quantityDraft, setQuantityDraft] = useState(null);
+    const [quantityError, setQuantityError] = useState("");
+    const quantityLimit = Math.floor(item.availableStock);
+    const quantityText = quantityDraft ?? String(item.quantity);
+    const hasStockWarning =
+      item.quantity > quantityLimit || !item.inventoryConsistent;
 
-  const applyQuantity = (value) => {
-    const result = onQuantityChange(item.productId, value);
-    setQuantityError(result.ok ? "" : result.message);
-  };
+    const applyQuantity = (value) => {
+      const result = onQuantityChange(item.productId, value);
+      setQuantityError(result.ok ? "" : result.message);
+    };
 
-  const handleQuantityInput = (event) => {
-    const value = event.target.value;
-    setQuantityDraft(value);
+    const handleQuantityInput = (event) => {
+      const value = event.target.value;
+      setQuantityDraft(value);
 
-    if (!/^\d+$/.test(value)) {
-      setQuantityError("Enter a positive whole number.");
-      return;
-    }
-    applyQuantity(Number(value));
-  };
+      if (!/^\d+$/.test(value)) {
+        setQuantityError("Enter a positive whole number.");
+        return;
+      }
+      applyQuantity(Number(value));
+    };
 
-  const resetQuantityInput = () => {
-    setQuantityDraft(null);
-    setQuantityError("");
-  };
+    const resetQuantityInput = () => {
+      setQuantityDraft(null);
+      setQuantityError("");
+    };
 
-  return (
+    return (
     <motion.li
-      layout={reducedMotion ? false : "position"}
       initial={reducedMotion ? false : { opacity: 0, y: 8, scale: 0.99 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
       exit={reducedMotion ? undefined : { opacity: 0, x: -12, scale: 0.98 }}
@@ -203,8 +211,18 @@ const CartItem = ({ item, pricing, onQuantityChange, onRemove, disabled, reduced
         </div>
       </div>
     </motion.li>
-  );
-};
+    );
+  },
+  (previous, next) =>
+    previous.item === next.item &&
+    previous.pricing?.lineTotal === next.pricing?.lineTotal &&
+    previous.pricing?.lineDiscount === next.pricing?.lineDiscount &&
+    previous.pricing?.taxTotal === next.pricing?.taxTotal &&
+    previous.onQuantityChange === next.onQuantityChange &&
+    previous.onRemove === next.onRemove &&
+    previous.disabled === next.disabled &&
+    previous.reducedMotion === next.reducedMotion,
+);
 
 export const PosDiscountEditor = ({
   discount,
@@ -232,7 +250,7 @@ export const PosDiscountEditor = ({
       onChange={(event) => {
         const type = event.target.value;
         onDiscountChange(
-          type === "none" ? null : { type, value: discount?.value || 0 },
+          type === "none" ? null : { type, value: discount?.value ?? "" },
         );
       }}
       className="sm-input"
@@ -255,7 +273,8 @@ export const PosDiscountEditor = ({
           onChange={(event) =>
             onDiscountChange({
               ...discount,
-              value: Number(event.target.value),
+              value:
+                event.target.value === "" ? "" : Number(event.target.value),
             })
           }
           className="sm-input mt-1.5 tabular-nums"
@@ -294,9 +313,13 @@ export const PosCartPanel = ({
 }) => {
   const reducedMotion = useReducedMotion();
   const [confirmClear, setConfirmClear] = useState(false);
-  const itemCount = items.reduce((total, item) => total + item.quantity, 0);
-  const pricingByProductId = new Map(
-    totals.items.map((item) => [item.productId, item]),
+  const itemCount = useMemo(
+    () => items.reduce((total, item) => total + item.quantity, 0),
+    [items],
+  );
+  const pricingByProductId = useMemo(
+    () => new Map(totals.items.map((item) => [item.productId, item])),
+    [totals.items],
   );
 
   const confirmClearCart = () => {

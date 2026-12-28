@@ -11,6 +11,8 @@ let act;
 let createRoot;
 let Modal;
 let ProductSearchPanel;
+let axiosClient;
+let getProducts;
 let root;
 let container;
 let originalGlobals;
@@ -59,6 +61,8 @@ before(async () => {
   ({ ProductSearchPanel } = await vite.ssrLoadModule(
     "/src/components/pos/ProductSearchPanel.jsx"
   ));
+  ({ getProducts } = await vite.ssrLoadModule("/src/api/product.api.js"));
+  ({ axiosClient } = await vite.ssrLoadModule("/src/api/axiosClient.js"));
 
   container = document.createElement("div");
   document.body.append(container);
@@ -87,6 +91,33 @@ after(async () => {
     Object.defineProperty(globalThis, "navigator", originalGlobals.navigator);
   } else {
     delete globalThis.navigator;
+  }
+});
+
+test("product list API forwards abort signals and retains query params", async () => {
+  const originalGet = axiosClient.get;
+  const controller = new AbortController();
+  let request;
+  axiosClient.get = (...args) => {
+    request = args;
+    return Promise.resolve({ products: [] });
+  };
+
+  try {
+    await getProducts(
+      { search: "milk", page: 2, view: "pos" },
+      { signal: controller.signal },
+    );
+
+    assert.equal(request[0], "/products");
+    assert.deepEqual(request[1].params, {
+      search: "milk",
+      page: 2,
+      view: "pos",
+    });
+    assert.equal(request[1].signal, controller.signal);
+  } finally {
+    axiosClient.get = originalGet;
   }
 });
 
@@ -162,6 +193,7 @@ test("product search keeps equal card sizing and preserves search/add interactio
   const results = container.querySelector('[data-pagination-content="pos-products"]');
   assert.ok(results.className.includes("flex-1"));
   assert.ok(results.className.includes("overflow-y-auto"));
+  assert.ok(!results.className.includes("scroll-smooth"));
 
   const cards = [...container.querySelectorAll("article")];
   assert.equal(cards.length, 2);

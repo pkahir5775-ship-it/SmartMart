@@ -263,7 +263,17 @@ test("available coupons apply, refresh, revalidate, and coexist with manual entr
   assert.match(container.textContent, /SAVE10 applied/);
   assert.match(container.textContent, /You save ₹20\.00/);
 
+  const addCustomerButton = [...container.querySelectorAll("button")].find(
+    (button) => button.textContent.includes("Add Customer")
+  );
+  assert.ok(addCustomerButton, "the customer details dialog should be available");
+  await act(async () => {
+    addCustomerButton.click();
+    await wait();
+  });
+
   const customerInput = container.querySelector("#checkoutCustomerSearch");
+  assert.ok(customerInput, "the customer search should render in the dialog");
   await act(async () => {
     Object.getOwnPropertyDescriptor(
       window.HTMLInputElement.prototype,
@@ -278,14 +288,22 @@ test("available coupons apply, refresh, revalidate, and coexist with manual entr
   assert.ok(customerOption);
   await act(async () => {
     customerOption.click();
-    await wait(100);
+    await wait(250);
   });
   assert.equal(validateRequests, 2);
-  assert.match(
-    container.textContent,
-    /This coupon is no longer valid for this checkout/
+  assert.ok(
+    [...container.querySelectorAll('[role="alert"]')].some((element) =>
+      element.textContent.includes(
+        "This coupon is no longer valid for this checkout"
+      )
+    ),
+    "the server's coupon rejection should be shown"
   );
-  assert.doesNotMatch(container.textContent, /SAVE10 applied/);
+  assert.ok(
+    container.querySelector("#checkoutCouponCode"),
+    "an invalidated coupon should no longer be shown as applied"
+  );
+  assert.equal(container.querySelector("#checkoutCouponCode").value, "");
 
   const couponInput = container.querySelector("#checkoutCouponCode");
   await act(async () => {

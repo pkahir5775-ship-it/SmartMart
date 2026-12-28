@@ -9,7 +9,11 @@ import { User } from "../src/models/User.js";
 import { Category } from "../src/models/Category.js";
 import { Product } from "../src/models/Product.js";
 import { InventoryBatch } from "../src/models/InventoryBatch.js";
-import { getProducts } from "../src/services/product.service.js";
+import {
+  getProductBySku,
+  getProducts
+} from "../src/services/product.service.js";
+import { findProductByBarcode } from "../src/services/barcode.service.js";
 import {
   createCategorySchema,
   categoryQuerySchema
@@ -150,12 +154,14 @@ test("Category & Product validators normalize inputs and enforce schemas", () =>
 
   const prodQuery = productQuerySchema.safeParse({
     sortBy: "sellingPrice",
-    sortOrder: "asc"
+    sortOrder: "asc",
+    view: "pos"
   });
   assert.equal(prodQuery.success, true);
+  assert.equal(prodQuery.data.view, "pos");
 });
 
-test("POS product search includes sellable batch stock only when requested", async () => {
+test("product listing keeps partial filters, POS projection, pagination, and optional batch stock", async () => {
   const originalFind = Product.find;
   const originalCountDocuments = Product.countDocuments;
   const originalAggregate = InventoryBatch.aggregate;
@@ -169,26 +175,41 @@ test("POS product search includes sellable batch stock only when requested", asy
     name: "Test Product"
   };
   let aggregationCalls = 0;
+  let lastFilter;
+  let selectedFields;
+  let capturedSort;
+  let capturedSkip;
+  let capturedLimit;
 
   Object.defineProperty(mongoose.connection, "readyState", {
     configurable: true,
     get: () => 1
   });
-  Product.find = () => ({
-    populate() {
-      return this;
-    },
-    sort() {
-      return this;
-    },
-    skip() {
-      return this;
-    },
-    limit() {
-      return this;
-    },
-    lean: async () => [product]
-  });
+  Product.find = (filter) => {
+    lastFilter = filter;
+    return {
+      select(fields) {
+        selectedFields = fields;
+        return this;
+      },
+      populate() {
+        return this;
+      },
+      sort(sort) {
+        capturedSort = sort;
+        return this;
+      },
+      skip(skip) {
+        capturedSkip = skip;
+        return this;
+      },
+      limit(limit) {
+        capturedLimit = limit;
+        return this;
+      },
+      lean: async () => [product]
+    };
+  };
   Product.countDocuments = async () => 1;
   InventoryBatch.aggregate = async () => {
     aggregationCalls += 1;
@@ -198,15 +219,103 @@ test("POS product search includes sellable batch stock only when requested", asy
   try {
     const catalogResult = await getProducts({});
     assert.equal("availableStock" in catalogResult.products[0], false);
+    assert.equal(selectedFields, undefined);
+    assert.equal("$or" in lastFilter, false);
     assert.equal(aggregationCalls, 0);
 
     const posResult = await getProducts({ includeAvailableStock: "true" });
     assert.equal(posResult.products[0].totalStock, 8);
     assert.equal(posResult.products[0].availableStock, 3);
     assert.equal(aggregationCalls, 1);
+
+    await getProducts({
+      search: "milk",
+      view: "pos",
+      categoryId: "507f1f77bcf86cd799439011",
+      isActive: "true",
+      page: 2,
+      limit: 24,
+      sortBy: "name",
+      sortOrder: "asc"
+    });
+    assert.equal(
+      selectedFields,
+      "name sku barcode categoryId brand sellingPrice gstRate unit imageUrl totalStock isActive"
+    );
+    assert.equal(lastFilter.isActive, true);
+    assert.equal(lastFilter.categoryId, "507f1f77bcf86cd799439011");
+    assert.deepEqual(
+      lastFilter.$or.map((clause) => Object.keys(clause)[0]),
+      ["name", "sku", "barcode", "brand"]
+    );
+    assert.ok(
+      lastFilter.$or.every(
+        (clause) => clause[Object.keys(clause)[0]] instanceof RegExp
+      )
+    );
+    assert.equal(lastFilter.$or[0].name.test("Whole Milk"), true);
+    assert.equal(lastFilter.$or[1].sku.test("MILK-01"), true);
+    assert.equal(lastFilter.$or[2].barcode.test("123MILK"), true);
+    assert.equal(lastFilter.$or[3].brand.test("Farm Milk Co."), true);
+    assert.deepEqual(capturedSort, { name: 1 });
+    assert.equal(capturedSkip, 24);
+    assert.equal(capturedLimit, 24);
   } finally {
     Product.find = originalFind;
     Product.countDocuments = originalCountDocuments;
+    InventoryBatch.aggregate = originalAggregate;
+    if (readyStateDescriptor) {
+      Object.defineProperty(mongoose.connection, "readyState", readyStateDescriptor);
+    } else {
+      delete mongoose.connection.readyState;
+    }
+  }
+});
+
+test("exact SKU and barcode lookups retain normalized indexed equality queries", async () => {
+  const originalFindOne = Product.findOne;
+  const originalAggregate = InventoryBatch.aggregate;
+  const readyStateDescriptor = Object.getOwnPropertyDescriptor(
+    mongoose.connection,
+    "readyState"
+  );
+  const product = {
+    _id: new mongoose.Types.ObjectId(),
+    sku: "SKU-EXACT",
+    barcode: "0123456789"
+  };
+  const filters = [];
+
+  assert.equal(Product.schema.path("sku").options.unique, true);
+  assert.equal(Product.schema.path("barcode").options.unique, true);
+
+  Object.defineProperty(mongoose.connection, "readyState", {
+    configurable: true,
+    get: () => 1
+  });
+  Product.findOne = (filter) => {
+    filters.push(filter);
+    return {
+      populate() {
+        return this;
+      },
+      lean: async () => product
+    };
+  };
+  InventoryBatch.aggregate = async () => [];
+
+  try {
+    assert.equal((await getProductBySku(" sku-exact ")).sku, "SKU-EXACT");
+    const barcodeResult = await findProductByBarcode("0123456789");
+
+    assert.equal(barcodeResult.barcode, "0123456789");
+    assert.equal(barcodeResult.availableStock, 0);
+    assert.deepEqual(filters, [
+      { sku: "SKU-EXACT" },
+      { barcode: "0123456789", isActive: true }
+    ]);
+  } finally {
+    Product.findOne = originalFindOne;
     InventoryBatch.aggregate = originalAggregate;
     if (readyStateDescriptor) {
       Object.defineProperty(mongoose.connection, "readyState", readyStateDescriptor);

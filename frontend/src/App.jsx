@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useLayoutEffect } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import {
   BrowserRouter,
   Navigate,
@@ -21,6 +21,7 @@ import { RoleProtectedRoute } from "./components/auth/RoleProtectedRoute";
 import { NotificationProvider } from "./providers/NotificationProvider";
 import { RealtimeProvider } from "./providers/RealtimeProvider";
 import { LoadingState } from "./components/common/LoadingState";
+import { RouteScrollReset } from "./components/common/RouteScrollReset";
 
 const lazyPage = (loadPage, exportName) =>
   lazy(() =>
@@ -173,21 +174,10 @@ const AppRoutes = () => {
   const location = useLocation();
   const navigate = useNavigate();
   const backgroundLocation = location.state?.backgroundLocation;
-  const contentLocation = backgroundLocation || location;
-  const contentPath = contentLocation.pathname;
-
-  useLayoutEffect(() => {
-    window.scrollTo(0, 0);
-    document
-      .querySelectorAll("[data-route-scroll-container]")
-      .forEach((container) => {
-        container.scrollTop = 0;
-        container.scrollLeft = 0;
-      });
-  }, [contentPath]);
 
   return (
     <>
+      <RouteScrollReset />
       <Routes location={backgroundLocation || location}>
         <Route element={<PublicOnlyRoute />}>
           <Route element={<AuthLayout />}>

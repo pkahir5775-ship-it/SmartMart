@@ -19,6 +19,46 @@ const assertDbConnected = () => {
 };
 
 const escapeRegex = (str) => str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+export const POS_PRODUCT_SEARCH_FIELDS =
+  "name sku barcode categoryId brand sellingPrice gstRate unit imageUrl totalStock isActive";
+
+export const buildProductSearchFilter = ({
+  search = "",
+  categoryId = "",
+  isActive = "all",
+  minPrice = "",
+  maxPrice = ""
+} = {}) => {
+  const filter = {};
+
+  if (isActive === "true") filter.isActive = true;
+  if (isActive === "false") filter.isActive = false;
+
+  if (categoryId) {
+    if (!mongoose.isValidObjectId(categoryId)) {
+      throw new ApiError(400, "Invalid category filter.");
+    }
+    filter.categoryId = categoryId;
+  }
+
+  if (minPrice !== "" || maxPrice !== "") {
+    filter.sellingPrice = {};
+    if (minPrice !== "") filter.sellingPrice.$gte = Number(minPrice);
+    if (maxPrice !== "") filter.sellingPrice.$lte = Number(maxPrice);
+  }
+
+  if (search) {
+    const regex = new RegExp(escapeRegex(search), "i");
+    filter.$or = [
+      { name: regex },
+      { sku: regex },
+      { barcode: regex },
+      { brand: regex }
+    ];
+  }
+
+  return filter;
+};
 
 const assertCategoryExists = async (categoryId) => {
   const category = await Category.findById(categoryId).lean();
@@ -84,6 +124,7 @@ export const createProduct = async (payload) => {
 
 export const getProducts = async ({
   search = "",
+  view = "full",
   categoryId = "",
   isActive = "all",
   includeAvailableStock = "false",
@@ -96,40 +137,25 @@ export const getProducts = async ({
 }) => {
   assertDbConnected();
 
-  const filter = {};
-
-  if (isActive === "true") filter.isActive = true;
-  if (isActive === "false") filter.isActive = false;
-
-  if (categoryId) {
-    if (!mongoose.isValidObjectId(categoryId)) {
-      throw new ApiError(400, "Invalid category filter.");
-    }
-    filter.categoryId = categoryId;
-  }
-
-  if (minPrice !== "" || maxPrice !== "") {
-    filter.sellingPrice = {};
-    if (minPrice !== "") filter.sellingPrice.$gte = Number(minPrice);
-    if (maxPrice !== "") filter.sellingPrice.$lte = Number(maxPrice);
-  }
-
-  if (search) {
-    const regex = new RegExp(escapeRegex(search), "i");
-    filter.$or = [
-      { name: regex },
-      { sku: regex },
-      { barcode: regex },
-      { brand: regex }
-    ];
-  }
+  const filter = buildProductSearchFilter({
+    search,
+    categoryId,
+    isActive,
+    minPrice,
+    maxPrice
+  });
 
   const sortDirection = sortOrder === "asc" ? 1 : -1;
   const sort = { [sortBy]: sortDirection };
   const skip = (page - 1) * limit;
 
+  const productQuery = Product.find(filter);
+  if (view === "pos") {
+    productQuery.select(POS_PRODUCT_SEARCH_FIELDS);
+  }
+
   const [products, total] = await Promise.all([
-    Product.find(filter)
+    productQuery
       .populate("categoryId", "name slug isActive")
       .sort(sort)
       .skip(skip)

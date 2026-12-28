@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowRight,
   Barcode,
@@ -71,7 +71,7 @@ const CategoryChipsSkeleton = () => (
   </div>
 );
 
-const ProductCard = ({ product, cartQuantity, onAdd, disabled, reducedMotion }) => {
+const ProductCard = memo(({ product, cartQuantity, onAdd, disabled }) => {
   const [justAdded, setJustAdded] = useState(false);
   const feedbackTimerRef = useRef(null);
 
@@ -103,10 +103,7 @@ const ProductCard = ({ product, cartQuantity, onAdd, disabled, reducedMotion }) 
   };
 
   return (
-    <motion.article
-      initial={reducedMotion ? false : { opacity: 0, y: 6 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: reducedMotion ? 0 : 0.16, ease: "easeOut" }}
+    <article
       className={`group flex min-w-0 flex-col overflow-hidden rounded-card border bg-surface p-2.5 shadow-card transition-[border-color,background-color,box-shadow,transform] duration-150 sm:min-h-56 sm:p-3.5 ${
         outOfStock
           ? "border-outline/80 bg-surface-muted/65"
@@ -257,9 +254,9 @@ const ProductCard = ({ product, cartQuantity, onAdd, disabled, reducedMotion }) 
           )}
         </Button>
       </div>
-    </motion.article>
+    </article>
   );
-};
+});
 
 export const ProductSearchPanel = ({
   search,
@@ -290,21 +287,29 @@ export const ProductSearchPanel = ({
 }) => {
   const reducedMotion = useReducedMotion();
   const [mobileCartExpanded, setMobileCartExpanded] = useState(false);
-  const cartQuantities = new Map(
-    cartItems.map((item) => [item.productId, item.quantity])
+  const cartQuantities = useMemo(
+    () => new Map(cartItems.map((item) => [item.productId, item.quantity])),
+    [cartItems],
   );
-  const cartCount = cartItems.reduce((sum, item) => sum + item.quantity, 0);
+  const cartCount = useMemo(
+    () => cartItems.reduce((sum, item) => sum + item.quantity, 0),
+    [cartItems],
+  );
   const hasCartSummary = Boolean(totals && onCheckout);
-  const pricingByProductId = new Map(
-    (totals?.items || []).map((item) => [item.productId, item])
+  const pricingByProductId = useMemo(
+    () => new Map((totals?.items || []).map((item) => [item.productId, item])),
+    [totals?.items],
   );
-  const categoryOptions = [
-    { value: "", label: "All categories" },
-    ...categories.map((category) => ({
-      value: category._id,
-      label: category.name,
-    })),
-  ];
+  const categoryOptions = useMemo(
+    () => [
+      { value: "", label: "All categories" },
+      ...categories.map((category) => ({
+        value: category._id,
+        label: category.name,
+      })),
+    ],
+    [categories],
+  );
   const activeCategoryName = categoryFilter
     ? categories.find((category) => category._id === categoryFilter)?.name || ""
     : "";
@@ -477,7 +482,7 @@ export const ProductSearchPanel = ({
 
       {/* Scrollable Results Grid */}
       <div
-        className="no-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain rounded-control scroll-smooth focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 motion-reduce:scroll-auto"
+        className="no-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2"
         data-pagination-content="pos-products"
         role="region"
         aria-label="Product search results"
@@ -529,7 +534,6 @@ export const ProductSearchPanel = ({
                 cartQuantity={cartQuantities.get(product._id) || 0}
                 onAdd={onAdd}
                 disabled={disabled}
-                reducedMotion={reducedMotion}
               />
             ))}
           </div>

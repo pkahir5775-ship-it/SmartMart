@@ -191,7 +191,17 @@ test("POS loyalty input sends manually entered points with the selected customer
     await new Promise((resolve) => setTimeout(resolve, 20));
   });
 
+  const addCustomerButton = [...container.querySelectorAll("button")].find(
+    (button) => button.textContent.includes("Add Customer")
+  );
+  assert.ok(addCustomerButton, "the customer details dialog should be available");
+  await act(async () => {
+    addCustomerButton.click();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  });
+
   const customerInput = container.querySelector("#checkoutCustomerSearch");
+  assert.ok(customerInput, "the customer search should render in the dialog");
   await act(async () => {
     Object.getOwnPropertyDescriptor(
       window.HTMLInputElement.prototype,

@@ -1,7 +1,7 @@
 import { axiosClient } from "./axiosClient";
 
-export const getProducts = (params = {}) =>
-  axiosClient.get("/products", { params });
+export const getProducts = (params = {}, config = {}) =>
+  axiosClient.get("/products", { ...config, params });
 
 export const getProductById = (id) => axiosClient.get(`/products/${id}`);
 

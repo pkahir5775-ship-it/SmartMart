@@ -83,15 +83,17 @@ test("India calendar helpers switch date and fiscal year at IST midnight", () =>
 });
 
 const setInputValue = (input, value) => {
+  assert.ok(input, "expected the form input to be rendered");
+  const view = input.ownerDocument.defaultView;
   const prototype =
-    input instanceof window.HTMLSelectElement
-      ? window.HTMLSelectElement.prototype
-      : input instanceof window.HTMLTextAreaElement
-        ? window.HTMLTextAreaElement.prototype
-        : window.HTMLInputElement.prototype;
+    input.tagName === "SELECT"
+      ? view.HTMLSelectElement.prototype
+      : input.tagName === "TEXTAREA"
+        ? view.HTMLTextAreaElement.prototype
+        : view.HTMLInputElement.prototype;
   Object.getOwnPropertyDescriptor(prototype, "value").set.call(input, value);
-  input.dispatchEvent(new window.Event("input", { bubbles: true }));
-  input.dispatchEvent(new window.Event("change", { bubbles: true }));
+  input.dispatchEvent(new view.Event("input", { bubbles: true }));
+  input.dispatchEvent(new view.Event("change", { bubbles: true }));
 };
 
 before(async () => {
@@ -99,6 +101,7 @@ before(async () => {
     url: "http://localhost/",
     pretendToBeVisual: true
   });
+  dom.window.scrollTo = () => {};
   originalGlobals = {
     window: globalThis.window,
     document: globalThis.document,
@@ -108,6 +111,7 @@ before(async () => {
     SVGElement: globalThis.SVGElement,
     MutationObserver: globalThis.MutationObserver,
     ResizeObserver: globalThis.ResizeObserver,
+    IntersectionObserver: globalThis.IntersectionObserver,
     getComputedStyle: globalThis.getComputedStyle,
     actEnvironment: globalThis.IS_REACT_ACT_ENVIRONMENT
   };
@@ -133,6 +137,18 @@ before(async () => {
         }
       ]);
     }
+    unobserve() {}
+    disconnect() {}
+  };
+  globalThis.IntersectionObserver = class {
+    constructor(callback) {
+      this.callback = callback;
+    }
+
+    observe(target) {
+      this.callback([{ target, isIntersecting: true, intersectionRatio: 1 }]);
+    }
+
     unobserve() {}
     disconnect() {}
   };
@@ -178,6 +194,7 @@ after(async () => {
     "SVGElement",
     "MutationObserver",
     "ResizeObserver",
+    "IntersectionObserver",
     "getComputedStyle",
     "IS_REACT_ACT_ENVIRONMENT"
   ]) {
@@ -317,6 +334,7 @@ test("P&L page applies date filters and saves expenses without estimating unavai
   const startDate = container.querySelector(
     'input[aria-label="Report start date"]'
   );
+  assert.ok(startDate, "the report start date filter should be rendered");
   await act(async () => {
     setInputValue(startDate, "2026-05-01");
     await new Promise((resolve) => setTimeout(resolve, 40));
@@ -335,6 +353,8 @@ test("P&L page applies date filters and saves expenses without estimating unavai
   const dialog = document.querySelector('[role="dialog"]');
   assert.ok(dialog);
   const inputs = dialog.querySelectorAll("input");
+  assert.ok(inputs.length >= 3, "the expense dialog should render its required fields");
+  assert.ok(dialog.querySelector("form"), "the expense form should be rendered");
   await act(async () => {
     setInputValue(inputs[0], "Shop rent");
     setInputValue(inputs[1], "75");

@@ -16,6 +16,7 @@ import { useAuthStore } from "../../store/useAuthStore";
 import { Input } from "../../components/common/Input";
 import { Button } from "../../components/common/Button";
 import { NoticeBanner } from "../../components/common/NoticeBanner";
+import { getPostLoginRedirect } from "../../utils/authRedirect";
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -44,7 +45,7 @@ export const LoginPage = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
-  const redirectTo = location.state?.from?.pathname || "/";
+  const redirectTo = getPostLoginRedirect(location.state?.from?.pathname);
 
   useEffect(() => {
     let active = true;

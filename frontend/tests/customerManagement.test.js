@@ -239,7 +239,8 @@ test("Customer List refetches when checkout creates a customer", async () => {
   useAuthStore.setState({
     user: { _id: "admin-1", role: "Admin" },
     token: "admin-token",
-    isBootstrapping: false
+    isBootstrapping: false,
+    isAuthInitialized: true
   });
 
   const handlers = new Map();

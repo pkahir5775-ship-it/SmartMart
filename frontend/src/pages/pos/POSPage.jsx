@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { AnimatePresence, MotionConfig, motion, useReducedMotion } from "motion/react";
 import {
@@ -71,9 +71,6 @@ const pressMotion = (disabled) => ({
   transition: { type: "spring", stiffness: 500, damping: 30 },
 });
 
-// Smooth scrolling for every scroll area on this page
-const SMOOTH_SCROLL = "[&_*]:scroll-smooth motion-reduce:[&_*]:scroll-auto";
-
 // Hides scrollbars here and in all descendants; scrolling still works
 const HIDE_SCROLLBARS =
   "[scrollbar-width:none] [&_*]:[scrollbar-width:none] [&::-webkit-scrollbar]:hidden [&_*::-webkit-scrollbar]:hidden";
@@ -81,6 +78,7 @@ const HIDE_SCROLLBARS =
 // Shared surface style for the three main cards
 const CARD_SURFACE =
   "rounded-card border border-outline bg-surface shadow-card";
+const EMPTY_CART_ITEMS = [];
 
 export const POSPage = () => {
   const reducedMotion = useReducedMotion();
@@ -167,15 +165,24 @@ export const POSPage = () => {
   const cartOwnerMatches = Boolean(userId && cartOwnerId === userId);
   const cartReady =
     cartOwnerMatches && !cartNeedsRevalidation && !isVerifyingSession;
-  const cartItems = cartOwnerMatches ? storedCartItems : [];
+  const cartItems = cartOwnerMatches ? storedCartItems : EMPTY_CART_ITEMS;
   const cartDiscount = cartOwnerMatches ? storedCartDiscount : null;
   const canApplyDiscount = [ROLES.ADMIN, ROLES.STORE_MANAGER].includes(
     user?.role,
   );
   const activeDiscount = canApplyDiscount ? cartDiscount : null;
-  const totals = calculatePosTotals(cartItems, activeDiscount);
-  const cartCount = cartItems.reduce((sum, item) => sum + item.quantity, 0);
-  const cartValidationIssues = getCartValidationIssues(cartItems);
+  const totals = useMemo(
+    () => calculatePosTotals(cartItems, activeDiscount),
+    [activeDiscount, cartItems],
+  );
+  const cartCount = useMemo(
+    () => cartItems.reduce((sum, item) => sum + item.quantity, 0),
+    [cartItems],
+  );
+  const cartValidationIssues = useMemo(
+    () => getCartValidationIssues(cartItems),
+    [cartItems],
+  );
   const heldBillsForOwner =
     userId && heldBillsOwnerId === userId ? cachedHeldBills : [];
   const cartActionsDisabled = holdingBill || !cartOwnerMatches;
@@ -277,9 +284,11 @@ export const POSPage = () => {
     if (!findProductsOpen) return undefined;
 
     let active = true;
+    const controller = new AbortController();
 
     getProducts({
       search: debouncedSearch,
+      view: "pos",
       categoryId: categoryFilter,
       isActive: "true",
       includeAvailableStock: "true",
@@ -287,7 +296,7 @@ export const POSPage = () => {
       limit: 24,
       sortBy: "name",
       sortOrder: "asc",
-    })
+    }, { signal: controller.signal })
       .then((response) => {
         if (active) {
           setProductRequest({
@@ -311,6 +320,7 @@ export const POSPage = () => {
 
     return () => {
       active = false;
+      controller.abort();
     };
   }, [
     categoryFilter,
@@ -382,21 +392,24 @@ export const POSPage = () => {
     userId,
   ]);
 
-  const handleAddFromSearch = (product) => {
-    if (holdingBill) return;
-    if (!cartOwnerMatches) {
+  const handleAddFromSearch = useCallback(
+    (product) => {
+      if (holdingBill) return;
+      if (!cartOwnerMatches) {
+        setNotice({
+          tone: "error",
+          message: "Wait for your POS cart to initialize before adding products.",
+        });
+        return;
+      }
+      const result = addProduct(product);
       setNotice({
-        tone: "error",
-        message: "Wait for your POS cart to initialize before adding products.",
+        tone: result.ok ? "success" : "error",
+        message: result.ok ? `${product.name} added to cart.` : result.message,
       });
-      return;
-    }
-    const result = addProduct(product);
-    setNotice({
-      tone: result.ok ? "success" : "error",
-      message: result.ok ? `${product.name} added to cart.` : result.message,
-    });
-  };
+    },
+    [addProduct, cartOwnerMatches, holdingBill],
+  );
 
   const loadCategories = useCallback(async () => {
     setCategoriesLoading(true);
@@ -485,13 +498,19 @@ export const POSPage = () => {
     setNotice(null);
   };
 
-  const handleQuantityChange = (productId, quantity) =>
-    holdInFlightRef.current || !cartOwnerMatches
-      ? { ok: false, message: "Hold operation is in progress." }
-      : setQuantity(productId, quantity);
-  const handleRemoveProduct = (productId) => {
-    if (!holdInFlightRef.current && cartOwnerMatches) removeProduct(productId);
-  };
+  const handleQuantityChange = useCallback(
+    (productId, quantity) =>
+      holdInFlightRef.current || !cartOwnerMatches
+        ? { ok: false, message: "Hold operation is in progress." }
+        : setQuantity(productId, quantity),
+    [cartOwnerMatches, setQuantity],
+  );
+  const handleRemoveProduct = useCallback(
+    (productId) => {
+      if (!holdInFlightRef.current && cartOwnerMatches) removeProduct(productId);
+    },
+    [cartOwnerMatches, removeProduct],
+  );
   const handleClearCart = () => {
     if (!holdInFlightRef.current && cartOwnerMatches) clearCart();
   };
@@ -627,7 +646,7 @@ export const POSPage = () => {
     <PageTransition>
       <MotionConfig reducedMotion="user">
         <div
-          className={`mx-auto flex min-h-dvh w-full max-w-none flex-col gap-2.5 p-2.5 pt-[max(0.625rem,env(safe-area-inset-top))] pr-[max(0.625rem,env(safe-area-inset-right))] pl-[max(0.625rem,env(safe-area-inset-left))] sm:gap-3 sm:p-3.5 lg:h-dvh lg:overflow-hidden ${SMOOTH_SCROLL}`}
+          className="mx-auto flex min-h-dvh w-full max-w-none flex-col gap-2.5 p-2.5 pt-[max(0.625rem,env(safe-area-inset-top))] pr-[max(0.625rem,env(safe-area-inset-right))] pl-[max(0.625rem,env(safe-area-inset-left))] sm:gap-3 sm:p-3.5 lg:h-dvh lg:overflow-hidden"
         >
           {/* Billing toolbar: terminal identity, scan first, then quick actions */}
           <motion.header
@@ -845,7 +864,7 @@ export const POSPage = () => {
         </div>
 
         {/* display: contents adds no box; styles the modals' scroll areas */}
-        <div className={`contents ${HIDE_SCROLLBARS} ${SMOOTH_SCROLL}`}>
+        <div className={`contents ${HIDE_SCROLLBARS}`}>
           <Modal
             isOpen={discountModalOpen}
             onClose={() => setDiscountModalOpen(false)}

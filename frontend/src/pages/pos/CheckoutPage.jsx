@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { AnimatePresence, MotionConfig, motion, useReducedMotion } from "motion/react";
 import {
@@ -63,11 +63,9 @@ import {
 
 const PHONE_REGEX = /^[0-9]{10}$/;
 
-/* Hidden scrollbar track + thumb in Chromium/Edge/Safari (::-webkit-scrollbar), Firefox (scrollbar-width)
-   and legacy Edge (-ms-overflow-style). Scrolling itself (wheel, touch, keyboard) is untouched, and because
-   no gutter is reserved there is no layout shift. Smooth scrolling is switched off for reduced-motion users. */
+/* Hidden scrollbar track + thumb without changing native wheel, touch, or keyboard scrolling. */
 const NO_SCROLLBAR =
-  "no-scrollbar scroll-smooth [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden motion-reduce:scroll-auto";
+  "no-scrollbar [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden";
 
 /* Button feedback: transform / shadow / color only (GPU friendly), disabled + reduced-motion safe */
 const PRESS =
@@ -125,6 +123,74 @@ const AnimatedValue = ({ value, className = "" }) => {
     </motion.span>
   );
 };
+
+const CheckoutOrderSummaryItems = memo(({ cartItems, pricedById }) => (
+  <ul
+    className={`max-h-[38dvh] divide-y divide-neutral-100 overflow-y-auto overscroll-contain sm:max-h-[34dvh] lg:max-h-[min(32dvh,20rem)] ${NO_SCROLLBAR}`}
+  >
+    {cartItems.map((item) => {
+      const priced = pricedById.get(item.productId);
+      const stockLimit = Math.floor(item.availableStock);
+      const hasIssue =
+        !item.inventoryConsistent ||
+        !item.isActive ||
+        item.quantity > item.availableStock;
+
+      return (
+        <li
+          key={item.productId}
+          className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0"
+        >
+          <div className="flex min-w-0 items-center gap-3">
+            <SafeProductImage
+              src={item.imageUrl}
+              alt=""
+              className="h-11 w-11 shrink-0 rounded-control border border-outline object-cover sm:h-12 sm:w-12"
+              fallbackClassName="flex h-11 w-11 shrink-0 items-center justify-center rounded-control bg-primary-50 text-primary-700 sm:h-12 sm:w-12"
+              iconClassName="h-5 w-5"
+            />
+            <div className="min-w-0">
+              <p className="truncate text-sm font-semibold text-content">
+                {item.name}
+              </p>
+              <p className="truncate text-[11px] text-content-muted">
+                SKU: {item.sku || "—"}
+                {item.barcode ? ` · Barcode: ${item.barcode}` : ""}
+              </p>
+              <p className="text-xs text-neutral-600">
+                {item.quantity} {item.unit} ×{" "}
+                {formatCurrency(item.sellingPrice)} · GST {item.gstRate}%
+              </p>
+              {hasIssue && (
+                <p
+                  className="mt-0.5 text-xs font-medium text-danger-700"
+                  role="alert"
+                >
+                  {!item.inventoryConsistent
+                    ? "Inventory records need review before checkout."
+                    : `Only ${stockLimit} available in sellable stock.`}
+                </p>
+              )}
+            </div>
+          </div>
+
+          <div className="shrink-0 text-right">
+            <p className="text-sm font-semibold text-content tabular-nums sm:text-base">
+              {formatCurrency(
+                priced?.lineTotal ?? item.sellingPrice * item.quantity,
+              )}
+            </p>
+            {priced?.lineDiscount > 0 && (
+              <p className="text-[11px] text-success-700">
+                Discount -{formatCurrency(priced.lineDiscount)}
+              </p>
+            )}
+          </div>
+        </li>
+      );
+    })}
+  </ul>
+));
 
 export const CheckoutPage = ({ isModal = false, onClose }) => {
   const navigate = useNavigate();
@@ -226,15 +292,19 @@ export const CheckoutPage = ({ isModal = false, onClose }) => {
     user?.role,
   );
   const activeDiscount = canApplyDiscount ? cartDiscount : null;
-  const couponContextKey = JSON.stringify({
-    items: cartItems.map(({ productId, quantity, sellingPrice }) => ({
-      productId,
-      quantity,
-      sellingPrice,
-    })),
-    discount: activeDiscount,
-    customerId: selectedCustomer?._id || null,
-  });
+  const couponContextKey = useMemo(
+    () =>
+      JSON.stringify({
+        items: cartItems.map(({ productId, quantity, sellingPrice }) => ({
+          productId,
+          quantity,
+          sellingPrice,
+        })),
+        discount: activeDiscount,
+        customerId: selectedCustomer?._id || null,
+      }),
+    [activeDiscount, cartItems, selectedCustomer?._id],
+  );
   const couponIsCurrent =
     Boolean(couponResult) && couponResult.contextKey === couponContextKey;
   const activeCoupon = couponIsCurrent ? couponResult : null;
@@ -246,15 +316,25 @@ export const CheckoutPage = ({ isModal = false, onClose }) => {
       couponResult.contextKey !== couponContextKey ||
       couponResult.coupon.code !== storedCouponCode),
   );
-  const totals = calculatePosTotals(
-    cartItems,
-    activeDiscount,
-    undefined,
-    activeCoupon ? { discountAmount: activeCoupon.couponDiscountAmount } : null,
+  const totals = useMemo(
+    () =>
+      calculatePosTotals(
+        cartItems,
+        activeDiscount,
+        undefined,
+        activeCoupon
+          ? { discountAmount: activeCoupon.couponDiscountAmount }
+          : null,
+      ),
+    [activeCoupon, activeDiscount, cartItems],
   );
-  const cartValidationIssues = getCartValidationIssues(cartItems);
-  const pricedById = new Map(
-    totals.items.map((item) => [item.productId, item]),
+  const cartValidationIssues = useMemo(
+    () => getCartValidationIssues(cartItems),
+    [cartItems],
+  );
+  const pricedById = useMemo(
+    () => new Map(totals.items.map((item) => [item.productId, item])),
+    [totals.items],
   );
   const availableLoyaltyPoints = Math.max(
     0,
@@ -1092,75 +1172,10 @@ export const CheckoutPage = ({ isModal = false, onClose }) => {
                   </Button>
                 </div>
 
-                <ul
-                  className={`max-h-[38dvh] divide-y divide-neutral-100 overflow-y-auto overscroll-contain sm:max-h-[34dvh] lg:max-h-[min(32dvh,20rem)] ${NO_SCROLLBAR}`}
-                >
-                  {cartItems.map((item) => {
-                    const priced = pricedById.get(item.productId);
-                    const stockLimit = Math.floor(item.availableStock);
-                    const hasIssue =
-                      !item.inventoryConsistent ||
-                      !item.isActive ||
-                      item.quantity > item.availableStock;
-
-                    return (
-                      <li
-                        key={item.productId}
-                        className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0"
-                      >
-                        <div className="flex min-w-0 items-center gap-3">
-                          <SafeProductImage
-                            src={item.imageUrl}
-                            alt=""
-                            className="h-11 w-11 shrink-0 rounded-control border border-outline object-cover sm:h-12 sm:w-12"
-                            fallbackClassName="flex h-11 w-11 shrink-0 items-center justify-center rounded-control bg-primary-50 text-primary-700 sm:h-12 sm:w-12"
-                            iconClassName="h-5 w-5"
-                          />
-                          <div className="min-w-0">
-                            <p className="truncate text-sm font-semibold text-content">
-                              {item.name}
-                            </p>
-                            <p className="truncate text-[11px] text-content-muted">
-                              SKU: {item.sku || "—"}
-                              {item.barcode
-                                ? ` · Barcode: ${item.barcode}`
-                                : ""}
-                            </p>
-                            <p className="text-xs text-neutral-600">
-                              {item.quantity} {item.unit} ×{" "}
-                              {formatCurrency(item.sellingPrice)} · GST{" "}
-                              {item.gstRate}%
-                            </p>
-                            {hasIssue && (
-                              <p
-                                className="mt-0.5 text-xs font-medium text-danger-700"
-                                role="alert"
-                              >
-                                {!item.inventoryConsistent
-                                  ? "Inventory records need review before checkout."
-                                  : `Only ${stockLimit} available in sellable stock.`}
-                              </p>
-                            )}
-                          </div>
-                        </div>
-
-                        <div className="shrink-0 text-right">
-                          <p className="text-sm font-semibold text-content tabular-nums sm:text-base">
-                            {formatCurrency(
-                              priced?.lineTotal ??
-                                item.sellingPrice * item.quantity,
-                            )}
-                          </p>
-                          {priced?.lineDiscount > 0 && (
-                            <p className="text-[11px] text-success-700">
-                              Discount -{formatCurrency(priced.lineDiscount)}
-                            </p>
-                          )}
-                        </div>
-                      </li>
-                    );
-                  })}
-                </ul>
+                <CheckoutOrderSummaryItems
+                  cartItems={cartItems}
+                  pricedById={pricedById}
+                />
               </motion.section>
 
               {/* Manual discount + Coupon: ONE card, two equal columns on tablet / desktop */}

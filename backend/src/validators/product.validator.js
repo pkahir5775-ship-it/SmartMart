@@ -136,6 +136,7 @@ export const productStatusSchema = z.object({
 
 export const productQuerySchema = z.object({
   search: z.string().trim().optional().default(""),
+  view: z.enum(["full", "pos"]).optional().default("full"),
   categoryId: z.string().trim().optional().default(""),
   isActive: z.enum(["true", "false", "all"]).optional().default("all"),
   includeAvailableStock: z.enum(["true", "false"]).optional().default("false"),
