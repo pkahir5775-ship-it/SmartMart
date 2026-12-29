@@ -48,7 +48,8 @@ const PurchaseOrderFormBody = ({
   suppliers,
   products,
   initialPo,
-  submitting
+  submitting,
+  submissionUncertain
 }) => {
   const isEditing = Boolean(initialPo);
   const reducedMotion = useReducedMotion();
@@ -391,6 +392,7 @@ const PurchaseOrderFormBody = ({
           label="Supplier *"
           placeholder="Select supplier"
           value={form.supplierId}
+          disabled={submissionUncertain}
           onChange={(e) => setForm((p) => ({ ...p, supplierId: e.target.value }))}
           options={supplierOptions}
         />
@@ -399,6 +401,7 @@ const PurchaseOrderFormBody = ({
           type="date"
           label="Expected Delivery Date"
           value={form.expectedDeliveryDate}
+          disabled={submissionUncertain}
           onChange={(e) =>
             setForm((p) => ({ ...p, expectedDeliveryDate: e.target.value }))
           }
@@ -444,12 +447,14 @@ const PurchaseOrderFormBody = ({
               placeholder="Search by name, SKU, or barcode..."
               value={productSearch}
               onChange={handleProductSearchChange}
+              disabled={submissionUncertain}
               className="h-12! rounded-xl border-neutral-200 bg-white text-sm shadow-sm transition-shadow duration-200 focus:shadow-md motion-reduce:transition-none"
               rightElement={
                 productSearch ? (
                   <button
                     type="button"
                     onClick={resetProductSearch}
+                    disabled={submissionUncertain}
                     aria-label="Clear product search"
                     className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-neutral-500 transition-colors duration-150 hover:bg-neutral-100 hover:text-content focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 motion-reduce:transition-none"
                   >
@@ -519,7 +524,7 @@ const PurchaseOrderFormBody = ({
                           <button
                             type="button"
                             onClick={() => addSearchProduct(product)}
-                            disabled={submitting}
+                            disabled={submitting || submissionUncertain}
                             aria-label={
                               alreadyAdded
                                 ? `Focus existing ${product.name} purchase order line`
@@ -590,7 +595,9 @@ const PurchaseOrderFormBody = ({
                   variant="outline"
                   size="md"
                   onClick={addLine}
-                  disabled={availableProducts.length === 0}
+                  disabled={
+                    submissionUncertain || availableProducts.length === 0
+                  }
                   className="min-h-11 w-full shrink-0 motion-reduce:transition-none sm:min-h-10 sm:w-auto"
                 >
                   <Plus className="h-3.5 w-3.5" />
@@ -606,6 +613,7 @@ const PurchaseOrderFormBody = ({
                       ? closeProductSearch
                       : openProductSearch
                   }
+                  disabled={submissionUncertain}
                   className="min-h-11 w-full shrink-0 motion-reduce:transition-none sm:min-h-10 sm:w-auto"
                 >
                   {isProductSearchOpen ? (
@@ -634,6 +642,7 @@ const PurchaseOrderFormBody = ({
                     <Select
                       label="Product"
                       value={line.productId}
+                      disabled={submissionUncertain}
                       onChange={(e) =>
                         updateLine(index, "productId", e.target.value)
                       }
@@ -647,6 +656,7 @@ const PurchaseOrderFormBody = ({
                       step="1"
                       label="Qty"
                       value={line.quantityOrdered}
+                      disabled={submissionUncertain}
                       ref={(input) => {
                         if (input) {
                           quantityInputRefs.current.set(line.productId, input);
@@ -666,6 +676,7 @@ const PurchaseOrderFormBody = ({
                       step="0.01"
                       label="Unit Cost (₹)"
                       value={line.unitCost}
+                      disabled={submissionUncertain}
                       onChange={(e) =>
                         updateLine(index, "unitCost", e.target.value)
                       }
@@ -681,6 +692,7 @@ const PurchaseOrderFormBody = ({
                       label="GST %"
                       placeholder="Enter GST (%)"
                       value={line.taxRate}
+                      disabled={submissionUncertain}
                       onChange={(e) =>
                         updateLine(index, "taxRate", e.target.value)
                       }
@@ -698,7 +710,10 @@ const PurchaseOrderFormBody = ({
                     <button
                       type="button"
                       onClick={() => removeLine(index)}
-                      disabled={isEditing && form.items.length === 1}
+                      disabled={
+                        submissionUncertain ||
+                        (isEditing && form.items.length === 1)
+                      }
                       className="sm-icon-btn h-8 w-8 hover:border-danger-200 hover:bg-danger-50 hover:text-danger-700 disabled:opacity-40"
                       title="Remove item"
                     >
@@ -738,28 +753,55 @@ const PurchaseOrderFormBody = ({
           rows={2}
           placeholder="Delivery instructions or supplier notes..."
           value={form.notes}
+          disabled={submissionUncertain}
           onChange={(e) => setForm((p) => ({ ...p, notes: e.target.value }))}
           className="sm-input min-h-18 py-2"
         />
       </div>
 
       <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
-        <Button variant="outline" onClick={onClose} disabled={submitting}>
+        <Button
+          variant="outline"
+          onClick={onClose}
+          disabled={submitting || submissionUncertain}
+        >
           Cancel
         </Button>
-        <Button
-          variant="secondary"
-          onClick={() => handleSave("draft")}
-          disabled={submitting}
-        >
-          {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
-          {isEditing ? "Save Draft" : "Save as Draft"}
-        </Button>
-        {!isEditing && (
-          <Button onClick={() => handleSave("approved")} disabled={submitting}>
+        {submissionUncertain ? (
+          <Button
+            variant="secondary"
+            onClick={() => handleSave("draft")}
+            disabled={submitting}
+          >
             {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
-            Create &amp; Approve
+            Check / Retry Purchase Order
           </Button>
+        ) : (
+          <>
+            <Button
+              variant="secondary"
+              onClick={() => handleSave("draft")}
+              disabled={submitting}
+            >
+              {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
+              {submitting
+                ? isEditing
+                  ? "Saving..."
+                  : "Saving Draft..."
+                : isEditing
+                  ? "Save Draft"
+                  : "Save as Draft"}
+            </Button>
+            {!isEditing && (
+              <Button
+                onClick={() => handleSave("approved")}
+                disabled={submitting}
+              >
+                {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
+                {submitting ? "Creating Purchase Order..." : "Create & Approve"}
+              </Button>
+            )}
+          </>
         )}
       </div>
     </div>
@@ -773,12 +815,13 @@ export const PurchaseOrderFormModal = ({
   suppliers = [],
   products = [],
   initialPo = null,
-  submitting = false
+  submitting = false,
+  submissionUncertain = false
 }) => {
   return (
     <Modal
       isOpen={isOpen}
-      onClose={submitting ? () => {} : onClose}
+      onClose={submitting || submissionUncertain ? () => {} : onClose}
       title={initialPo ? `Edit Draft ${initialPo.poNumber}` : "Create Purchase Order"}
       maxWidth="max-w-[calc(100vw-1rem)] sm:max-w-4xl"
       dialogClassName="overflow-x-hidden max-sm:[&_input]:text-base! max-sm:[&_select]:text-base! max-sm:[&_textarea]:text-base!"
@@ -792,6 +835,7 @@ export const PurchaseOrderFormModal = ({
           products={products}
           initialPo={initialPo}
           submitting={submitting}
+          submissionUncertain={submissionUncertain}
         />
       )}
     </Modal>

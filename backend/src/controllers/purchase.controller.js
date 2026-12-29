@@ -1,3 +1,4 @@
+import { performance } from "node:perf_hooks";
 import { ApiResponse } from "../utils/ApiResponse.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import * as purchaseService from "../services/purchase.service.js";
@@ -5,6 +6,7 @@ import { buildAuditChanges, recordAuditLog } from "../services/auditLog.service.
 import { ApiError } from "../utils/ApiError.js";
 
 export const createPurchaseOrder = asyncHandler(async (req, res) => {
+  const startedAt = performance.now();
   const requestKey = req.get("Idempotency-Key") || "";
   if (!/^[A-Za-z0-9._:-]{8,128}$/.test(requestKey)) {
     throw new ApiError(400, "A valid Idempotency-Key header is required.");
@@ -29,11 +31,35 @@ export const createPurchaseOrder = asyncHandler(async (req, res) => {
   const emailDelivery = purchaseOrder.emailDelivery;
   const message = emailDelivery?.status === "sent"
     ? `Purchase order created and emailed to ${emailDelivery.recipient}.`
-    : `Purchase order created, but supplier email was not sent: ${emailDelivery?.lastError || "delivery is pending"}`;
+    : `Purchase order ${purchaseOrder.poNumber} was saved. Supplier email delivery is ${emailDelivery?.status || "pending"}.`;
+  console.info("[PurchaseOrders] Create request completed", {
+    poNumber: purchaseOrder.poNumber,
+    durationMs: Math.round(performance.now() - startedAt),
+    emailStatus: emailDelivery?.status || "pending"
+  });
   res
     .status(201)
     .json(
       new ApiResponse(201, { purchaseOrder }, message)
+    );
+});
+
+export const getPurchaseOrderByRequestKey = asyncHandler(async (req, res) => {
+  const { requestKey } = req.params;
+  if (!/^[A-Za-z0-9._:-]{8,128}$/.test(requestKey)) {
+    throw new ApiError(400, "Invalid Purchase Order request key.");
+  }
+  const purchaseOrder = await purchaseService.getPurchaseOrderByCreateRequestKey(
+    requestKey,
+    req.user._id
+  );
+  if (!purchaseOrder) {
+    throw new ApiError(404, "No saved Purchase Order was found for this request.");
+  }
+  res
+    .status(200)
+    .json(
+      new ApiResponse(200, { purchaseOrder }, "Purchase Order status retrieved.")
     );
 });
 
@@ -142,15 +168,22 @@ export const resendPurchaseOrderEmail = asyncHandler(async (req, res) => {
     recordReference: purchaseOrder.poNumber,
     summary: "Purchase order email resend attempted"
   });
+  const emailStatus = purchaseOrder.emailDelivery?.status;
+  const message =
+    emailStatus === "sent"
+      ? "Purchase order email sent successfully."
+      : emailStatus === "sending"
+        ? "Purchase order email delivery started."
+        : emailStatus === "pending"
+          ? "Purchase order email delivery is pending."
+          : `Purchase order email failed: ${purchaseOrder.emailDelivery?.lastError || "delivery failed"}`;
   res
     .status(200)
     .json(
       new ApiResponse(
         200,
         { purchaseOrder },
-        purchaseOrder.emailDelivery?.status === "sent"
-          ? "Purchase order email sent successfully."
-          : `Purchase order email failed: ${purchaseOrder.emailDelivery?.lastError || "delivery failed"}`
+        message
       )
     );
 });

@@ -1,5 +1,6 @@
 import { sendEmail } from "./email.service.js";
 import { Product } from "../models/Product.js";
+import { env } from "../config/env.js";
 
 const escapeHtml = (value) =>
   String(value ?? "").replace(/[&<>"']/g, (character) => ({
@@ -28,6 +29,86 @@ const formatDate = (date) =>
 export const isValidSupplierEmail = (email) =>
   typeof email === "string" &&
   /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
+
+const sanitizeDiagnostic = (value) => {
+  let sanitized = String(value ?? "");
+  for (const secret of [env.smtpPassword, env.smtpUser]) {
+    if (secret) sanitized = sanitized.replaceAll(secret, "[redacted]");
+  }
+  return sanitized
+    .replace(/:\/\/[^/\s@]+:[^/\s@]+@/g, "://[redacted]@")
+    .slice(0, 200);
+};
+
+export const describePurchaseOrderEmailFailure = (error) => {
+  const code =
+    typeof error?.code === "string" && /^[A-Z0-9_]{1,32}$/.test(error.code)
+      ? error.code
+      : "SMTP_ERROR";
+  const responseCode = Number.isInteger(Number(error?.responseCode))
+    ? Number(error.responseCode)
+    : null;
+  const command =
+    typeof error?.command === "string" &&
+    /^[A-Z_]{1,20}$/.test(error.command)
+      ? error.command
+      : undefined;
+  const response = sanitizeDiagnostic(error?.response);
+  const diagnostic = {
+    code,
+    ...(responseCode ? { responseCode } : {}),
+    ...(command ? { command } : {}),
+    ...(response ? { response } : {})
+  };
+
+  if (String(error?.message || "").includes("SMTP settings are incomplete")) {
+    return {
+      message:
+        "SMTP settings are incomplete. Verify SMTP_HOST, SMTP_PORT, SMTP_SECURE, SMTP_USER, SMTP_PASSWORD, and SMTP_FROM.",
+      diagnostic
+    };
+  }
+  if (code === "EAUTH" || responseCode === 535) {
+    return {
+      message:
+        "SMTP authentication was rejected. Verify the configured SMTP account and authentication method.",
+      diagnostic
+    };
+  }
+  if (
+    ["ETIMEDOUT", "ESOCKET"].includes(code) ||
+    /timeout/i.test(String(error?.message || ""))
+  ) {
+    return {
+      message:
+        "The SMTP connection timed out. Verify SMTP_HOST, SMTP_PORT, SMTP_SECURE, and provider availability.",
+      diagnostic
+    };
+  }
+  if (
+    ["ECONNECTION", "ECONNREFUSED", "ENOTFOUND", "EHOSTUNREACH"].includes(
+      code
+    )
+  ) {
+    return {
+      message:
+        "The SMTP server could not be reached. Verify SMTP_HOST, SMTP_PORT, SMTP_SECURE, and network access.",
+      diagnostic
+    };
+  }
+  if (code === "EENVELOPE" || [550, 553].includes(responseCode)) {
+    return {
+      message:
+        "The SMTP server rejected the supplier recipient. Verify the supplier email address.",
+      diagnostic
+    };
+  }
+
+  return {
+    message: `Email delivery failed (${code}). Review the sanitized backend SMTP diagnostic and retry.`,
+    diagnostic
+  };
+};
 
 const displayStatus = (status = "") =>
   String(status).replaceAll("_", " ").replace(/\b\w/g, (letter) => letter.toUpperCase());

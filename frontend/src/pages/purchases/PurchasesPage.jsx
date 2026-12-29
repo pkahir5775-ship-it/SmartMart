@@ -21,6 +21,7 @@ import {
   approvePurchaseOrder,
   cancelPurchaseOrder,
   createPurchaseOrder,
+  getPurchaseOrderByRequestKey,
   getPurchaseOrders,
   updatePurchaseOrder,
 } from "../../api/purchase.api";
@@ -129,6 +130,9 @@ export const PurchasesPage = () => {
   const [poFormOpen, setPoFormOpen] = useState(false);
   const [editingPo, setEditingPo] = useState(null);
   const [savingPo, setSavingPo] = useState(false);
+  const [createOutcomeUnknown, setCreateOutcomeUnknown] = useState(false);
+  const savingPoRef = useRef(false);
+  const uncertainCreateRef = useRef(null);
 
   const [detailPoId, setDetailPoId] = useState(null);
   const [receivePo, setReceivePo] = useState(null);
@@ -148,7 +152,9 @@ export const PurchasesPage = () => {
   const debouncedGrnSearch = useDebounce(grnSearch, 300);
   const displayedTab = visibleTab || activeTab;
   const openNewPurchaseOrder = () => {
+    if (uncertainCreateRef.current) return;
     createRequestKey.current = generatePurchaseOrderRequestKey();
+    setCreateOutcomeUnknown(false);
     setEditingPo(null);
     setPoFormOpen(true);
   };
@@ -286,7 +292,31 @@ export const PurchasesPage = () => {
     };
   }, [displayedTab, debouncedGrnSearch, grnPage, refreshTick, grnsRefreshTick]);
 
+  const finishCreatedPurchaseOrder = (po) => {
+    const emailDelivery = po.emailDelivery;
+    const emailStatus = emailDelivery?.status || "pending";
+    const emailMessage =
+      emailStatus === "sent"
+        ? `Supplier email sent to ${emailDelivery.recipient}.`
+        : emailStatus === "failed"
+          ? `Supplier email failed: ${emailDelivery.lastError || "Retry from Purchase Order details."}`
+          : emailStatus === "sending"
+            ? "Supplier email is being sent."
+            : "Supplier email delivery is pending.";
+
+    setNoticeTone(emailStatus === "sent" ? "success" : "warning");
+    setNotice(`Purchase order ${po.poNumber} saved. ${emailMessage}`);
+    setPoFormOpen(false);
+    setDetailPoId(po._id);
+    setRefreshTick((current) => current + 1);
+    createRequestKey.current = generatePurchaseOrderRequestKey();
+    uncertainCreateRef.current = null;
+    setCreateOutcomeUnknown(false);
+  };
+
   const handleSavePo = async (payload) => {
+    if (savingPoRef.current) return;
+    savingPoRef.current = true;
     setSavingPo(true);
 
     try {
@@ -295,21 +325,65 @@ export const PurchasesPage = () => {
         setNoticeTone("success");
         setNotice(`Purchase order ${res.data.purchaseOrder.poNumber} updated.`);
       } else {
-        const res = await createPurchaseOrder(payload, createRequestKey.current);
-        const po = res.data.purchaseOrder;
-        const emailDelivery = po.emailDelivery;
-        setNoticeTone(emailDelivery?.status === "sent" ? "success" : "warning");
-        setNotice(
-          emailDelivery?.status === "sent"
-            ? `Purchase order ${po.poNumber} created and emailed to ${emailDelivery.recipient}.`
-            : `Purchase order ${po.poNumber} was saved, but supplier email failed: ${emailDelivery?.lastError || "delivery is pending"}`,
-        );
-        createRequestKey.current = generatePurchaseOrderRequestKey();
+        const requestKey = uncertainCreateRef.current?.requestKey ||
+          createRequestKey.current;
+        const requestPayload = uncertainCreateRef.current?.payload || payload;
+
+        if (uncertainCreateRef.current) {
+          try {
+            const status = await getPurchaseOrderByRequestKey(requestKey);
+            finishCreatedPurchaseOrder(status.data.purchaseOrder);
+            return;
+          } catch (statusError) {
+            if (statusError.status !== 404) {
+              throw new Error(
+                "Purchase Order status could not be verified. Keep this form open and retry to safely check the same request.",
+                { cause: statusError }
+              );
+            }
+          }
+        }
+
+        try {
+          const res = await createPurchaseOrder(requestPayload, requestKey);
+          finishCreatedPurchaseOrder(res.data.purchaseOrder);
+        } catch (requestError) {
+          const outcomeMayBeUnknown =
+            ["ECONNABORTED", "ETIMEDOUT", "ERR_NETWORK"].includes(
+              requestError.code
+            ) ||
+            !requestError.status ||
+            requestError.status >= 500;
+          if (!outcomeMayBeUnknown) throw requestError;
+
+          console.warn("[PurchaseOrders] Create request outcome is uncertain", {
+            method: requestError.method || "POST",
+            url: requestError.requestUrl || "/purchase-orders",
+            code: requestError.code || "HTTP_ERROR",
+            timeoutMs: requestError.timeout
+          });
+          uncertainCreateRef.current = { requestKey, payload: requestPayload };
+          setCreateOutcomeUnknown(true);
+
+          try {
+            const status = await getPurchaseOrderByRequestKey(requestKey);
+            finishCreatedPurchaseOrder(status.data.purchaseOrder);
+          } catch (statusError) {
+            const message =
+              statusError.status === 404
+                ? "The Purchase Order request timed out and is not visible yet. Retry this same request; it reuses its idempotency key and cannot create a duplicate."
+                : "The Purchase Order request timed out and its status could not be confirmed. Keep this form open and retry to safely check the same request.";
+            throw new Error(message, { cause: statusError });
+          }
+        }
       }
 
-      setPoFormOpen(false);
-      setRefreshTick((t) => t + 1);
+      if (editingPo) {
+        setPoFormOpen(false);
+        setRefreshTick((current) => current + 1);
+      }
     } finally {
+      savingPoRef.current = false;
       setSavingPo(false);
     }
   };
@@ -1132,6 +1206,7 @@ export const PurchasesPage = () => {
           products={products}
           initialPo={editingPo}
           submitting={savingPo}
+          submissionUncertain={createOutcomeUnknown}
         />
 
         <PurchaseOrderDetailModal

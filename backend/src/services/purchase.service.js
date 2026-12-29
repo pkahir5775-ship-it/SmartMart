@@ -10,9 +10,12 @@ import { createAndEmitNotificationEvent } from "./notification.service.js";
 import { DASHBOARD_EVENTS } from "../constants/dashboardEvents.js";
 import { emitDashboardEvent } from "./dashboardEvent.service.js";
 import {
+  describePurchaseOrderEmailFailure,
   isValidSupplierEmail,
   sendPurchaseOrderEmail
 } from "./purchaseOrderEmail.service.js";
+
+const stalePurchaseOrderEmailMs = 120_000;
 
 const assertDbConnected = () => {
   if (mongoose.connection.readyState !== 1) {
@@ -74,6 +77,17 @@ const buildPoLinesAndTotals = async (rawItems) => {
   };
 };
 
+const schedulePurchaseOrderEmail = (id, sendEmail) => {
+  setImmediate(() => {
+    void processPurchaseOrderEmail(id, { sendEmail }).catch((error) => {
+      const { diagnostic } = describePurchaseOrderEmailFailure(error);
+      console.error("[PurchaseOrderEmail] Background processing failed", {
+        diagnostic
+      });
+    });
+  });
+};
+
 export const createPurchaseOrder = async (
   {
     supplierId,
@@ -95,7 +109,7 @@ export const createPurchaseOrder = async (
     });
     if (existing) {
       if (existing.emailDelivery?.status === "pending") {
-        await processPurchaseOrderEmail(existing._id, { sendEmail: emailSender });
+        schedulePurchaseOrderEmail(existing._id, emailSender);
       }
       return loadPopulatedPurchaseOrder(existing._id);
     }
@@ -140,14 +154,14 @@ export const createPurchaseOrder = async (
       });
       if (existing) {
         if (existing.emailDelivery?.status === "pending") {
-          await processPurchaseOrderEmail(existing._id, { sendEmail: emailSender });
+          schedulePurchaseOrderEmail(existing._id, emailSender);
         }
         return loadPopulatedPurchaseOrder(existing._id);
       }
     }
     throw error;
   }
-  await processPurchaseOrderEmail(po._id, { sendEmail: emailSender });
+  schedulePurchaseOrderEmail(po._id, emailSender);
   emitDashboardEvent(DASHBOARD_EVENTS.PURCHASE_ORDERS_CHANGED, po._id);
   await createAndEmitNotificationEvent({
     eventKey: `purchase-order:created:${po._id}`,
@@ -168,13 +182,34 @@ const loadPopulatedPurchaseOrder = (id) =>
     .populate("createdBy", "name role")
     .populate("approvedBy", "name role");
 
-export const processPurchaseOrderEmail = async (
+export const getPurchaseOrderByCreateRequestKey = async (requestKey, userId) => {
+  assertDbConnected();
+  return PurchaseOrder.findOne({ createRequestKey: requestKey, createdBy: userId })
+    .populate("supplierId", "name companyName phone email gstin")
+    .populate("createdBy", "name role")
+    .populate("approvedBy", "name role");
+};
+
+const claimPurchaseOrderEmail = (
   id,
-  { retryFailed = false, sendEmail = sendPurchaseOrderEmail } = {}
+  expectedStatuses,
+  staleSendingBefore = null
 ) => {
-  const expectedStatus = retryFailed ? "failed" : "pending";
-  const po = await PurchaseOrder.findOneAndUpdate(
-    { _id: id, "emailDelivery.status": expectedStatus },
+  const filter = { _id: id };
+  if (staleSendingBefore) {
+    filter.$or = [
+      { "emailDelivery.status": { $in: expectedStatuses } },
+      {
+        "emailDelivery.status": "sending",
+        "emailDelivery.lastAttemptAt": { $lt: staleSendingBefore }
+      }
+    ];
+  } else {
+    filter["emailDelivery.status"] = { $in: expectedStatuses };
+  }
+
+  return PurchaseOrder.findOneAndUpdate(
+    filter,
     {
       $set: {
         "emailDelivery.status": "sending",
@@ -185,20 +220,15 @@ export const processPurchaseOrderEmail = async (
     },
     { new: true }
   ).populate("supplierId", "name companyName email");
+};
 
-  if (!po) {
-    const existing = await loadPopulatedPurchaseOrder(id);
-    if (!existing) throw new ApiError(404, "Purchase order not found.");
-    if (retryFailed && existing.emailDelivery?.status !== "sent") {
-      throw new ApiError(
-        409,
-        "Only failed purchase order emails can be resent."
-      );
-    }
-    return existing;
-  }
-
+const deliverClaimedPurchaseOrderEmail = async (
+  po,
+  sendEmail = sendPurchaseOrderEmail
+) => {
+  const id = po._id;
   const supplier = po.supplierId;
+
   if (!isValidSupplierEmail(supplier?.email)) {
     await PurchaseOrder.findByIdAndUpdate(id, {
       $set: {
@@ -208,24 +238,26 @@ export const processPurchaseOrderEmail = async (
           "Supplier email is missing or invalid. Update the supplier record before resending."
       }
     });
+    emitDashboardEvent(DASHBOARD_EVENTS.PURCHASE_ORDERS_CHANGED, id);
     return loadPopulatedPurchaseOrder(id);
   }
 
   try {
     await sendEmail(po, supplier);
   } catch (error) {
-    console.error("Purchase order email delivery failed", {
+    const { message, diagnostic } = describePurchaseOrderEmailFailure(error);
+    console.error("[PurchaseOrderEmail] Delivery attempt failed", {
       poNumber: po.poNumber,
-      code: error.code || "SMTP_ERROR"
+      ...diagnostic
     });
     await PurchaseOrder.findByIdAndUpdate(id, {
       $set: {
         "emailDelivery.status": "failed",
         "emailDelivery.recipient": supplier.email.trim(),
-        "emailDelivery.lastError":
-          "Email delivery failed. Check SMTP configuration and retry."
+        "emailDelivery.lastError": message
       }
     });
+    emitDashboardEvent(DASHBOARD_EVENTS.PURCHASE_ORDERS_CHANGED, id);
     return loadPopulatedPurchaseOrder(id);
   }
 
@@ -237,7 +269,53 @@ export const processPurchaseOrderEmail = async (
       "emailDelivery.lastError": ""
     }
   });
+  emitDashboardEvent(DASHBOARD_EVENTS.PURCHASE_ORDERS_CHANGED, id);
   return loadPopulatedPurchaseOrder(id);
+};
+
+const getUnclaimedPurchaseOrderEmailResult = async (id, retryFailed) => {
+  const existing = await loadPopulatedPurchaseOrder(id);
+  if (!existing) throw new ApiError(404, "Purchase order not found.");
+  if (existing.emailDelivery?.status === "sent") return existing;
+  if (existing.emailDelivery?.status === "sending") {
+    if (!retryFailed) return existing;
+    throw new ApiError(
+      409,
+      "Purchase order email delivery is already in progress. Refresh the order status before retrying."
+    );
+  }
+  if (retryFailed) {
+    throw new ApiError(409, "Purchase order email is not ready to be retried.");
+  }
+  return existing;
+};
+
+const scheduleClaimedPurchaseOrderEmail = (po, sendEmail) => {
+  setImmediate(() => {
+    void deliverClaimedPurchaseOrderEmail(po, sendEmail).catch((error) => {
+      const { diagnostic } = describePurchaseOrderEmailFailure(error);
+      console.error("[PurchaseOrderEmail] Background processing failed", {
+        poNumber: po.poNumber,
+        diagnostic
+      });
+    });
+  });
+};
+
+export const processPurchaseOrderEmail = async (
+  id,
+  { retryFailed = false, sendEmail = sendPurchaseOrderEmail } = {}
+) => {
+  const po = await claimPurchaseOrderEmail(
+    id,
+    retryFailed ? ["pending", "failed"] : ["pending"]
+  );
+  if (!po) {
+    return getUnclaimedPurchaseOrderEmailResult(id, retryFailed);
+  }
+
+  emitDashboardEvent(DASHBOARD_EVENTS.PURCHASE_ORDERS_CHANGED, id);
+  return deliverClaimedPurchaseOrderEmail(po, sendEmail);
 };
 
 export const resendPurchaseOrderEmail = async (id, options = {}) => {
@@ -245,7 +323,18 @@ export const resendPurchaseOrderEmail = async (id, options = {}) => {
   if (!mongoose.isValidObjectId(id)) {
     throw new ApiError(400, "Invalid purchase order ID.");
   }
-  return processPurchaseOrderEmail(id, { ...options, retryFailed: true });
+
+  const sendEmail = options.sendEmail || sendPurchaseOrderEmail;
+  const po = await claimPurchaseOrderEmail(
+    id,
+    ["pending", "failed"],
+    new Date(Date.now() - stalePurchaseOrderEmailMs)
+  );
+  if (!po) return getUnclaimedPurchaseOrderEmailResult(id, true);
+
+  emitDashboardEvent(DASHBOARD_EVENTS.PURCHASE_ORDERS_CHANGED, id);
+  scheduleClaimedPurchaseOrderEmail(po, sendEmail);
+  return loadPopulatedPurchaseOrder(id);
 };
 
 export const getPurchaseOrders = async ({

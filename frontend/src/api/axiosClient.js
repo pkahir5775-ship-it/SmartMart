@@ -58,6 +58,10 @@ axiosClient.interceptors.response.use(
     const err = new Error(message);
     err.status = status;
     err.errors = error.response?.data?.errors || [];
+    err.code = error.code;
+    err.requestUrl = requestUrl;
+    err.method = error.config?.method?.toUpperCase();
+    err.timeout = error.config?.timeout;
     return Promise.reject(err);
   },
 );

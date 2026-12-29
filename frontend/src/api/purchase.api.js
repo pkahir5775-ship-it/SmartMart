@@ -6,6 +6,9 @@ export const getPurchaseOrders = (params = {}) =>
 export const getPurchaseOrderById = (id) =>
   axiosClient.get(`/purchase-orders/${id}`);
 
+export const getPurchaseOrderByRequestKey = (requestKey) =>
+  axiosClient.get(`/purchase-orders/requests/${encodeURIComponent(requestKey)}`);
+
 export const createPurchaseOrder = (payload, requestKey) => {
   if (!requestKey) {
     throw new Error("A purchase order request key is required.");

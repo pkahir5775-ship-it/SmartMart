@@ -21,6 +21,10 @@ router.get(
   validateRequest(purchaseOrderQuerySchema, "query"),
   purchaseController.getPurchaseOrders
 );
+router.get(
+  "/requests/:requestKey",
+  purchaseController.getPurchaseOrderByRequestKey
+);
 router.get("/:id", purchaseController.getPurchaseOrderById);
 
 router.post(

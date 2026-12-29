@@ -27,6 +27,7 @@ export const PurchaseOrderDetailModal = ({
   const [emailActionMessage, setEmailActionMessage] = useState("");
   const [resendingEmail, setResendingEmail] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
+  const [currentTime, setCurrentTime] = useState(0);
   const refreshOrder = useCallback(
     () => setRefreshKey((current) => current + 1),
     [],
@@ -64,6 +65,24 @@ export const PurchaseOrderDetailModal = ({
   const loading = Boolean(purchaseOrderId) && !data && !error;
   const po = data?.purchaseOrder;
   const isAdmin = useAuthStore((state) => state.user?.role === "Admin");
+  const emailStatus = po?.emailDelivery?.status || "pending";
+  const staleSending =
+    emailStatus === "sending" &&
+    po?.emailDelivery?.lastAttemptAt &&
+    currentTime - new Date(po.emailDelivery.lastAttemptAt).getTime() > 120_000;
+
+  useEffect(() => {
+    if (!purchaseOrderId || !["pending", "sending"].includes(emailStatus)) {
+      return undefined;
+    }
+
+    const timer = window.setInterval(() => {
+      setCurrentTime(Date.now());
+      refreshOrder();
+    }, 2500);
+    return () => window.clearInterval(timer);
+  }, [emailStatus, purchaseOrderId, refreshOrder]);
+
   const resendEmail = async () => {
     if (!po || resendingEmail) return;
     setResendingEmail(true);
@@ -75,7 +94,10 @@ export const PurchaseOrderDetailModal = ({
       setEmailActionMessage(
         updatedPo.emailDelivery?.status === "sent"
           ? `Purchase order emailed to ${updatedPo.emailDelivery.recipient}.`
-          : updatedPo.emailDelivery?.lastError || "Email delivery failed.",
+          : updatedPo.emailDelivery?.status === "sending"
+            ? "Supplier email delivery has started."
+            : updatedPo.emailDelivery?.lastError ||
+              "Supplier email delivery is pending.",
       );
       onEmailResent?.();
     } catch (requestError) {
@@ -160,13 +182,22 @@ export const PurchaseOrderDetailModal = ({
               className={`text-sm ${
                 po.emailDelivery?.status === "sent"
                   ? "text-success-700"
-                  : "text-danger-700"
+                  : ["pending", "sending"].includes(emailStatus)
+                    ? "text-warning-700"
+                    : "text-danger-700"
               }`}
             >
               {emailActionMessage}
             </p>
           )}
-          {isAdmin && po.emailDelivery?.status === "failed" && (
+          {staleSending && (
+            <p className="text-sm text-warning-700">
+              This email attempt appears stalled. Retrying may resend it if the
+              supplier accepted the earlier message before the interruption.
+            </p>
+          )}
+          {isAdmin &&
+            (["pending", "failed"].includes(emailStatus) || staleSending) && (
             <Button
               variant="outline"
               onClick={resendEmail}
@@ -177,9 +208,13 @@ export const PurchaseOrderDetailModal = ({
               ) : (
                 <Mail className="h-4 w-4" />
               )}
-              {resendingEmail ? "Resending..." : "Resend Purchase Order Email"}
+              {resendingEmail
+                ? "Starting email delivery..."
+                : emailStatus === "failed" || staleSending
+                  ? "Retry Supplier Email"
+                  : "Send Supplier Email"}
             </Button>
-          )}
+            )}
 
           {/* Items */}
           <div className="sm-table-wrap shadow-none">

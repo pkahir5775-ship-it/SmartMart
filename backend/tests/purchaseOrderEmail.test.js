@@ -11,7 +11,11 @@ import {
   processPurchaseOrderEmail,
   resendPurchaseOrderEmail
 } from "../src/services/purchase.service.js";
-import { renderPurchaseOrderEmail } from "../src/services/purchaseOrderEmail.service.js";
+import {
+  describePurchaseOrderEmailFailure,
+  isValidSupplierEmail,
+  renderPurchaseOrderEmail
+} from "../src/services/purchaseOrderEmail.service.js";
 import { env } from "../src/config/env.js";
 import { sendEmail } from "../src/services/email.service.js";
 
@@ -86,7 +90,20 @@ const withPurchaseOrderStub = async (initialRecord, callback) => {
   };
   PurchaseOrder.findOneAndUpdate = (filter, update) => {
     if (record._id.toString() !== filter._id.toString()) return queryFor(null);
-    if (record.emailDelivery.status !== filter["emailDelivery.status"]) {
+    const filterClauses = filter.$or || [filter];
+    const matchesStatus = filterClauses.some((clause) => {
+      const status = clause["emailDelivery.status"];
+      if (status?.$in) return status.$in.includes(record.emailDelivery.status);
+      if (status === "sending") {
+        return (
+          record.emailDelivery.status === "sending" &&
+          record.emailDelivery.lastAttemptAt instanceof Date &&
+          record.emailDelivery.lastAttemptAt < clause["emailDelivery.lastAttemptAt"].$lt
+        );
+      }
+      return false;
+    });
+    if (!matchesStatus) {
       return queryFor(null);
     }
     applySet(update.$set);
@@ -179,7 +196,6 @@ test("purchase order email safely omits unavailable optional information", () =>
     name: "Basic Supplier",
     email: "basic@supplier.test"
   });
-
   assert.match(html, /Basic Supplier/);
   assert.match(html, />—</);
   assert.doesNotMatch(html, /Expected delivery/);
@@ -188,6 +204,50 @@ test("purchase order email safely omits unavailable optional information", () =>
   assert.doesNotMatch(html, /Purchase notes/);
   assert.doesNotMatch(html, /Discount/);
   assert.doesNotMatch(html, /Additional charges/);
+});
+
+test("supplier email validation and SMTP failure messages are actionable and secret-safe", () => {
+  assert.equal(isValidSupplierEmail("orders@supplier.test"), true);
+  assert.equal(isValidSupplierEmail("not-an-email"), false);
+  assert.equal(isValidSupplierEmail("orders @supplier.test"), false);
+
+  const originalSettings = {
+    smtpUser: env.smtpUser,
+    smtpPassword: env.smtpPassword
+  };
+  env.smtpUser = "smtp-user-secret";
+  env.smtpPassword = "smtp-password-secret";
+  try {
+    const authFailure = describePurchaseOrderEmailFailure({
+      code: "EAUTH",
+      responseCode: 535,
+      command: "AUTH",
+      response: "Rejected smtp-user-secret smtp-password-secret"
+    });
+    assert.match(authFailure.message, /authentication was rejected/);
+    assert.equal(authFailure.diagnostic.code, "EAUTH");
+    assert.doesNotMatch(
+      JSON.stringify(authFailure.diagnostic),
+      /smtp-user-secret|smtp-password-secret/
+    );
+    assert.match(
+      describePurchaseOrderEmailFailure({ code: "ECONNREFUSED" }).message,
+      /could not be reached/
+    );
+    assert.match(
+      describePurchaseOrderEmailFailure({ code: "ETIMEDOUT" }).message,
+      /connection timed out/
+    );
+    assert.match(
+      describePurchaseOrderEmailFailure({
+        code: "EENVELOPE",
+        responseCode: 550
+      }).message,
+      /rejected the supplier recipient/
+    );
+  } finally {
+    Object.assign(env, originalSettings);
+  }
 });
 
 test("creating a purchase order sends its saved item details and idempotent retries do not resend", async () => {
@@ -248,9 +308,12 @@ test("creating a purchase order sends its saved item details and idempotent retr
     });
     const retried = await createPurchaseOrder(request);
 
-    assert.equal(first.emailDelivery.status, "sent");
+    assert.equal(first.emailDelivery.status, "pending");
     assert.equal(retried.poNumber, first.poNumber);
     assert.equal(createCount, 1);
+    assert.equal(sendCount, 0);
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(first.emailDelivery.status, "sent");
     assert.equal(sendCount, 1);
   });
 });
@@ -302,13 +365,13 @@ test("missing supplier email and SMTP failures keep the order and record failure
       }
     });
     assert.equal(result.emailDelivery.status, "failed");
-    assert.match(result.emailDelivery.lastError, /Check SMTP configuration/);
+    assert.match(result.emailDelivery.lastError, /authentication was rejected/);
     assert.doesNotMatch(result.emailDelivery.lastError, /sensitive/);
     assert.equal(record.poNumber, "PO-20261223-0001");
   });
 });
 
-test("Admin resend processes only failed email attempts and records the retry", async () => {
+test("Admin resend queues a failed email once and records the retry", async () => {
   const record = createPurchaseOrderRecord();
   record.emailDelivery.status = "failed";
   record.emailDelivery.attemptCount = 1;
@@ -316,15 +379,66 @@ test("Admin resend processes only failed email attempts and records the retry", 
     const result = await resendPurchaseOrderEmail(savedPo._id, {
       sendEmail: async () => {}
     });
+    assert.equal(result.emailDelivery.status, "sending");
+    await new Promise((resolve) => setImmediate(resolve));
     assert.equal(result.emailDelivery.status, "sent");
     assert.equal(result.emailDelivery.attemptCount, 2);
     let secondSendCount = 0;
-    await resendPurchaseOrderEmail(savedPo._id, {
+    const alreadySent = await resendPurchaseOrderEmail(savedPo._id, {
       sendEmail: async () => {
         secondSendCount += 1;
       }
     });
+    assert.equal(alreadySent.emailDelivery.status, "sent");
     assert.equal(secondSendCount, 0);
+  });
+});
+
+test("email retry accepts pending delivery and rejects a concurrent retry", async () => {
+  const record = createPurchaseOrderRecord();
+  await withPurchaseOrderStub(record, async ({ record: savedPo }) => {
+    let sendCount = 0;
+    let finishSend;
+    const sendEmail = () => {
+      sendCount += 1;
+      return new Promise((resolve) => {
+        finishSend = resolve;
+      });
+    };
+
+    const first = await resendPurchaseOrderEmail(savedPo._id, { sendEmail });
+    assert.equal(first.emailDelivery.status, "sending");
+    await assert.rejects(
+      resendPurchaseOrderEmail(savedPo._id, { sendEmail }),
+      /already in progress/
+    );
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(sendCount, 1);
+    finishSend();
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(savedPo.emailDelivery.status, "sent");
+    assert.equal(savedPo.emailDelivery.attemptCount, 1);
+  });
+});
+
+test("Admin can recover a delivery claim left sending past its SMTP deadline", async () => {
+  const record = createPurchaseOrderRecord();
+  record.emailDelivery.status = "sending";
+  record.emailDelivery.attemptCount = 1;
+  record.emailDelivery.lastAttemptAt = new Date(Date.now() - 180_000);
+  await withPurchaseOrderStub(record, async ({ record: savedPo }) => {
+    let sendCount = 0;
+    const result = await resendPurchaseOrderEmail(savedPo._id, {
+      sendEmail: async () => {
+        sendCount += 1;
+      }
+    });
+
+    assert.equal(result.emailDelivery.status, "sending");
+    assert.equal(result.emailDelivery.attemptCount, 2);
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(sendCount, 1);
+    assert.equal(result.emailDelivery.status, "sent");
   });
 });
 
@@ -366,8 +480,10 @@ test("concurrent delivery claims prevent duplicate sends", async () => {
     };
     const first = processPurchaseOrderEmail(record._id, { sendEmail });
     const second = processPurchaseOrderEmail(record._id, { sendEmail });
+    const secondResult = await second;
     await new Promise((resolve) => setImmediate(resolve));
     assert.equal(sendCount, 1);
+    assert.equal(secondResult.emailDelivery.status, "sending");
     finishSend();
     await Promise.all([first, second]);
     assert.equal(record.emailDelivery.status, "sent");
@@ -418,6 +534,8 @@ test("idempotent retry completes a pending delivery without creating another ord
         }
       }
     );
+    assert.equal(result.emailDelivery.status, "pending");
+    await new Promise((resolve) => setImmediate(resolve));
     assert.equal(sendCount, 1);
     assert.equal(result.emailDelivery.status, "sent");
   });
