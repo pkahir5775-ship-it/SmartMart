@@ -15,7 +15,8 @@ import {
   sendPurchaseOrderEmail
 } from "./purchaseOrderEmail.service.js";
 
-const stalePurchaseOrderEmailMs = 120_000;
+const STALE_PURCHASE_ORDER_EMAIL_MS = 120_000;
+const PURCHASE_ORDER_EMAIL_BATCH_SIZE = 5;
 
 const assertDbConnected = () => {
   if (mongoose.connection.readyState !== 1) {
@@ -77,17 +78,6 @@ const buildPoLinesAndTotals = async (rawItems) => {
   };
 };
 
-const schedulePurchaseOrderEmail = (id, sendEmail) => {
-  setImmediate(() => {
-    void processPurchaseOrderEmail(id, { sendEmail }).catch((error) => {
-      const { diagnostic } = describePurchaseOrderEmailFailure(error);
-      console.error("[PurchaseOrderEmail] Background processing failed", {
-        diagnostic
-      });
-    });
-  });
-};
-
 export const createPurchaseOrder = async (
   {
     supplierId,
@@ -97,8 +87,7 @@ export const createPurchaseOrder = async (
     notes = "",
     requestKey = "",
     userId
-  },
-  { emailSender = sendPurchaseOrderEmail } = {}
+  }
 ) => {
   assertDbConnected();
 
@@ -107,12 +96,7 @@ export const createPurchaseOrder = async (
       createRequestKey: requestKey,
       createdBy: userId
     });
-    if (existing) {
-      if (existing.emailDelivery?.status === "pending") {
-        schedulePurchaseOrderEmail(existing._id, emailSender);
-      }
-      return loadPopulatedPurchaseOrder(existing._id);
-    }
+    if (existing) return loadPopulatedPurchaseOrder(existing._id);
   }
 
   const supplier = await Supplier.findById(supplierId).lean();
@@ -152,16 +136,10 @@ export const createPurchaseOrder = async (
         createRequestKey: requestKey,
         createdBy: userId
       });
-      if (existing) {
-        if (existing.emailDelivery?.status === "pending") {
-          schedulePurchaseOrderEmail(existing._id, emailSender);
-        }
-        return loadPopulatedPurchaseOrder(existing._id);
-      }
+      if (existing) return loadPopulatedPurchaseOrder(existing._id);
     }
     throw error;
   }
-  schedulePurchaseOrderEmail(po._id, emailSender);
   emitDashboardEvent(DASHBOARD_EVENTS.PURCHASE_ORDERS_CHANGED, po._id);
   await createAndEmitNotificationEvent({
     eventKey: `purchase-order:created:${po._id}`,
@@ -290,25 +268,20 @@ const getUnclaimedPurchaseOrderEmailResult = async (id, retryFailed) => {
   return existing;
 };
 
-const scheduleClaimedPurchaseOrderEmail = (po, sendEmail) => {
-  setImmediate(() => {
-    void deliverClaimedPurchaseOrderEmail(po, sendEmail).catch((error) => {
-      const { diagnostic } = describePurchaseOrderEmailFailure(error);
-      console.error("[PurchaseOrderEmail] Background processing failed", {
-        poNumber: po.poNumber,
-        diagnostic
-      });
-    });
-  });
-};
-
 export const processPurchaseOrderEmail = async (
   id,
-  { retryFailed = false, sendEmail = sendPurchaseOrderEmail } = {}
+  {
+    retryFailed = false,
+    recoverStale = false,
+    sendEmail = sendPurchaseOrderEmail
+  } = {}
 ) => {
   const po = await claimPurchaseOrderEmail(
     id,
-    retryFailed ? ["pending", "failed"] : ["pending"]
+    retryFailed ? ["pending", "failed"] : ["pending"],
+    recoverStale
+      ? new Date(Date.now() - STALE_PURCHASE_ORDER_EMAIL_MS)
+      : null
   );
   if (!po) {
     return getUnclaimedPurchaseOrderEmailResult(id, retryFailed);
@@ -318,22 +291,79 @@ export const processPurchaseOrderEmail = async (
   return deliverClaimedPurchaseOrderEmail(po, sendEmail);
 };
 
-export const resendPurchaseOrderEmail = async (id, options = {}) => {
+export const processPendingPurchaseOrderEmails = async ({
+  sendEmail = sendPurchaseOrderEmail
+} = {}) => {
+  assertDbConnected();
+  const staleBefore = new Date(Date.now() - STALE_PURCHASE_ORDER_EMAIL_MS);
+  const candidates = await PurchaseOrder.find({
+    $or: [
+      { "emailDelivery.status": "pending" },
+      {
+        "emailDelivery.status": "sending",
+        "emailDelivery.lastAttemptAt": { $lt: staleBefore }
+      }
+    ]
+  })
+    .select("_id")
+    .limit(PURCHASE_ORDER_EMAIL_BATCH_SIZE)
+    .lean();
+
+  const results = [];
+  for (const { _id } of candidates) {
+    try {
+      const purchaseOrder = await processPurchaseOrderEmail(_id, {
+        recoverStale: true,
+        sendEmail
+      });
+      results.push(purchaseOrder?.emailDelivery?.status || "unknown");
+    } catch (error) {
+      const { diagnostic } = describePurchaseOrderEmailFailure(error);
+      console.error("[PurchaseOrderEmail] Durable delivery attempt failed", {
+        purchaseOrderId: String(_id),
+        diagnostic
+      });
+      results.push("error");
+    }
+  }
+
+  return {
+    candidateCount: candidates.length,
+    attemptedCount: results.filter((status) =>
+      ["sent", "failed"].includes(status)
+    ).length
+  };
+};
+
+export const resendPurchaseOrderEmail = async (id) => {
   assertDbConnected();
   if (!mongoose.isValidObjectId(id)) {
     throw new ApiError(400, "Invalid purchase order ID.");
   }
 
-  const sendEmail = options.sendEmail || sendPurchaseOrderEmail;
-  const po = await claimPurchaseOrderEmail(
-    id,
-    ["pending", "failed"],
-    new Date(Date.now() - stalePurchaseOrderEmailMs)
+  const staleBefore = new Date(Date.now() - STALE_PURCHASE_ORDER_EMAIL_MS);
+  const queued = await PurchaseOrder.findOneAndUpdate(
+    {
+      _id: id,
+      $or: [
+        { "emailDelivery.status": { $in: ["pending", "failed"] } },
+        {
+          "emailDelivery.status": "sending",
+          "emailDelivery.lastAttemptAt": { $lt: staleBefore }
+        }
+      ]
+    },
+    {
+      $set: {
+        "emailDelivery.status": "pending",
+        "emailDelivery.lastError": ""
+      }
+    },
+    { new: true }
   );
-  if (!po) return getUnclaimedPurchaseOrderEmailResult(id, true);
+  if (!queued) return getUnclaimedPurchaseOrderEmailResult(id, true);
 
   emitDashboardEvent(DASHBOARD_EVENTS.PURCHASE_ORDERS_CHANGED, id);
-  scheduleClaimedPurchaseOrderEmail(po, sendEmail);
   return loadPopulatedPurchaseOrder(id);
 };
 

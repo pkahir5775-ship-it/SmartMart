@@ -97,7 +97,7 @@ export const PurchaseOrderDetailModal = ({
           : updatedPo.emailDelivery?.status === "sending"
             ? "Supplier email delivery has started."
             : updatedPo.emailDelivery?.lastError ||
-              "Supplier email delivery is pending.",
+              "Supplier email is queued for delivery.",
       );
       onEmailResent?.();
     } catch (requestError) {

@@ -201,6 +201,10 @@ const purchaseOrderSchema = new mongoose.Schema(
 purchaseOrderSchema.index({ supplierId: 1, createdAt: -1 });
 purchaseOrderSchema.index({ status: 1, createdAt: -1 });
 purchaseOrderSchema.index({ supplierId: 1, status: 1, orderDate: -1 });
+purchaseOrderSchema.index({
+  "emailDelivery.status": 1,
+  "emailDelivery.lastAttemptAt": 1
+});
 purchaseOrderSchema.index(
   { createdBy: 1, createRequestKey: 1 },
   {

@@ -302,7 +302,7 @@ export const PurchasesPage = () => {
           ? `Supplier email failed: ${emailDelivery.lastError || "Retry from Purchase Order details."}`
           : emailStatus === "sending"
             ? "Supplier email is being sent."
-            : "Supplier email delivery is pending.";
+            : "Supplier email is queued for delivery.";
 
     setNoticeTone(emailStatus === "sent" ? "success" : "warning");
     setNotice(`Purchase order ${po.poNumber} saved. ${emailMessage}`);

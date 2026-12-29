@@ -9,6 +9,7 @@ import { User } from "../src/models/User.js";
 import {
   createPurchaseOrder,
   processPurchaseOrderEmail,
+  processPendingPurchaseOrderEmails,
   resendPurchaseOrderEmail
 } from "../src/services/purchase.service.js";
 import {
@@ -70,6 +71,7 @@ const withPurchaseOrderStub = async (initialRecord, callback) => {
     findById: PurchaseOrder.findById,
     findByIdAndUpdate: PurchaseOrder.findByIdAndUpdate,
     findOne: PurchaseOrder.findOne,
+    find: PurchaseOrder.find,
     supplierFindById: Supplier.findById,
     productFind: Product.find,
     counterFindOneAndUpdate: Counter.findOneAndUpdate,
@@ -107,7 +109,10 @@ const withPurchaseOrderStub = async (initialRecord, callback) => {
       return queryFor(null);
     }
     applySet(update.$set);
-    record.emailDelivery.attemptCount += update.$inc["emailDelivery.attemptCount"];
+    if (update.$inc?.["emailDelivery.attemptCount"]) {
+      record.emailDelivery.attemptCount +=
+        update.$inc["emailDelivery.attemptCount"];
+    }
     return queryFor(record);
   };
   PurchaseOrder.create = async (data) => {
@@ -116,6 +121,24 @@ const withPurchaseOrderStub = async (initialRecord, callback) => {
     return record;
   };
   PurchaseOrder.findById = () => queryFor(record);
+  PurchaseOrder.find = (filter) => ({
+    select() {
+      return this;
+    },
+    limit() {
+      return this;
+    },
+    lean: async () => {
+      const staleBefore =
+        filter.$or[1]["emailDelivery.lastAttemptAt"].$lt;
+      const isPending = record.emailDelivery.status === "pending";
+      const isStaleSending =
+        record.emailDelivery.status === "sending" &&
+        record.emailDelivery.lastAttemptAt instanceof Date &&
+        record.emailDelivery.lastAttemptAt < staleBefore;
+      return isPending || isStaleSending ? [{ _id: record._id }] : [];
+    }
+  });
   PurchaseOrder.findByIdAndUpdate = async (_id, update) => {
     updates.push(update);
     applySet(update.$set);
@@ -128,6 +151,7 @@ const withPurchaseOrderStub = async (initialRecord, callback) => {
     PurchaseOrder.findById = originals.findById;
     PurchaseOrder.findByIdAndUpdate = originals.findByIdAndUpdate;
     PurchaseOrder.findOne = originals.findOne;
+    PurchaseOrder.find = originals.find;
     Supplier.findById = originals.supplierFindById;
     Product.find = originals.productFind;
     Counter.findOneAndUpdate = originals.counterFindOneAndUpdate;
@@ -297,8 +321,15 @@ test("creating a purchase order sends its saved item details and idempotent retr
       requestKey: "client-retry-key-create-123456",
       userId: new mongoose.Types.ObjectId()
     };
-    const first = await createPurchaseOrder(request, {
-      emailSender: async (po, emailSupplier) => {
+    const first = await createPurchaseOrder(request);
+    const retried = await createPurchaseOrder(request);
+
+    assert.equal(first.emailDelivery.status, "pending");
+    assert.equal(retried.poNumber, first.poNumber);
+    assert.equal(createCount, 1);
+    assert.equal(sendCount, 0);
+    const sweep = await processPendingPurchaseOrderEmails({
+      sendEmail: async (po, emailSupplier) => {
         sendCount += 1;
         assert.equal(po.items[0].productName, "Tea");
         assert.equal(po.items[0].sku, "TEA-001");
@@ -306,13 +337,7 @@ test("creating a purchase order sends its saved item details and idempotent retr
         assert.equal(emailSupplier.email, "orders@supplier.test");
       }
     });
-    const retried = await createPurchaseOrder(request);
-
-    assert.equal(first.emailDelivery.status, "pending");
-    assert.equal(retried.poNumber, first.poNumber);
-    assert.equal(createCount, 1);
-    assert.equal(sendCount, 0);
-    await new Promise((resolve) => setImmediate(resolve));
+    assert.deepEqual(sweep, { candidateCount: 1, attemptedCount: 1 });
     assert.equal(first.emailDelivery.status, "sent");
     assert.equal(sendCount, 1);
   });
@@ -376,69 +401,101 @@ test("Admin resend queues a failed email once and records the retry", async () =
   record.emailDelivery.status = "failed";
   record.emailDelivery.attemptCount = 1;
   await withPurchaseOrderStub(record, async ({ record: savedPo }) => {
-    const result = await resendPurchaseOrderEmail(savedPo._id, {
-      sendEmail: async () => {}
-    });
-    assert.equal(result.emailDelivery.status, "sending");
-    await new Promise((resolve) => setImmediate(resolve));
+    let orderCreateCount = 0;
+    PurchaseOrder.create = async () => {
+      orderCreateCount += 1;
+    };
+    const result = await resendPurchaseOrderEmail(savedPo._id);
+    assert.equal(result.emailDelivery.status, "pending");
+    await processPendingPurchaseOrderEmails({ sendEmail: async () => {} });
     assert.equal(result.emailDelivery.status, "sent");
     assert.equal(result.emailDelivery.attemptCount, 2);
     let secondSendCount = 0;
-    const alreadySent = await resendPurchaseOrderEmail(savedPo._id, {
+    const alreadySent = await resendPurchaseOrderEmail(savedPo._id);
+    await processPendingPurchaseOrderEmails({
       sendEmail: async () => {
         secondSendCount += 1;
       }
     });
     assert.equal(alreadySent.emailDelivery.status, "sent");
     assert.equal(secondSendCount, 0);
+    assert.equal(orderCreateCount, 0);
   });
 });
 
-test("email retry accepts pending delivery and rejects a concurrent retry", async () => {
+test("repeated email retries queue one delivery and concurrent sweeps claim it once", async () => {
   const record = createPurchaseOrderRecord();
   await withPurchaseOrderStub(record, async ({ record: savedPo }) => {
     let sendCount = 0;
     let finishSend;
+    let markSendStarted;
+    const sendStarted = new Promise((resolve) => {
+      markSendStarted = resolve;
+    });
     const sendEmail = () => {
       sendCount += 1;
+      markSendStarted();
       return new Promise((resolve) => {
         finishSend = resolve;
       });
     };
 
-    const first = await resendPurchaseOrderEmail(savedPo._id, { sendEmail });
-    assert.equal(first.emailDelivery.status, "sending");
-    await assert.rejects(
-      resendPurchaseOrderEmail(savedPo._id, { sendEmail }),
-      /already in progress/
-    );
-    await new Promise((resolve) => setImmediate(resolve));
+    const [first, repeated] = await Promise.all([
+      resendPurchaseOrderEmail(savedPo._id),
+      resendPurchaseOrderEmail(savedPo._id)
+    ]);
+    assert.equal(first.emailDelivery.status, "pending");
+    assert.equal(repeated.emailDelivery.status, "pending");
+
+    const sweeps = [
+      processPendingPurchaseOrderEmails({ sendEmail }),
+      processPendingPurchaseOrderEmails({ sendEmail })
+    ];
+    await sendStarted;
     assert.equal(sendCount, 1);
     finishSend();
-    await new Promise((resolve) => setImmediate(resolve));
+    await Promise.all(sweeps);
     assert.equal(savedPo.emailDelivery.status, "sent");
     assert.equal(savedPo.emailDelivery.attemptCount, 1);
   });
 });
 
-test("Admin can recover a delivery claim left sending past its SMTP deadline", async () => {
+test("durable email sweep recovers a delivery claim left sending past its deadline", async () => {
   const record = createPurchaseOrderRecord();
   record.emailDelivery.status = "sending";
   record.emailDelivery.attemptCount = 1;
   record.emailDelivery.lastAttemptAt = new Date(Date.now() - 180_000);
   await withPurchaseOrderStub(record, async ({ record: savedPo }) => {
     let sendCount = 0;
-    const result = await resendPurchaseOrderEmail(savedPo._id, {
+    const result = await processPendingPurchaseOrderEmails({
       sendEmail: async () => {
         sendCount += 1;
       }
     });
 
-    assert.equal(result.emailDelivery.status, "sending");
-    assert.equal(result.emailDelivery.attemptCount, 2);
-    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(result.candidateCount, 1);
+    assert.equal(result.attemptedCount, 1);
     assert.equal(sendCount, 1);
-    assert.equal(result.emailDelivery.status, "sent");
+    assert.equal(savedPo.emailDelivery.status, "sent");
+    assert.equal(savedPo.emailDelivery.attemptCount, 2);
+  });
+});
+
+test("Admin can queue a stale existing order for email recovery without recreating it", async () => {
+  const record = createPurchaseOrderRecord();
+  record.emailDelivery.status = "sending";
+  record.emailDelivery.attemptCount = 1;
+  record.emailDelivery.lastAttemptAt = new Date(Date.now() - 180_000);
+  await withPurchaseOrderStub(record, async ({ record: savedPo }) => {
+    let orderCreateCount = 0;
+    PurchaseOrder.create = async () => {
+      orderCreateCount += 1;
+    };
+    const result = await resendPurchaseOrderEmail(savedPo._id);
+    assert.equal(result.emailDelivery.status, "pending");
+    assert.equal(result.emailDelivery.attemptCount, 1);
+    assert.equal(savedPo.poNumber, "PO-20261223-0001");
+    assert.equal(orderCreateCount, 0);
   });
 });
 
@@ -521,21 +578,18 @@ test("idempotent retry completes a pending delivery without creating another ord
     };
     PurchaseOrder.findOne = async () => ({ _id: savedPo._id, emailDelivery: savedPo.emailDelivery });
 
-    const result = await createPurchaseOrder(
-      {
-        supplierId: new mongoose.Types.ObjectId(),
-        items: [],
-        requestKey: "client-retry-key-pending-123456",
-        userId: new mongoose.Types.ObjectId()
-      },
-      {
-        emailSender: async () => {
-          sendCount += 1;
-        }
-      }
-    );
+    const result = await createPurchaseOrder({
+      supplierId: new mongoose.Types.ObjectId(),
+      items: [],
+      requestKey: "client-retry-key-pending-123456",
+      userId: new mongoose.Types.ObjectId()
+    });
     assert.equal(result.emailDelivery.status, "pending");
-    await new Promise((resolve) => setImmediate(resolve));
+    await processPendingPurchaseOrderEmails({
+      sendEmail: async () => {
+        sendCount += 1;
+      }
+    });
     assert.equal(sendCount, 1);
     assert.equal(result.emailDelivery.status, "sent");
   });

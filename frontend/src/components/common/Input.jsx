@@ -4,6 +4,7 @@ export const Input = forwardRef(function Input(
   {
     label,
     error,
+    reserveErrorSpace = false,
     icon: Icon,
     rightElement,
     className = "",
@@ -51,10 +52,28 @@ export const Input = forwardRef(function Input(
           </div>
         )}
       </div>
-      {error && (
-        <p id={errorId} role="alert" className="text-xs font-medium text-danger-700">
-          {error}
-        </p>
+      {reserveErrorSpace ? (
+        <div className="min-h-12">
+          {error && (
+            <p
+              id={errorId}
+              role="alert"
+              className="break-words text-xs font-medium leading-4 text-danger-700"
+            >
+              {error}
+            </p>
+          )}
+        </div>
+      ) : (
+        error && (
+          <p
+            id={errorId}
+            role="alert"
+            className="break-words text-xs font-medium text-danger-700"
+          >
+            {error}
+          </p>
+        )
       )}
     </div>
   );

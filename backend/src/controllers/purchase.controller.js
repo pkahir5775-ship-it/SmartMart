@@ -31,7 +31,7 @@ export const createPurchaseOrder = asyncHandler(async (req, res) => {
   const emailDelivery = purchaseOrder.emailDelivery;
   const message = emailDelivery?.status === "sent"
     ? `Purchase order created and emailed to ${emailDelivery.recipient}.`
-    : `Purchase order ${purchaseOrder.poNumber} was saved. Supplier email delivery is ${emailDelivery?.status || "pending"}.`;
+    : `Purchase order ${purchaseOrder.poNumber} was saved. Supplier email delivery is ${emailDelivery?.status === "failed" ? "failed" : "queued"}.`;
   console.info("[PurchaseOrders] Create request completed", {
     poNumber: purchaseOrder.poNumber,
     durationMs: Math.round(performance.now() - startedAt),
@@ -175,7 +175,7 @@ export const resendPurchaseOrderEmail = asyncHandler(async (req, res) => {
       : emailStatus === "sending"
         ? "Purchase order email delivery started."
         : emailStatus === "pending"
-          ? "Purchase order email delivery is pending."
+          ? "Purchase order email is queued for delivery."
           : `Purchase order email failed: ${purchaseOrder.emailDelivery?.lastError || "delivery failed"}`;
   res
     .status(200)

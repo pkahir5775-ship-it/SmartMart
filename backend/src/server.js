@@ -10,6 +10,10 @@ import {
   startPaymentReconciliationJob,
   stopPaymentReconciliationJob
 } from "./jobs/paymentReconciliation.job.js";
+import {
+  startPurchaseOrderEmailDeliveryJob,
+  stopPurchaseOrderEmailDeliveryJob
+} from "./jobs/purchaseOrderEmailDelivery.job.js";
 import { Notification } from "./models/Notification.js";
 
 const startServer = async () => {
@@ -36,6 +40,7 @@ const startServer = async () => {
       await Notification.init();
       startNotificationSweepJob();
       startPaymentReconciliationJob();
+      startPurchaseOrderEmailDeliveryJob();
     }
 
     httpServer.on("error", (error) => {
@@ -55,6 +60,7 @@ const startServer = async () => {
     const shutdown = async (signal) => {
       console.log(`[Server] ${signal} received. Shutting down gracefully...`);
       httpServer.close(async () => {
+        await stopPurchaseOrderEmailDeliveryJob();
         await stopPaymentReconciliationJob();
         await disconnectDB();
         process.exit(0);

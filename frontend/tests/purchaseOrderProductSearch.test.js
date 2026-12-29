@@ -355,6 +355,12 @@ test("purchase-order search starts with no items and preserves lines through rep
     const gstInputs = [...container.querySelectorAll('input[id^="poLineGstRate-"]')];
     assert.equal(gstInputs.length, 3);
     assert.deepEqual(gstInputs.map((input) => input.value), ["5", "", ""]);
+    const gstErrorSlot = gstInputs[2].parentElement.parentElement.querySelector(
+      ".min-h-12"
+    );
+    assert.ok(gstErrorSlot);
+    assert.equal(gstErrorSlot.querySelector('[role="alert"]'), null);
+    await setInputValue(gstInputs[1], "5");
 
     const createAndApproveButton = [...container.querySelectorAll("button")].find(
       (button) => button.textContent.includes("Create & Approve")
@@ -365,11 +371,18 @@ test("purchase-order search starts with no items and preserves lines through rep
     });
     assert.equal(submitted.length, 0);
     assert.match(container.textContent, /GST rate must be 0, 5, 12, 18, or 28/);
+    assert.ok(gstErrorSlot.querySelector('[role="alert"]'));
+    assert.equal(container.querySelectorAll('[role="alert"]').length, 1);
 
-    await setInputValue(gstInputs[2], "7");
+    await setInputValue(gstInputs[2], "11");
     await act(async () => createAndApproveButton.click());
     assert.equal(submitted.length, 0);
     assert.match(container.textContent, /GST rate must be 0, 5, 12, 18, or 28/);
+    assert.equal(
+      gstInputs[2].parentElement.parentElement.querySelector(".min-h-12"),
+      gstErrorSlot
+    );
+    assert.equal(container.querySelectorAll('[role="alert"]').length, 1);
 
     await setInputValue(gstInputs[1], "5");
     await setInputValue(gstInputs[2], "12");

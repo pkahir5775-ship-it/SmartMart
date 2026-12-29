@@ -341,7 +341,7 @@ const PurchaseOrderFormBody = ({
       }
       if (!isValidGstRate(item.taxRate)) {
         setTaxRateErrorIndex(index);
-        setErrors(GST_RATE_VALIDATION_MESSAGE);
+        setErrors("");
         return false;
       }
     }
@@ -693,6 +693,7 @@ const PurchaseOrderFormBody = ({
                       placeholder="Enter GST (%)"
                       value={line.taxRate}
                       disabled={submissionUncertain}
+                      reserveErrorSpace
                       onChange={(e) =>
                         updateLine(index, "taxRate", e.target.value)
                       }
