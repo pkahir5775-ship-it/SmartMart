@@ -11,6 +11,7 @@ export const Modal = ({
   children,
   maxWidth = "max-w-lg",
   centered = false,
+  scrollable = false,
   overlayClassName = "",
   dialogClassName = "",
 }) => {
@@ -49,7 +50,9 @@ export const Modal = ({
             aria-labelledby={titleId}
             tabIndex={-1}
             className={`relative z-10 max-h-[90dvh] w-full min-w-0 overscroll-contain ${maxWidth} border border-outline bg-surface p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-overlay sm:p-6 ${
-              centered
+              scrollable
+                ? "flex flex-col overflow-hidden rounded-t-2xl sm:rounded-panel"
+                : centered
                 ? "overflow-hidden rounded-2xl sm:rounded-panel"
                 : "no-scrollbar overflow-y-auto rounded-t-2xl sm:rounded-panel"
             } ${dialogClassName}`}

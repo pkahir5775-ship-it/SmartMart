@@ -373,6 +373,9 @@ test("purchase-order search starts with no items and preserves lines through rep
     assert.match(container.textContent, /GST rate must be 0, 5, 12, 18, or 28/);
     assert.ok(gstErrorSlot.querySelector('[role="alert"]'));
     assert.equal(container.querySelectorAll('[role="alert"]').length, 1);
+    assert.ok(gstInputs[2].getAttribute("aria-describedby")?.includes(
+      `${gstInputs[2].id}-error`
+    ));
 
     await setInputValue(gstInputs[2], "11");
     await act(async () => createAndApproveButton.click());
@@ -532,6 +535,13 @@ test("purchase-order editing preserves the saved GST rate and the mobile dialog 
   assert.ok(dialog.className.includes("overflow-x-hidden"));
   assert.ok(dialog.className.includes("max-sm:[&_input]:text-base!"));
   assert.ok(dialog.className.includes("max-w-[calc(100vw-1rem)]"));
+  const actionBar = [...container.querySelectorAll("button")].find(
+    (button) => button.textContent.includes("Save Draft")
+  ).parentElement;
+  assert.ok(dialog.className.includes("flex flex-col overflow-hidden"));
+  assert.ok(actionBar.className.includes("shrink-0"));
+  assert.ok(actionBar.parentElement.className.includes("flex min-h-0 flex-1 flex-col"));
+  assert.ok(actionBar.previousElementSibling.className.includes("overflow-y-auto"));
 });
 
 test("purchase-order search reports API errors and no matches, clears, and ignores stale results", async () => {

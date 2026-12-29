@@ -1,6 +1,6 @@
 import { sendEmail } from "./email.service.js";
 import { Product } from "../models/Product.js";
-import { env } from "../config/env.js";
+import { env, isConfiguredValue } from "../config/env.js";
 
 const escapeHtml = (value) =>
   String(value ?? "").replace(/[&<>"']/g, (character) => ({
@@ -29,6 +29,15 @@ const formatDate = (date) =>
 export const isValidSupplierEmail = (email) =>
   typeof email === "string" &&
   /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
+
+export const getSafeSmtpConfiguration = () => ({
+  hostConfigured: isConfiguredValue(env.smtpHost),
+  port: env.smtpPort,
+  secure: env.smtpSecure,
+  userConfigured: isConfiguredValue(env.smtpUser),
+  passwordConfigured: isConfiguredValue(env.smtpPassword),
+  fromConfigured: isConfiguredValue(env.smtpFrom)
+});
 
 const sanitizeDiagnostic = (value) => {
   let sanitized = String(value ?? "");

@@ -13,7 +13,12 @@ import {
   resendPurchaseOrderEmail
 } from "../src/services/purchase.service.js";
 import {
+  startPurchaseOrderEmailDeliveryJob,
+  stopPurchaseOrderEmailDeliveryJob
+} from "../src/jobs/purchaseOrderEmailDelivery.job.js";
+import {
   describePurchaseOrderEmailFailure,
+  getSafeSmtpConfiguration,
   isValidSupplierEmail,
   renderPurchaseOrderEmail
 } from "../src/services/purchaseOrderEmail.service.js";
@@ -70,6 +75,7 @@ const withPurchaseOrderStub = async (initialRecord, callback) => {
     findOneAndUpdate: PurchaseOrder.findOneAndUpdate,
     findById: PurchaseOrder.findById,
     findByIdAndUpdate: PurchaseOrder.findByIdAndUpdate,
+    updateOne: PurchaseOrder.updateOne,
     findOne: PurchaseOrder.findOne,
     find: PurchaseOrder.find,
     supplierFindById: Supplier.findById,
@@ -97,10 +103,15 @@ const withPurchaseOrderStub = async (initialRecord, callback) => {
       const status = clause["emailDelivery.status"];
       if (status?.$in) return status.$in.includes(record.emailDelivery.status);
       if (status === "sending") {
+        const staleBefore = clause.$or?.[0]?.["emailDelivery.lastAttemptAt"]?.$lt;
         return (
           record.emailDelivery.status === "sending" &&
-          record.emailDelivery.lastAttemptAt instanceof Date &&
-          record.emailDelivery.lastAttemptAt < clause["emailDelivery.lastAttemptAt"].$lt
+          (
+            (record.emailDelivery.lastAttemptAt instanceof Date &&
+              staleBefore &&
+              record.emailDelivery.lastAttemptAt < staleBefore) ||
+            record.emailDelivery.lastAttemptAt == null
+          )
         );
       }
       return false;
@@ -130,12 +141,15 @@ const withPurchaseOrderStub = async (initialRecord, callback) => {
     },
     lean: async () => {
       const staleBefore =
-        filter.$or[1]["emailDelivery.lastAttemptAt"].$lt;
+        filter.$or[1].$or[0]["emailDelivery.lastAttemptAt"].$lt;
       const isPending = record.emailDelivery.status === "pending";
       const isStaleSending =
         record.emailDelivery.status === "sending" &&
-        record.emailDelivery.lastAttemptAt instanceof Date &&
-        record.emailDelivery.lastAttemptAt < staleBefore;
+        (
+          (record.emailDelivery.lastAttemptAt instanceof Date &&
+            record.emailDelivery.lastAttemptAt < staleBefore) ||
+          record.emailDelivery.lastAttemptAt == null
+        );
       return isPending || isStaleSending ? [{ _id: record._id }] : [];
     }
   });
@@ -144,12 +158,23 @@ const withPurchaseOrderStub = async (initialRecord, callback) => {
     applySet(update.$set);
     return record;
   };
+  PurchaseOrder.updateOne = async (filter, update) => {
+    const claimMatches =
+      record._id.toString() === filter._id.toString() &&
+      record.emailDelivery.status === filter["emailDelivery.status"] &&
+      record.emailDelivery.lastAttemptAt?.getTime() ===
+        filter["emailDelivery.lastAttemptAt"]?.getTime();
+    if (!claimMatches) return { matchedCount: 0 };
+    applySet(update.$set);
+    return { matchedCount: 1 };
+  };
   try {
     await callback({ record, updates });
   } finally {
     PurchaseOrder.findOneAndUpdate = originals.findOneAndUpdate;
     PurchaseOrder.findById = originals.findById;
     PurchaseOrder.findByIdAndUpdate = originals.findByIdAndUpdate;
+    PurchaseOrder.updateOne = originals.updateOne;
     PurchaseOrder.findOne = originals.findOne;
     PurchaseOrder.find = originals.find;
     Supplier.findById = originals.supplierFindById;
@@ -236,12 +261,28 @@ test("supplier email validation and SMTP failure messages are actionable and sec
   assert.equal(isValidSupplierEmail("orders @supplier.test"), false);
 
   const originalSettings = {
+    smtpHost: env.smtpHost,
+    smtpPort: env.smtpPort,
+    smtpSecure: env.smtpSecure,
     smtpUser: env.smtpUser,
-    smtpPassword: env.smtpPassword
+    smtpPassword: env.smtpPassword,
+    smtpFrom: env.smtpFrom
   };
+  env.smtpHost = "smtp.test";
+  env.smtpPort = 465;
+  env.smtpSecure = true;
   env.smtpUser = "smtp-user-secret";
   env.smtpPassword = "smtp-password-secret";
+  env.smtpFrom = "no-reply@supplier.test";
   try {
+    assert.deepEqual(getSafeSmtpConfiguration(), {
+      hostConfigured: true,
+      port: 465,
+      secure: true,
+      userConfigured: true,
+      passwordConfigured: true,
+      fromConfigured: true
+    });
     const authFailure = describePurchaseOrderEmailFailure({
       code: "EAUTH",
       responseCode: 535,
@@ -253,6 +294,10 @@ test("supplier email validation and SMTP failure messages are actionable and sec
     assert.doesNotMatch(
       JSON.stringify(authFailure.diagnostic),
       /smtp-user-secret|smtp-password-secret/
+    );
+    assert.doesNotMatch(
+      JSON.stringify(getSafeSmtpConfiguration()),
+      /smtp-user-secret|smtp-password-secret|no-reply/
     );
     assert.match(
       describePurchaseOrderEmailFailure({ code: "ECONNREFUSED" }).message,
@@ -478,6 +523,116 @@ test("durable email sweep recovers a delivery claim left sending past its deadli
     assert.equal(sendCount, 1);
     assert.equal(savedPo.emailDelivery.status, "sent");
     assert.equal(savedPo.emailDelivery.attemptCount, 2);
+  });
+});
+
+test("durable email sweep recovers sending orders without a claim timestamp", async () => {
+  const record = createPurchaseOrderRecord();
+  record.emailDelivery.status = "sending";
+  record.emailDelivery.attemptCount = 1;
+  record.emailDelivery.lastAttemptAt = null;
+  await withPurchaseOrderStub(record, async ({ record: savedPo }) => {
+    const result = await processPendingPurchaseOrderEmails({
+      sendEmail: async () => {}
+    });
+
+    assert.equal(result.candidateCount, 1);
+    assert.equal(result.attemptedCount, 1);
+    assert.equal(savedPo.emailDelivery.status, "sent");
+    assert.equal(savedPo.emailDelivery.attemptCount, 2);
+  });
+});
+
+test("worker starts an immediate sweep, polls, and stops its timer", async () => {
+  const record = createPurchaseOrderRecord();
+  record.emailDelivery.status = "sent";
+  await withPurchaseOrderStub(record, async () => {
+    const originalSetInterval = globalThis.setInterval;
+    const originalClearInterval = globalThis.clearInterval;
+    const originalFind = PurchaseOrder.find;
+    let intervalHandler;
+    let findCount = 0;
+    let clearCount = 0;
+    const timer = { unref() {} };
+    PurchaseOrder.find = (...args) => {
+      findCount += 1;
+      return originalFind(...args);
+    };
+    globalThis.setInterval = (handler, intervalMs) => {
+      assert.equal(intervalMs, 5000);
+      intervalHandler = handler;
+      return timer;
+    };
+    globalThis.clearInterval = (value) => {
+      assert.equal(value, timer);
+      clearCount += 1;
+    };
+
+    try {
+      startPurchaseOrderEmailDeliveryJob();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      assert.equal(findCount, 1);
+      await intervalHandler();
+      assert.equal(findCount, 2);
+      await stopPurchaseOrderEmailDeliveryJob();
+      assert.equal(clearCount, 1);
+    } finally {
+      await stopPurchaseOrderEmailDeliveryJob();
+      globalThis.setInterval = originalSetInterval;
+      globalThis.clearInterval = originalClearInterval;
+      PurchaseOrder.find = originalFind;
+    }
+  });
+});
+
+test("a MongoDB sent-status failure is logged and a stale claim can recover", async () => {
+  const record = createPurchaseOrderRecord();
+  await withPurchaseOrderStub(record, async ({ record: savedPo }) => {
+    const updateOne = PurchaseOrder.updateOne;
+    const originalConsoleError = console.error;
+    const loggedMessages = [];
+    let failSentUpdate = true;
+    let sendCount = 0;
+    PurchaseOrder.updateOne = async (filter, update) => {
+      if (
+        failSentUpdate &&
+        update.$set["emailDelivery.status"] === "sent"
+      ) {
+        failSentUpdate = false;
+        throw Object.assign(new Error("database write failed"), {
+          name: "MongoNetworkError",
+          code: "MONGONETWORK"
+        });
+      }
+      return updateOne(filter, update);
+    };
+    console.error = (...args) => loggedMessages.push(args);
+
+    try {
+      const firstSweep = await processPendingPurchaseOrderEmails({
+        sendEmail: async () => {
+          sendCount += 1;
+        }
+      });
+      assert.equal(firstSweep.attemptedCount, 0);
+      assert.equal(savedPo.emailDelivery.status, "sending");
+      assert.ok(loggedMessages.some(([message]) =>
+        message.includes("SMTP accepted email but MongoDB sent-status update failed")
+      ));
+
+      savedPo.emailDelivery.lastAttemptAt = new Date(Date.now() - 180_000);
+      const recoverySweep = await processPendingPurchaseOrderEmails({
+        sendEmail: async () => {
+          sendCount += 1;
+        }
+      });
+      assert.equal(recoverySweep.attemptedCount, 1);
+      assert.equal(savedPo.emailDelivery.status, "sent");
+      assert.equal(sendCount, 2);
+    } finally {
+      console.error = originalConsoleError;
+      PurchaseOrder.updateOne = updateOne;
+    }
   });
 });
 

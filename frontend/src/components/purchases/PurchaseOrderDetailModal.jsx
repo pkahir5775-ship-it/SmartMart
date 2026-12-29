@@ -91,13 +91,15 @@ export const PurchaseOrderDetailModal = ({
       const response = await resendPurchaseOrderEmail(po._id);
       const updatedPo = response.data.purchaseOrder;
       setData((current) => ({ ...current, purchaseOrder: updatedPo }));
+      const updatedEmailStatus = updatedPo.emailDelivery?.status || "pending";
       setEmailActionMessage(
-        updatedPo.emailDelivery?.status === "sent"
+        updatedEmailStatus === "sent"
           ? `Purchase order emailed to ${updatedPo.emailDelivery.recipient}.`
-          : updatedPo.emailDelivery?.status === "sending"
+          : updatedEmailStatus === "sending"
             ? "Supplier email delivery has started."
-            : updatedPo.emailDelivery?.lastError ||
-              "Supplier email is queued for delivery.",
+            : updatedEmailStatus === "failed"
+              ? updatedPo.emailDelivery?.lastError || "Supplier email delivery failed."
+              : "Supplier email is queued for delivery.",
       );
       onEmailResent?.();
     } catch (requestError) {
@@ -173,7 +175,7 @@ export const PurchaseOrderDetailModal = ({
             </div>
           </div>
 
-          {po.emailDelivery?.lastError && (
+          {emailStatus === "failed" && po.emailDelivery?.lastError && (
             <p className="text-sm text-danger-700">{po.emailDelivery.lastError}</p>
           )}
           {emailActionMessage && (
