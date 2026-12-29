@@ -633,7 +633,7 @@ const PurchaseOrderFormBody = ({
                 {form.items.map((line, index) => (
                   <div
                     key={line.productId}
-                    className={`grid grid-cols-2 gap-2.5 rounded-card border p-3 transition-colors md:grid-cols-12 md:items-end ${
+                    className={`grid grid-cols-2 items-start gap-2.5 rounded-card border p-3 transition-colors md:grid-cols-12 ${
                       highlightedProductId === line.productId
                         ? "border-primary-400 bg-primary-50/70 ring-2 ring-primary-500/20"
                         : "border-outline bg-surface-muted/70"
@@ -683,7 +683,7 @@ const PurchaseOrderFormBody = ({
                         }
                       />
                     </div>
-                    <div className="col-span-1 min-w-0 md:col-span-2">
+                    <div className="col-span-1 min-w-0 md:col-span-3">
                       <Input
                         id={`poLineGstRate-${index}`}
                         type="number"
@@ -705,7 +705,7 @@ const PurchaseOrderFormBody = ({
                         }
                       />
                     </div>
-                    <div className="col-span-1 flex items-center justify-end gap-2 self-end pb-1.5 md:col-span-2 md:pb-1">
+                    <div className="col-span-1 mt-5.5 flex h-control items-center justify-end gap-2 md:col-span-1">
                       <span className="text-xs font-bold text-content tabular-nums md:hidden">
                         {formatCurrency(computedLines[index]?.lineTotal || 0)}
                       </span>
