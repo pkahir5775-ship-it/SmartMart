@@ -459,7 +459,12 @@ test("Admin, StoreManager, and Cashier remain authorized for returns", () => {
   assert.equal(receivedError.statusCode, 403);
 });
 
-test("partial returns are idempotent and immediately restock the recorded batch", async () => {
+test("partial returns are idempotent and immediately restock the recorded batch", async (t) => {
+  t.mock.timers.enable({
+    apis: ["Date"],
+    now: new Date(2026, 11, 10, 12, 0, 0)
+  });
+
   await withReturnServiceStubs({}, async ({ sale, returns, products, batches, movements }) => {
     const request = {
       saleId,

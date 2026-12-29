@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { createServer } from "node:http";
 import { spawnSync } from "node:child_process";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -11,6 +12,7 @@ import {
 } from "../src/config/cors.js";
 import { getHealthStatus } from "../src/controllers/health.controller.js";
 import { errorHandler } from "../src/middleware/error.middleware.js";
+import app from "../src/app.js";
 
 const originalEnv = { ...env };
 const restoreEnv = () => Object.assign(env, originalEnv);
@@ -178,6 +180,190 @@ test("CORS allows the exact production frontend origin with credentials", () => 
   assert.equal(allowed, true);
   assert.equal(corsOptions.credentials, true);
   assert.ok(allowedClientOrigins.includes("https://smart-mart-kappa.vercel.app"));
+});
+
+test("CORS allows SmartMart Vercel previews and only the project's preview hostname pattern", () => {
+  const allowedOrigins = [
+    "https://smart-mart-redf9vl3n-preet-c7de.vercel.app",
+    "https://smart-mart-git-feature-branch-preet-c7de.vercel.app"
+  ];
+
+  for (const origin of allowedOrigins) {
+    let corsError;
+    let allowed;
+    corsOptions.origin(origin, (error, value) => {
+      corsError = error;
+      allowed = value;
+    });
+    assert.equal(corsError, null);
+    assert.equal(allowed, true);
+  }
+
+  const rejectedOrigins = [
+    "https://other-project-redf9vl3n-preet-c7de.vercel.app",
+    "https://smart-mart-redf9vl3n-other.vercel.app",
+    "http://smart-mart-git-feature-branch-preet-c7de.vercel.app",
+    "https://smart-mart-git-feature-branch-preet-c7de.vercel.app.attacker.test"
+  ];
+
+  for (const origin of rejectedOrigins) {
+    let corsError;
+    corsOptions.origin(origin, (error) => {
+      corsError = error;
+    });
+    assert.equal(corsError.statusCode, 403);
+  }
+});
+
+test("CORS keeps local frontend origins available outside production", () => {
+  const localOrigins = [
+    "http://localhost:5173",
+    "http://127.0.0.1:5173"
+  ];
+
+  if (env.nodeEnv === "production") {
+    for (const origin of localOrigins) {
+      assert.equal(allowedClientOrigins.includes(origin), false);
+    }
+    return;
+  }
+
+  for (const origin of localOrigins) {
+    let corsError;
+    let allowed;
+    corsOptions.origin(origin, (error, value) => {
+      corsError = error;
+      allowed = value;
+    });
+    assert.equal(corsError, null);
+    assert.equal(allowed, true);
+  }
+});
+
+test("CORS does not allow a localhost CLIENT_URL in production", () => {
+  const result = spawnSync(
+    process.execPath,
+    [
+      "--input-type=module",
+      "-e",
+      `import { allowedClientOrigins, corsOptions } from "./src/config/cors.js";
+       if (allowedClientOrigins.includes("http://localhost:5173")) process.exitCode = 1;
+       corsOptions.origin("http://localhost:5173", (error) => {
+         if (error?.statusCode !== 403) process.exitCode = 1;
+       });`
+    ],
+    {
+      cwd: backendDirectory,
+      encoding: "utf8",
+      env: {
+        ...process.env,
+        NODE_ENV: "production",
+        CLIENT_URL: "http://localhost:5173"
+      }
+    }
+  );
+
+  assert.equal(result.status, 0, result.stderr);
+});
+
+test("preview setup-status and login requests receive CORS headers and preflight succeeds", async () => {
+  const server = createServer(app);
+  await new Promise((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", resolve);
+  });
+
+  const origin = "https://smart-mart-redf9vl3n-preet-c7de.vercel.app";
+  const baseUrl = `http://127.0.0.1:${server.address().port}/api/v1`;
+
+  try {
+    const setupResponse = await fetch(`${baseUrl}/auth/setup-status`, {
+      headers: { Origin: origin }
+    });
+    assert.equal(
+      setupResponse.headers.get("access-control-allow-origin"),
+      origin
+    );
+    assert.equal(
+      setupResponse.headers.get("access-control-allow-credentials"),
+      "true"
+    );
+    assert.notEqual(setupResponse.status, 404);
+    assert.notEqual(setupResponse.status, 403);
+
+    const preflightResponse = await fetch(`${baseUrl}/auth/login`, {
+      method: "OPTIONS",
+      headers: {
+        Origin: origin,
+        "Access-Control-Request-Method": "POST",
+        "Access-Control-Request-Headers":
+          "content-type,authorization,idempotency-key"
+      }
+    });
+    assert.equal(preflightResponse.status, 204);
+    assert.equal(
+      preflightResponse.headers.get("access-control-allow-origin"),
+      origin
+    );
+    assert.equal(
+      preflightResponse.headers.get("access-control-allow-credentials"),
+      "true"
+    );
+    assert.match(
+      preflightResponse.headers.get("access-control-allow-methods"),
+      /GET.*POST.*PUT.*PATCH.*DELETE.*OPTIONS/
+    );
+    assert.match(
+      preflightResponse.headers.get("access-control-allow-headers"),
+      /Content-Type/i
+    );
+    assert.match(
+      preflightResponse.headers.get("access-control-allow-headers"),
+      /Authorization/i
+    );
+    assert.match(
+      preflightResponse.headers.get("access-control-allow-headers"),
+      /Idempotency-Key/i
+    );
+
+    const loginResponse = await fetch(`${baseUrl}/auth/login`, {
+      method: "POST",
+      headers: {
+        Origin: origin,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        email: `cors-probe-${Date.now()}@example.com`,
+        password: "non-production-probe"
+      })
+    });
+    assert.equal(
+      loginResponse.headers.get("access-control-allow-origin"),
+      origin
+    );
+    assert.notEqual(loginResponse.status, 403);
+    assert.notEqual(loginResponse.status, 404);
+
+    const rejectedPreflight = await fetch(
+      `${baseUrl}/auth/login`,
+      {
+        method: "OPTIONS",
+        headers: {
+          Origin: "https://untrusted.example",
+          "Access-Control-Request-Method": "POST"
+        }
+      }
+    );
+    assert.equal(rejectedPreflight.status, 403);
+    assert.equal(
+      rejectedPreflight.headers.get("access-control-allow-origin"),
+      null
+    );
+  } finally {
+    await new Promise((resolve, reject) => {
+      server.close((error) => (error ? reject(error) : resolve()));
+    });
+  }
 });
 
 test("production API errors hide internal messages and details", () => {
