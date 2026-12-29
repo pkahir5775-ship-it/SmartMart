@@ -143,7 +143,7 @@ after(async () => {
   }
 });
 
-test("purchase-order search debounces, finds product identifiers, and quick-adds without duplicates", async () => {
+test("purchase-order search starts with no items and preserves lines through repeated product adds", async () => {
   const originalGet = axiosClient.get;
   const products = [
     {
@@ -192,9 +192,16 @@ test("purchase-order search debounces, finds product identifiers, and quick-adds
   };
 
   try {
-    await renderPurchaseOrderForm(async (payload) => submitted.push(payload));
-    const searchInput = container.querySelector("#poProductSearch");
+    await renderPurchaseOrderForm(async (payload) => submitted.push(payload), {
+      products
+    });
+    let searchInput = container.querySelector("#poProductSearch");
     assert.ok(searchInput);
+    assert.doesNotMatch(container.textContent, /Order Items \(/);
+    assert.equal(
+      container.querySelectorAll('input[type="number"][min="1"]').length,
+      0
+    );
 
     await setInputValue(searchInput, "milk");
     await wait(100);
@@ -229,7 +236,13 @@ test("purchase-order search debounces, finds product identifiers, and quick-adds
     );
     await act(async () => milkResult.click());
     assert.equal(container.querySelectorAll('input[type="number"][min="1"]').length, 1);
-    assert.equal(searchInput.value, "organic milk");
+    assert.equal(container.querySelector("#poProductSearch"), null);
+    assert.match(container.textContent, /Order Items \(1\)/);
+    assert.ok(
+      [...container.querySelectorAll("button")].some((button) =>
+        button.textContent.includes("Add Another Product")
+      )
+    );
     assert.equal(
       container.querySelector('input[type="number"][step="0.01"]').value,
       "21.5"
@@ -239,7 +252,27 @@ test("purchase-order search debounces, finds product identifiers, and quick-adds
       ""
     );
 
-    const duplicateMilkResult = [...resultList.querySelectorAll("button")].find(
+    const firstQuantity = container.querySelector(
+      'input[type="number"][min="1"]'
+    );
+    const firstGst = container.querySelector("#poLineGstRate-0");
+    await setInputValue(firstQuantity, "3");
+    await setInputValue(firstGst, "5");
+
+    const addAnotherButton = [...container.querySelectorAll("button")].find(
+      (button) => button.textContent.includes("Add Another Product")
+    );
+    await act(async () => addAnotherButton.click());
+    searchInput = container.querySelector("#poProductSearch");
+    assert.ok(searchInput);
+    assert.equal(searchInput.value, "");
+
+    await setInputValue(searchInput, "milk");
+    await waitForDebouncedSearch();
+    assert.equal(requests[1].params.search, "milk");
+    const duplicateMilkResult = [
+      ...container.querySelectorAll('[aria-label="Product search results"] button')
+    ].find(
       (button) => button.textContent.includes("Organic Milk 1L")
     );
     await act(async () => duplicateMilkResult.click());
@@ -252,30 +285,46 @@ test("purchase-order search debounces, finds product identifiers, and quick-adds
 
     await setInputValue(searchInput, "rice-002");
     await waitForDebouncedSearch();
-    assert.equal(requests[1].params.search, "rice-002");
+    assert.equal(requests[2].params.search, "rice-002");
     const riceResult = [...container.querySelectorAll(
       '[aria-label="Product search results"] button'
     )].find((button) => button.textContent.includes("RICE-002"));
     await act(async () => riceResult.click());
+    assert.equal(container.querySelector("#poProductSearch"), null);
+    assert.equal(
+      container.querySelector('input[type="number"][min="1"]').value,
+      "3"
+    );
+    assert.equal(
+      container.querySelector('input[type="number"][step="0.01"]').value,
+      "21.5"
+    );
+    assert.equal(container.querySelector("#poLineGstRate-0").value, "5");
 
+    const secondQuantity = container.querySelectorAll(
+      'input[type="number"][min="1"]'
+    )[1];
+    await setInputValue(secondQuantity, "1");
+    const addAnotherAgain = [...container.querySelectorAll("button")].find(
+      (button) => button.textContent.includes("Add Another Product")
+    );
+    await act(async () => addAnotherAgain.click());
+    searchInput = container.querySelector("#poProductSearch");
     await setInputValue(searchInput, "sm000003");
     await waitForDebouncedSearch();
-    assert.equal(requests[2].params.search, "sm000003");
+    assert.equal(requests[3].params.search, "sm000003");
     const teaResult = [...container.querySelectorAll(
       '[aria-label="Product search results"] button'
     )].find((button) => button.textContent.includes("TEA-003"));
     await act(async () => teaResult.click());
 
+    assert.equal(container.querySelector("#poProductSearch"), null);
+    assert.match(container.textContent, /Order Items \(3\)/);
     assert.equal(container.querySelectorAll('input[type="number"][min="1"]').length, 3);
-    assert.equal(searchInput.value, "sm000003");
     const gstInputs = [...container.querySelectorAll('input[id^="poLineGstRate-"]')];
     assert.equal(gstInputs.length, 3);
-    assert.ok(gstInputs.every((input) => input.value === ""));
+    assert.deepEqual(gstInputs.map((input) => input.value), ["5", "", ""]);
 
-    const firstQuantity = container.querySelector(
-      'input[type="number"][min="1"]'
-    );
-    await setInputValue(firstQuantity, "3");
     const createAndApproveButton = [...container.querySelectorAll("button")].find(
       (button) => button.textContent.includes("Create & Approve")
     );
@@ -286,12 +335,11 @@ test("purchase-order search debounces, finds product identifiers, and quick-adds
     assert.equal(submitted.length, 0);
     assert.match(container.textContent, /GST rate must be 0, 5, 12, 18, or 28/);
 
-    await setInputValue(gstInputs[0], "7");
+    await setInputValue(gstInputs[2], "7");
     await act(async () => createAndApproveButton.click());
     assert.equal(submitted.length, 0);
     assert.match(container.textContent, /GST rate must be 0, 5, 12, 18, or 28/);
 
-    await setInputValue(gstInputs[0], "5");
     await setInputValue(gstInputs[1], "5");
     await setInputValue(gstInputs[2], "12");
     assert.ok(container.textContent.includes("₹194.50"));
@@ -324,6 +372,85 @@ test("purchase-order search debounces, finds product identifiers, and quick-adds
         taxRate: 12
       }
     ]);
+  } finally {
+    axiosClient.get = originalGet;
+  }
+});
+
+test("removing the last create-order product hides items and restores the search state", async () => {
+  const originalGet = axiosClient.get;
+  const product = {
+    _id: "product-remove",
+    name: "Remove Me",
+    sku: "REMOVE-001",
+    barcode: "SM-REMOVE-001",
+    totalStock: 4,
+    costPrice: 12
+  };
+  axiosClient.get = async () => ({ data: { products: [product] } });
+
+  try {
+    await renderPurchaseOrderForm(async () => {}, { products: [product] });
+    assert.ok(container.querySelector("#poProductSearch"));
+    assert.doesNotMatch(container.textContent, /Order Items \(/);
+    assert.doesNotMatch(container.textContent, /Grand Total/);
+
+    const searchInput = container.querySelector("#poProductSearch");
+    await setInputValue(searchInput, "REMOVE-001");
+    await waitForDebouncedSearch();
+    const result = container.querySelector(
+      '[aria-label="Product search results"] button'
+    );
+    await act(async () => result.click());
+
+    assert.match(container.textContent, /Order Items \(1\)/);
+    const gstInput = container.querySelector("#poLineGstRate-0");
+    assert.equal(gstInput.value, "");
+    assert.equal(gstInput.placeholder, "Enter GST (%)");
+
+    await act(async () => {
+      container.querySelector('button[title="Remove item"]').click();
+    });
+
+    assert.doesNotMatch(container.textContent, /Order Items \(/);
+    assert.doesNotMatch(container.textContent, /Grand Total/);
+    assert.ok(container.querySelector("#poProductSearch"));
+    assert.equal(container.querySelector("#poProductSearch").value, "");
+    assert.equal(container.querySelector("#poLineGstRate-0"), null);
+  } finally {
+    axiosClient.get = originalGet;
+  }
+});
+
+test("a failed product add keeps the search open with its query", async () => {
+  const originalGet = axiosClient.get;
+  axiosClient.get = async () => ({
+    data: {
+      products: [
+        {
+          _id: "",
+          name: "Invalid Product",
+          sku: "INVALID-001",
+          barcode: "INVALID-001",
+          costPrice: 1
+        }
+      ]
+    }
+  });
+
+  try {
+    await renderPurchaseOrderForm();
+    const searchInput = container.querySelector("#poProductSearch");
+    await setInputValue(searchInput, "invalid");
+    await waitForDebouncedSearch();
+    const result = container.querySelector(
+      '[aria-label="Product search results"] button'
+    );
+    await act(async () => result.click());
+
+    assert.equal(container.querySelector("#poProductSearch").value, "invalid");
+    assert.match(container.textContent, /Unable to add this product/);
+    assert.doesNotMatch(container.textContent, /Order Items \(/);
   } finally {
     axiosClient.get = originalGet;
   }
@@ -362,11 +489,14 @@ test("purchase-order editing preserves the saved GST rate and the mobile dialog 
   assert.ok(dialog.className.includes("max-w-[calc(100vw-1rem)]"));
 });
 
-test("purchase-order search reports no matches, clears, and ignores cancelled stale results", async () => {
+test("purchase-order search reports API errors and no matches, clears, and ignores stale results", async () => {
   const originalGet = axiosClient.get;
   let resolveFirstRequest;
   let firstSignal;
   axiosClient.get = (url, config) => {
+    if (config.params.search === "broken") {
+      return Promise.reject(new Error("Search service unavailable."));
+    }
     if (config.params.search === "stale") {
       firstSignal = config.signal;
       return new Promise((resolve) => {
@@ -382,6 +512,11 @@ test("purchase-order search reports no matches, clears, and ignores cancelled st
     await setInputValue(searchInput, "missing");
     await waitForDebouncedSearch();
     assert.match(container.textContent, /No products match “missing”/);
+
+    await setInputValue(searchInput, "broken");
+    await waitForDebouncedSearch();
+    assert.equal(searchInput.value, "broken");
+    assert.match(container.textContent, /Search service unavailable/);
 
     await setInputValue(searchInput, "stale");
     await waitForDebouncedSearch();

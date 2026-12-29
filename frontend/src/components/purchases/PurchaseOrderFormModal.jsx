@@ -16,17 +16,7 @@ import {
 const PRODUCT_SEARCH_LIMIT = 8;
 const round2 = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
 
-const buildEmptyLine = (products) => {
-  const first = products[0];
-  return {
-    productId: first?._id || "",
-    quantityOrdered: "1",
-    unitCost: first ? String(first.costPrice ?? 0) : "0",
-    taxRate: ""
-  };
-};
-
-const getInitialState = (initialPo, suppliers, products) => {
+const getInitialState = (initialPo, suppliers) => {
   if (initialPo) {
     return {
       supplierId: initialPo.supplierId?._id || initialPo.supplierId || "",
@@ -47,7 +37,7 @@ const getInitialState = (initialPo, suppliers, products) => {
     supplierId: suppliers[0]?._id || "",
     expectedDeliveryDate: "",
     notes: "",
-    items: products.length > 0 ? [buildEmptyLine(products)] : []
+    items: []
   };
 };
 
@@ -61,10 +51,11 @@ const PurchaseOrderFormBody = ({
 }) => {
   const isEditing = Boolean(initialPo);
   const [form, setForm] = useState(() =>
-    getInitialState(initialPo, suppliers, products)
+    getInitialState(initialPo, suppliers)
   );
   const [errors, setErrors] = useState("");
   const [taxRateErrorIndex, setTaxRateErrorIndex] = useState(null);
+  const [isProductSearchOpen, setIsProductSearchOpen] = useState(!initialPo);
   const [productSearch, setProductSearch] = useState("");
   const [searchResults, setSearchResults] = useState([]);
   const [searchLoading, setSearchLoading] = useState(false);
@@ -74,6 +65,7 @@ const PurchaseOrderFormBody = ({
   const [focusTarget, setFocusTarget] = useState(null);
   const [highlightedProductId, setHighlightedProductId] = useState(null);
   const searchRequestRef = useRef(null);
+  const productSearchInputRef = useRef(null);
   const quantityInputRefs = useRef(new Map());
   const debouncedSearch = useDebounce(productSearch, 300).trim();
 
@@ -155,6 +147,11 @@ const PurchaseOrderFormBody = ({
     return () => window.clearTimeout(timer);
   }, [focusTarget]);
 
+  useEffect(() => {
+    if (!isProductSearchOpen || form.items.length === 0) return;
+    productSearchInputRef.current?.focus({ preventScroll: true });
+  }, [isProductSearchOpen, form.items.length]);
+
   const handleProductSearchChange = (event) => {
     const value = event.target.value;
     searchRequestRef.current?.abort();
@@ -166,7 +163,7 @@ const PurchaseOrderFormBody = ({
     setSearchLoading(Boolean(value.trim()));
   };
 
-  const clearProductSearch = () => {
+  const resetProductSearch = () => {
     searchRequestRef.current?.abort();
     searchRequestRef.current = null;
     setProductSearch("");
@@ -176,16 +173,29 @@ const PurchaseOrderFormBody = ({
     setSearchLoading(false);
   };
 
+  const openProductSearch = () => {
+    resetProductSearch();
+    setIsProductSearchOpen(true);
+  };
+
+  const closeProductSearch = () => {
+    resetProductSearch();
+    setIsProductSearchOpen(false);
+  };
+
   const focusProductQuantity = (productId) => {
     setFocusTarget({ productId });
   };
 
   const addSearchProduct = (product) => {
+    if (!product?._id) {
+      setSearchError("Unable to add this product. Please try again.");
+      return;
+    }
+
     const existingLine = form.items.find(
       (item) => item.productId === product._id
     );
-    setTaxRateErrorIndex(null);
-    setErrors("");
 
     if (existingLine) {
       setSearchNotice(
@@ -195,6 +205,8 @@ const PurchaseOrderFormBody = ({
       return;
     }
 
+    setTaxRateErrorIndex(null);
+    setErrors("");
     setSearchedProducts((current) => {
       const next = new Map(current);
       next.set(product._id, product);
@@ -212,7 +224,7 @@ const PurchaseOrderFormBody = ({
         }
       ]
     }));
-    setSearchNotice(`${product.name} added. Set the order quantity and GST below.`);
+    closeProductSearch();
     focusProductQuantity(product._id);
   };
 
@@ -262,6 +274,9 @@ const PurchaseOrderFormBody = ({
   const removeLine = (index) => {
     setTaxRateErrorIndex(null);
     setErrors("");
+    if (!isEditing && form.items.length === 1) {
+      openProductSearch();
+    }
     setForm((prev) => ({
       ...prev,
       items: prev.items.filter((_, i) => i !== index)
@@ -388,240 +403,261 @@ const PurchaseOrderFormBody = ({
         />
       </div>
 
-      {/* Line Items */}
-      <div className="space-y-2.5">
-        <div className="flex items-center justify-between">
-          <span className="text-sm font-semibold text-content">
-            Order Items ({form.items.length})
-          </span>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={addLine}
-            disabled={availableProducts.length === 0}
+      {!isEditing && (form.items.length === 0 || isProductSearchOpen) && (
+        <div className="relative z-20 space-y-2">
+          <Input
+            ref={productSearchInputRef}
+            id="poProductSearch"
+            label="Find products to add"
+            icon={Search}
+            type="search"
+            autoComplete="off"
+            placeholder="Search by name, SKU, or barcode..."
+            value={productSearch}
+            onChange={handleProductSearchChange}
+            rightElement={
+              productSearch ? (
+                <button
+                  type="button"
+                  onClick={resetProductSearch}
+                  aria-label="Clear product search"
+                  className="inline-flex h-7 w-7 items-center justify-center rounded-full text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-content focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              ) : null
+            }
+          />
+
+          <div
+            className="min-h-5 text-xs text-content-muted"
+            aria-live="polite"
           >
-            <Plus className="h-3.5 w-3.5" />
-            Add Item
-          </Button>
-        </div>
+            {searchLoading ? (
+              <span className="inline-flex items-center gap-1.5 text-primary-700">
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                Searching products...
+              </span>
+            ) : searchError ? (
+              <span role="alert" className="text-danger-700">
+                {searchError}
+              </span>
+            ) : searchNotice ? (
+              <span>{searchNotice}</span>
+            ) : !productSearch.trim() ? (
+              <span>Search across product names, SKUs, and barcodes.</span>
+            ) : searchResults.length === 0 ? (
+              <span>No products match “{productSearch.trim()}”.</span>
+            ) : null}
+          </div>
 
-        {!isEditing && (
-          <div className="space-y-2">
-            <Input
-              id="poProductSearch"
-              label="Find products to add"
-              icon={Search}
-              type="search"
-              autoComplete="off"
-              placeholder="Search by name, SKU, or barcode..."
-              value={productSearch}
-              onChange={handleProductSearchChange}
-              rightElement={
-                productSearch ? (
-                  <button
-                    type="button"
-                    onClick={clearProductSearch}
-                    aria-label="Clear product search"
-                    className="inline-flex h-7 w-7 items-center justify-center rounded-full text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-content focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
-                  >
-                    <X className="h-4 w-4" />
-                  </button>
-                ) : null
-              }
-            />
-
-            <div
-              className="min-h-5 text-xs text-content-muted"
-              aria-live="polite"
+          {searchResults.length > 0 && (
+            <ul
+              className="max-h-60 overflow-y-auto overscroll-contain rounded-card border border-outline bg-surface divide-y divide-neutral-100"
+              aria-label="Product search results"
             >
-              {searchLoading ? (
-                <span className="inline-flex items-center gap-1.5 text-primary-700">
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  Searching products...
-                </span>
-              ) : searchError ? (
-                <span role="alert" className="text-danger-700">
-                  {searchError}
-                </span>
-              ) : searchNotice ? (
-                <span>{searchNotice}</span>
-              ) : !productSearch.trim() ? (
-                <span>Search across product names, SKUs, and barcodes.</span>
-              ) : searchResults.length === 0 ? (
-                <span>No products match “{productSearch.trim()}”.</span>
-              ) : null}
+              {searchResults.map((product) => {
+                const alreadyAdded = form.items.some(
+                  (item) => item.productId === product._id
+                );
+                return (
+                  <li key={product._id}>
+                    <button
+                      type="button"
+                      onClick={() => addSearchProduct(product)}
+                      disabled={submitting}
+                      aria-label={
+                        alreadyAdded
+                          ? `Focus existing ${product.name} purchase order line`
+                          : `Add ${product.name} to purchase order`
+                      }
+                      className="flex w-full min-w-0 items-center justify-between gap-3 px-3 py-2.5 text-left transition-colors hover:bg-primary-50/70 focus-visible:bg-primary-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-500 disabled:cursor-not-allowed disabled:opacity-60"
+                    >
+                      <span className="min-w-0">
+                        <span className="block truncate text-sm font-medium text-content">
+                          {product.name}
+                        </span>
+                        <span className="mt-0.5 flex min-w-0 flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-content-muted">
+                          <span className="max-w-full break-all">
+                            SKU: {product.sku || "—"}
+                          </span>
+                          <span className="max-w-full break-all">
+                            Barcode: {product.barcode || "—"}
+                          </span>
+                          <span>
+                            Current stock: {product.totalStock ?? "—"}
+                          </span>
+                          <span>
+                            Purchase price:{" "}
+                            {formatCurrency(Number(product.costPrice) || 0)}
+                          </span>
+                        </span>
+                      </span>
+                      <span
+                        className={`shrink-0 rounded-full px-2 py-1 text-[10px] font-semibold ${
+                          alreadyAdded
+                            ? "bg-success-50 text-success-700"
+                            : "bg-primary-50 text-primary-700"
+                        }`}
+                      >
+                        {alreadyAdded ? "In order" : "Add"}
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
+      )}
+
+      {form.items.length > 0 && (
+        <>
+          <div className="space-y-2.5">
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-sm font-semibold text-content">
+                Order Items ({form.items.length})
+              </span>
+              {isEditing ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={addLine}
+                  disabled={availableProducts.length === 0}
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  Add Item
+                </Button>
+              ) : (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={
+                    isProductSearchOpen
+                      ? closeProductSearch
+                      : openProductSearch
+                  }
+                >
+                  {isProductSearchOpen ? (
+                    <X className="h-3.5 w-3.5" />
+                  ) : (
+                    <Plus className="h-3.5 w-3.5" />
+                  )}
+                  {isProductSearchOpen
+                    ? "Close Product Search"
+                    : "Add Another Product"}
+                </Button>
+              )}
             </div>
 
-            {searchResults.length > 0 && (
-              <ul
-                className="max-h-60 overflow-y-auto overscroll-contain rounded-card border border-outline bg-surface divide-y divide-neutral-100"
-                aria-label="Product search results"
-              >
-                {searchResults.map((product) => {
-                  const alreadyAdded = form.items.some(
-                    (item) => item.productId === product._id
-                  );
-                  return (
-                    <li key={product._id}>
-                      <button
-                        type="button"
-                        onClick={() => addSearchProduct(product)}
-                        disabled={submitting}
-                        aria-label={
-                          alreadyAdded
-                            ? `Focus existing ${product.name} purchase order line`
-                            : `Add ${product.name} to purchase order`
-                        }
-                        className="flex w-full min-w-0 items-center justify-between gap-3 px-3 py-2.5 text-left transition-colors hover:bg-primary-50/70 focus-visible:bg-primary-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-500 disabled:cursor-not-allowed disabled:opacity-60"
-                      >
-                        <span className="min-w-0">
-                          <span className="block truncate text-sm font-medium text-content">
-                            {product.name}
-                          </span>
-                          <span className="mt-0.5 flex min-w-0 flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-content-muted">
-                            <span className="max-w-full break-all">
-                              SKU: {product.sku || "—"}
-                            </span>
-                            <span className="max-w-full break-all">
-                              Barcode: {product.barcode || "—"}
-                            </span>
-                            <span>
-                              Current stock: {product.totalStock ?? "—"}
-                            </span>
-                            <span>
-                              Purchase price:{" "}
-                              {formatCurrency(Number(product.costPrice) || 0)}
-                            </span>
-                          </span>
-                        </span>
-                        <span
-                          className={`shrink-0 rounded-full px-2 py-1 text-[10px] font-semibold ${
-                            alreadyAdded
-                              ? "bg-success-50 text-success-700"
-                              : "bg-primary-50 text-primary-700"
-                          }`}
-                        >
-                          {alreadyAdded ? "In order" : "Add"}
-                        </span>
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </div>
-        )}
-
-        {form.items.length === 0 ? (
-          <p className="rounded-card border border-dashed border-outline py-5 text-center text-xs text-content-muted">
-            {availableProducts.length === 0
-              ? "Search above to add products to this purchase order."
-              : "Add a product to start this purchase order."}
-          </p>
-        ) : (
-          <div className="space-y-2.5">
-            {form.items.map((line, index) => (
-              <div
-                key={index}
-                className={`grid grid-cols-2 gap-2.5 rounded-card border p-3 transition-colors md:grid-cols-12 md:items-end ${
-                  highlightedProductId === line.productId
-                    ? "border-primary-400 bg-primary-50/70 ring-2 ring-primary-500/20"
-                    : "border-outline bg-surface-muted/70"
-                }`}
-              >
-                <div className="col-span-2 md:col-span-5">
-                  <Select
-                    label="Product"
-                    value={line.productId}
-                    onChange={(e) => updateLine(index, "productId", e.target.value)}
-                    options={productOptions}
-                  />
-                </div>
-                <div className="col-span-1 md:col-span-2">
-                  <Input
-                    type="number"
-                    min="1"
-                    step="1"
-                    label="Qty"
-                    value={line.quantityOrdered}
-                    ref={(input) => {
-                      if (input) {
-                        quantityInputRefs.current.set(line.productId, input);
-                      } else {
-                        quantityInputRefs.current.delete(line.productId);
+            <div className="space-y-2.5">
+              {form.items.map((line, index) => (
+                <div
+                  key={index}
+                  className={`grid grid-cols-2 gap-2.5 rounded-card border p-3 transition-colors md:grid-cols-12 md:items-end ${
+                    highlightedProductId === line.productId
+                      ? "border-primary-400 bg-primary-50/70 ring-2 ring-primary-500/20"
+                      : "border-outline bg-surface-muted/70"
+                  }`}
+                >
+                  <div className="col-span-2 min-w-0 md:col-span-4">
+                    <Select
+                      label="Product"
+                      value={line.productId}
+                      onChange={(e) =>
+                        updateLine(index, "productId", e.target.value)
                       }
-                    }}
-                    onChange={(e) =>
-                      updateLine(index, "quantityOrdered", e.target.value)
-                    }
-                  />
+                      options={productOptions}
+                    />
+                  </div>
+                  <div className="col-span-1 min-w-0 md:col-span-2">
+                    <Input
+                      type="number"
+                      min="1"
+                      step="1"
+                      label="Qty"
+                      value={line.quantityOrdered}
+                      ref={(input) => {
+                        if (input) {
+                          quantityInputRefs.current.set(line.productId, input);
+                        } else {
+                          quantityInputRefs.current.delete(line.productId);
+                        }
+                      }}
+                      onChange={(e) =>
+                        updateLine(index, "quantityOrdered", e.target.value)
+                      }
+                    />
+                  </div>
+                  <div className="col-span-1 min-w-0 md:col-span-2">
+                    <Input
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      label="Unit Cost (₹)"
+                      value={line.unitCost}
+                      onChange={(e) =>
+                        updateLine(index, "unitCost", e.target.value)
+                      }
+                    />
+                  </div>
+                  <div className="col-span-1 min-w-0 md:col-span-2">
+                    <Input
+                      id={`poLineGstRate-${index}`}
+                      type="number"
+                      min="0"
+                      max="28"
+                      step="1"
+                      label="GST %"
+                      placeholder="Enter GST (%)"
+                      value={line.taxRate}
+                      onChange={(e) =>
+                        updateLine(index, "taxRate", e.target.value)
+                      }
+                      error={
+                        taxRateErrorIndex === index
+                          ? GST_RATE_VALIDATION_MESSAGE
+                          : ""
+                      }
+                    />
+                  </div>
+                  <div className="col-span-1 flex items-center justify-end gap-2 self-end pb-1.5 md:col-span-2 md:pb-1">
+                    <span className="text-xs font-bold text-content tabular-nums md:hidden">
+                      {formatCurrency(computedLines[index]?.lineTotal || 0)}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => removeLine(index)}
+                      disabled={isEditing && form.items.length === 1}
+                      className="sm-icon-btn h-8 w-8 hover:border-danger-200 hover:bg-danger-50 hover:text-danger-700 disabled:opacity-40"
+                      title="Remove item"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
                 </div>
-                <div className="col-span-1 md:col-span-2">
-                  <Input
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    label="Unit Cost (₹)"
-                    value={line.unitCost}
-                    onChange={(e) => updateLine(index, "unitCost", e.target.value)}
-                  />
-                </div>
-                <div className="col-span-1 md:col-span-2">
-                  <Input
-                    id={`poLineGstRate-${index}`}
-                    type="number"
-                    min="0"
-                    max="28"
-                    step="1"
-                    label="GST %"
-                    placeholder="Enter GST (%)"
-                    value={line.taxRate}
-                    onChange={(e) =>
-                      updateLine(index, "taxRate", e.target.value)
-                    }
-                    error={
-                      taxRateErrorIndex === index
-                        ? GST_RATE_VALIDATION_MESSAGE
-                        : ""
-                    }
-                  />
-                </div>
-                <div className="col-span-1 flex items-center justify-end gap-2 self-end pb-1.5 md:col-span-1 md:pb-1">
-                  <span className="text-xs font-bold text-content tabular-nums md:hidden">
-                    {formatCurrency(computedLines[index]?.lineTotal || 0)}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => removeLine(index)}
-                    disabled={form.items.length === 1}
-                    className="sm-icon-btn h-8 w-8 hover:border-danger-200 hover:bg-danger-50 hover:text-danger-700 disabled:opacity-40"
-                    title="Remove item"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
-                </div>
-              </div>
-            ))}
+              ))}
+            </div>
           </div>
-        )}
-      </div>
 
-      {/* Totals Summary */}
-      <div className="rounded-card border border-outline bg-surface-muted/70 p-4 text-sm tabular-nums">
-        <div className="flex justify-between text-content-muted">
-          <span>Subtotal</span>
-          <span>{formatCurrency(subtotal)}</span>
-        </div>
-        <div className="mt-1.5 flex justify-between text-content-muted">
-          <span>Tax Total</span>
-          <span>{formatCurrency(taxAmount)}</span>
-        </div>
-        <div className="mt-2 flex justify-between border-t border-outline pt-2 text-base font-bold text-content">
-          <span>Grand Total</span>
-          <span className="text-primary-700">{formatCurrency(totalAmount)}</span>
-        </div>
-      </div>
+          <div className="rounded-card border border-outline bg-surface-muted/70 p-4 text-sm tabular-nums">
+            <div className="flex justify-between text-content-muted">
+              <span>Subtotal</span>
+              <span>{formatCurrency(subtotal)}</span>
+            </div>
+            <div className="mt-1.5 flex justify-between text-content-muted">
+              <span>Tax Total</span>
+              <span>{formatCurrency(taxAmount)}</span>
+            </div>
+            <div className="mt-2 flex justify-between border-t border-outline pt-2 text-base font-bold text-content">
+              <span>Grand Total</span>
+              <span className="text-primary-700">{formatCurrency(totalAmount)}</span>
+            </div>
+          </div>
+        </>
+      )}
 
       <div className="space-y-1.5">
         <label htmlFor="poNotes" className="block text-xs font-medium text-neutral-700">
