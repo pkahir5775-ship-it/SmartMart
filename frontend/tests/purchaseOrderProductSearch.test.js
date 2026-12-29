@@ -25,7 +25,7 @@ const setInputValue = async (input, value) => {
     "value"
   ).set;
 
-  await act(async () => {
+  act(() => {
     setter.call(input, value);
     input.dispatchEvent(new view.Event("input", { bubbles: true }));
     input.dispatchEvent(new view.Event("change", { bubbles: true }));
@@ -36,6 +36,24 @@ const waitForDebouncedSearch = () =>
   act(async () => {
     await wait(340);
   });
+
+const waitForSearchExit = () =>
+  act(async () => {
+    await wait(450);
+  });
+
+const getCurrentSearchInput = () =>
+  [...container.querySelectorAll("#poProductSearch")].at(-1) || null;
+
+const getCurrentSearchResults = () =>
+  [...container.querySelectorAll('[aria-label="Product search results"]')].at(
+    -1
+  ) || null;
+
+const isProductSearchClosed = () =>
+  ![...container.querySelectorAll("button")].some((button) =>
+    button.textContent.includes("Close Product Search")
+  );
 
 const renderPurchaseOrderForm = async (
   onSubmit = async () => {},
@@ -66,6 +84,18 @@ before(async () => {
   dom = new JSDOM("<!doctype html><html><body></body></html>", {
     url: "http://localhost/",
     pretendToBeVisual: true
+  });
+  dom.window.matchMedia = (media) => ({
+    matches: media === "(prefers-reduced-motion: reduce)",
+    media,
+    onchange: null,
+    addListener() {},
+    removeListener() {},
+    addEventListener() {},
+    removeEventListener() {},
+    dispatchEvent() {
+      return false;
+    }
   });
   dom.window.scrollTo = () => {};
   originalGlobals = {
@@ -222,9 +252,7 @@ test("purchase-order search starts with no items and preserves lines through rep
     });
     assert.ok(requests[0].signal instanceof AbortSignal);
 
-    const resultList = container.querySelector(
-      '[aria-label="Product search results"]'
-    );
+    const resultList = getCurrentSearchResults();
     assert.match(resultList.textContent, /Organic Milk 1L/);
     assert.match(resultList.textContent, /MILK-001/);
     assert.match(resultList.textContent, /SM000001/);
@@ -235,8 +263,9 @@ test("purchase-order search starts with no items and preserves lines through rep
       (button) => button.textContent.includes("Organic Milk 1L")
     );
     await act(async () => milkResult.click());
+    await waitForSearchExit();
     assert.equal(container.querySelectorAll('input[type="number"][min="1"]').length, 1);
-    assert.equal(container.querySelector("#poProductSearch"), null);
+    assert.equal(isProductSearchClosed(), true);
     assert.match(container.textContent, /Order Items \(1\)/);
     assert.ok(
       [...container.querySelectorAll("button")].some((button) =>
@@ -263,7 +292,7 @@ test("purchase-order search starts with no items and preserves lines through rep
       (button) => button.textContent.includes("Add Another Product")
     );
     await act(async () => addAnotherButton.click());
-    searchInput = container.querySelector("#poProductSearch");
+    searchInput = getCurrentSearchInput();
     assert.ok(searchInput);
     assert.equal(searchInput.value, "");
 
@@ -271,7 +300,7 @@ test("purchase-order search starts with no items and preserves lines through rep
     await waitForDebouncedSearch();
     assert.equal(requests[1].params.search, "milk");
     const duplicateMilkResult = [
-      ...container.querySelectorAll('[aria-label="Product search results"] button')
+      ...getCurrentSearchResults().querySelectorAll("button")
     ].find(
       (button) => button.textContent.includes("Organic Milk 1L")
     );
@@ -286,11 +315,12 @@ test("purchase-order search starts with no items and preserves lines through rep
     await setInputValue(searchInput, "rice-002");
     await waitForDebouncedSearch();
     assert.equal(requests[2].params.search, "rice-002");
-    const riceResult = [...container.querySelectorAll(
-      '[aria-label="Product search results"] button'
-    )].find((button) => button.textContent.includes("RICE-002"));
+    const riceResult = [
+      ...getCurrentSearchResults().querySelectorAll("button")
+    ].find((button) => button.textContent.includes("RICE-002"));
     await act(async () => riceResult.click());
-    assert.equal(container.querySelector("#poProductSearch"), null);
+    await waitForSearchExit();
+    assert.equal(isProductSearchClosed(), true);
     assert.equal(
       container.querySelector('input[type="number"][min="1"]').value,
       "3"
@@ -309,16 +339,17 @@ test("purchase-order search starts with no items and preserves lines through rep
       (button) => button.textContent.includes("Add Another Product")
     );
     await act(async () => addAnotherAgain.click());
-    searchInput = container.querySelector("#poProductSearch");
+    searchInput = getCurrentSearchInput();
     await setInputValue(searchInput, "sm000003");
     await waitForDebouncedSearch();
     assert.equal(requests[3].params.search, "sm000003");
-    const teaResult = [...container.querySelectorAll(
-      '[aria-label="Product search results"] button'
-    )].find((button) => button.textContent.includes("TEA-003"));
+    const teaResult = [
+      ...getCurrentSearchResults().querySelectorAll("button")
+    ].find((button) => button.textContent.includes("TEA-003"));
     await act(async () => teaResult.click());
+    await waitForSearchExit();
 
-    assert.equal(container.querySelector("#poProductSearch"), null);
+    assert.equal(isProductSearchClosed(), true);
     assert.match(container.textContent, /Order Items \(3\)/);
     assert.equal(container.querySelectorAll('input[type="number"][min="1"]').length, 3);
     const gstInputs = [...container.querySelectorAll('input[id^="poLineGstRate-"]')];
@@ -395,13 +426,14 @@ test("removing the last create-order product hides items and restores the search
     assert.doesNotMatch(container.textContent, /Order Items \(/);
     assert.doesNotMatch(container.textContent, /Grand Total/);
 
-    const searchInput = container.querySelector("#poProductSearch");
+    const searchInput = getCurrentSearchInput();
     await setInputValue(searchInput, "REMOVE-001");
     await waitForDebouncedSearch();
     const result = container.querySelector(
       '[aria-label="Product search results"] button'
     );
     await act(async () => result.click());
+    await waitForSearchExit();
 
     assert.match(container.textContent, /Order Items \(1\)/);
     const gstInput = container.querySelector("#poLineGstRate-0");
