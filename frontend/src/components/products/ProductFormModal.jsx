@@ -11,14 +11,10 @@ import { Input } from "../common/Input";
 import { NoticeBanner } from "../common/NoticeBanner";
 import { Select } from "../common/Select";
 import { Button } from "../common/Button";
-
-const GST_OPTIONS = [
-  { value: "0", label: "0% GST (Exempt)" },
-  { value: "5", label: "5% GST" },
-  { value: "12", label: "12% GST" },
-  { value: "18", label: "18% GST" },
-  { value: "28", label: "28% GST" }
-];
+import {
+  GST_RATE_VALIDATION_MESSAGE,
+  isValidGstRate
+} from "../../constants/gstRates";
 
 const UNIT_OPTIONS = [
   { value: "pcs", label: "Pieces (pcs)" },
@@ -43,7 +39,7 @@ const getInitialForm = (initialProduct, categories) =>
         description: initialProduct.description || "",
         costPrice: String(initialProduct.costPrice ?? ""),
         sellingPrice: String(initialProduct.sellingPrice ?? ""),
-        gstRate: String(initialProduct.gstRate ?? "0"),
+        gstRate: String(initialProduct.gstRate ?? ""),
         unit: initialProduct.unit || "pcs",
         minStockLevel: String(initialProduct.minStockLevel ?? "10"),
         imageUrl: initialProduct.imageUrl || "",
@@ -59,7 +55,7 @@ const getInitialForm = (initialProduct, categories) =>
         description: "",
         costPrice: "",
         sellingPrice: "",
-        gstRate: "0",
+        gstRate: "",
         unit: "pcs",
         minStockLevel: "10",
         imageUrl: "",
@@ -166,6 +162,9 @@ const ProductFormBody = ({
       Number.isNaN(Number(form.sellingPrice))
     ) {
       next.sellingPrice = "Selling price must be 0 or greater";
+    }
+    if (!isValidGstRate(form.gstRate)) {
+      next.gstRate = GST_RATE_VALIDATION_MESSAGE;
     }
     if (
       form.minStockLevel === "" ||
@@ -315,12 +314,17 @@ const ProductFormBody = ({
             onChange={setField("sellingPrice")}
             error={errors.sellingPrice}
           />
-          <Select
+          <Input
             id="productGstRate"
+            type="number"
+            min="0"
+            max="28"
+            step="1"
             label="GST % *"
+            placeholder="Enter GST (%)"
             value={form.gstRate}
             onChange={setField("gstRate")}
-            options={GST_OPTIONS}
+            error={errors.gstRate}
           />
           <Select
             id="productUnit"

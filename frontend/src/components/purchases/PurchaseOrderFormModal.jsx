@@ -8,14 +8,10 @@ import { Input } from "../common/Input";
 import { NoticeBanner } from "../common/NoticeBanner";
 import { Select } from "../common/Select";
 import { Button } from "../common/Button";
-
-const GST_OPTIONS = [
-  { value: "0", label: "0%" },
-  { value: "5", label: "5%" },
-  { value: "12", label: "12%" },
-  { value: "18", label: "18%" },
-  { value: "28", label: "28%" }
-];
+import {
+  GST_RATE_VALIDATION_MESSAGE,
+  isValidGstRate
+} from "../../constants/gstRates";
 
 const PRODUCT_SEARCH_LIMIT = 8;
 const round2 = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
@@ -26,7 +22,7 @@ const buildEmptyLine = (products) => {
     productId: first?._id || "",
     quantityOrdered: "1",
     unitCost: first ? String(first.costPrice ?? 0) : "0",
-    taxRate: first ? String(first.gstRate ?? 0) : "0"
+    taxRate: ""
   };
 };
 
@@ -42,7 +38,7 @@ const getInitialState = (initialPo, suppliers, products) => {
         productId: item.productId?._id || item.productId,
         quantityOrdered: String(item.quantityOrdered),
         unitCost: String(item.unitCost),
-        taxRate: String(item.taxRate ?? 0)
+        taxRate: String(item.taxRate ?? "")
       }))
     };
   }
@@ -68,6 +64,7 @@ const PurchaseOrderFormBody = ({
     getInitialState(initialPo, suppliers, products)
   );
   const [errors, setErrors] = useState("");
+  const [taxRateErrorIndex, setTaxRateErrorIndex] = useState(null);
   const [productSearch, setProductSearch] = useState("");
   const [searchResults, setSearchResults] = useState([]);
   const [searchLoading, setSearchLoading] = useState(false);
@@ -187,6 +184,7 @@ const PurchaseOrderFormBody = ({
     const existingLine = form.items.find(
       (item) => item.productId === product._id
     );
+    setTaxRateErrorIndex(null);
     setErrors("");
 
     if (existingLine) {
@@ -210,11 +208,11 @@ const PurchaseOrderFormBody = ({
           productId: product._id,
           quantityOrdered: "1",
           unitCost: String(product.costPrice ?? 0),
-          taxRate: String(product.gstRate ?? 0)
+          taxRate: ""
         }
       ]
     }));
-    setSearchNotice(`${product.name} added. Set the order quantity below.`);
+    setSearchNotice(`${product.name} added. Set the order quantity and GST below.`);
     focusProductQuantity(product._id);
   };
 
@@ -224,16 +222,17 @@ const PurchaseOrderFormBody = ({
       const updated = { ...nextItems[index], [field]: value };
 
       if (field === "productId") {
+        updated.taxRate = "";
         const selected = productMap.get(value);
         if (selected) {
           updated.unitCost = String(selected.costPrice ?? 0);
-          updated.taxRate = String(selected.gstRate ?? 0);
         }
       }
 
       nextItems[index] = updated;
       return { ...prev, items: nextItems };
     });
+    if (field === "taxRate") setTaxRateErrorIndex(null);
     setErrors("");
   };
 
@@ -244,6 +243,8 @@ const PurchaseOrderFormBody = ({
       availableProducts[0];
     if (!nextProduct) return;
 
+    setTaxRateErrorIndex(null);
+    setErrors("");
     setForm((prev) => ({
       ...prev,
       items: [
@@ -252,13 +253,15 @@ const PurchaseOrderFormBody = ({
           productId: nextProduct._id,
           quantityOrdered: "1",
           unitCost: String(nextProduct.costPrice ?? 0),
-          taxRate: String(nextProduct.gstRate ?? 0)
+          taxRate: ""
         }
       ]
     }));
   };
 
   const removeLine = (index) => {
+    setTaxRateErrorIndex(null);
+    setErrors("");
     setForm((prev) => ({
       ...prev,
       items: prev.items.filter((_, i) => i !== index)
@@ -286,6 +289,7 @@ const PurchaseOrderFormBody = ({
   const totalAmount = round2(subtotal + taxAmount);
 
   const validate = () => {
+    setTaxRateErrorIndex(null);
     if (!form.supplierId) {
       setErrors("Please select an active supplier.");
       return false;
@@ -296,7 +300,7 @@ const PurchaseOrderFormBody = ({
     }
 
     const seen = new Set();
-    for (const item of form.items) {
+    for (const [index, item] of form.items.entries()) {
       if (!item.productId) {
         setErrors("Select a product for every line item.");
         return false;
@@ -315,6 +319,11 @@ const PurchaseOrderFormBody = ({
       const cost = Number(item.unitCost);
       if (Number.isNaN(cost) || cost < 0) {
         setErrors("Unit cost cannot be negative.");
+        return false;
+      }
+      if (!isValidGstRate(item.taxRate)) {
+        setTaxRateErrorIndex(index);
+        setErrors(GST_RATE_VALIDATION_MESSAGE);
         return false;
       }
     }
@@ -470,9 +479,13 @@ const PurchaseOrderFormBody = ({
                           <span className="block truncate text-sm font-medium text-content">
                             {product.name}
                           </span>
-                          <span className="mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-content-muted">
-                            <span>SKU: {product.sku || "—"}</span>
-                            <span>Barcode: {product.barcode || "—"}</span>
+                          <span className="mt-0.5 flex min-w-0 flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-content-muted">
+                            <span className="max-w-full break-all">
+                              SKU: {product.sku || "—"}
+                            </span>
+                            <span className="max-w-full break-all">
+                              Barcode: {product.barcode || "—"}
+                            </span>
                             <span>
                               Current stock: {product.totalStock ?? "—"}
                             </span>
@@ -555,11 +568,23 @@ const PurchaseOrderFormBody = ({
                   />
                 </div>
                 <div className="col-span-1 md:col-span-2">
-                  <Select
+                  <Input
+                    id={`poLineGstRate-${index}`}
+                    type="number"
+                    min="0"
+                    max="28"
+                    step="1"
                     label="GST %"
+                    placeholder="Enter GST (%)"
                     value={line.taxRate}
-                    onChange={(e) => updateLine(index, "taxRate", e.target.value)}
-                    options={GST_OPTIONS}
+                    onChange={(e) =>
+                      updateLine(index, "taxRate", e.target.value)
+                    }
+                    error={
+                      taxRateErrorIndex === index
+                        ? GST_RATE_VALIDATION_MESSAGE
+                        : ""
+                    }
                   />
                 </div>
                 <div className="col-span-1 flex items-center justify-end gap-2 self-end pb-1.5 md:col-span-1 md:pb-1">
@@ -649,7 +674,8 @@ export const PurchaseOrderFormModal = ({
       isOpen={isOpen}
       onClose={submitting ? () => {} : onClose}
       title={initialPo ? `Edit Draft ${initialPo.poNumber}` : "Create Purchase Order"}
-      maxWidth="max-w-4xl"
+      maxWidth="max-w-[calc(100vw-1rem)] sm:max-w-4xl"
+      dialogClassName="overflow-x-hidden max-sm:[&_input]:text-base! max-sm:[&_select]:text-base! max-sm:[&_textarea]:text-base!"
     >
       {isOpen && (
         <PurchaseOrderFormBody

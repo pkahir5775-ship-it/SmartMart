@@ -37,7 +37,10 @@ const waitForDebouncedSearch = () =>
     await wait(340);
   });
 
-const renderPurchaseOrderForm = async (onSubmit = async () => {}) => {
+const renderPurchaseOrderForm = async (
+  onSubmit = async () => {},
+  { products = [], initialPo = null } = {}
+) => {
   await act(async () => {
     root.render(
       React.createElement(PurchaseOrderFormModal, {
@@ -52,7 +55,8 @@ const renderPurchaseOrderForm = async (onSubmit = async () => {}) => {
             isActive: true
           }
         ],
-        products: []
+        products,
+        initialPo
       })
     );
   });
@@ -227,8 +231,12 @@ test("purchase-order search debounces, finds product identifiers, and quick-adds
     assert.equal(container.querySelectorAll('input[type="number"][min="1"]').length, 1);
     assert.equal(searchInput.value, "organic milk");
     assert.equal(
-      container.querySelector('input[type="number"][min="0"]').value,
+      container.querySelector('input[type="number"][step="0.01"]').value,
       "21.5"
+    );
+    assert.equal(
+      container.querySelector("#poLineGstRate-0").value,
+      ""
     );
 
     const duplicateMilkResult = [...resultList.querySelectorAll("button")].find(
@@ -260,17 +268,35 @@ test("purchase-order search debounces, finds product identifiers, and quick-adds
 
     assert.equal(container.querySelectorAll('input[type="number"][min="1"]').length, 3);
     assert.equal(searchInput.value, "sm000003");
+    const gstInputs = [...container.querySelectorAll('input[id^="poLineGstRate-"]')];
+    assert.equal(gstInputs.length, 3);
+    assert.ok(gstInputs.every((input) => input.value === ""));
 
     const firstQuantity = container.querySelector(
       'input[type="number"][min="1"]'
     );
     await setInputValue(firstQuantity, "3");
-    assert.ok(container.textContent.includes("₹194.50"));
-    assert.ok(container.textContent.includes("₹12.67"));
-    assert.ok(container.textContent.includes("₹207.17"));
     const createAndApproveButton = [...container.querySelectorAll("button")].find(
       (button) => button.textContent.includes("Create & Approve")
     );
+    await act(async () => {
+      createAndApproveButton.click();
+      await wait(0);
+    });
+    assert.equal(submitted.length, 0);
+    assert.match(container.textContent, /GST rate must be 0, 5, 12, 18, or 28/);
+
+    await setInputValue(gstInputs[0], "7");
+    await act(async () => createAndApproveButton.click());
+    assert.equal(submitted.length, 0);
+    assert.match(container.textContent, /GST rate must be 0, 5, 12, 18, or 28/);
+
+    await setInputValue(gstInputs[0], "5");
+    await setInputValue(gstInputs[1], "5");
+    await setInputValue(gstInputs[2], "12");
+    assert.ok(container.textContent.includes("₹194.50"));
+    assert.ok(container.textContent.includes("₹12.67"));
+    assert.ok(container.textContent.includes("₹207.17"));
     await act(async () => {
       createAndApproveButton.click();
       await wait(0);
@@ -301,6 +327,39 @@ test("purchase-order search debounces, finds product identifiers, and quick-adds
   } finally {
     axiosClient.get = originalGet;
   }
+});
+
+test("purchase-order editing preserves the saved GST rate and the mobile dialog stays constrained", async () => {
+  const product = {
+    _id: "product-edit",
+    name: "Editing Product",
+    sku: "EDIT-001",
+    barcode: "SM-EDIT-001",
+    costPrice: 20,
+    gstRate: 18
+  };
+  await renderPurchaseOrderForm(async () => {}, {
+    products: [product],
+    initialPo: {
+      _id: "po-edit",
+      poNumber: "PO-EDIT",
+      supplierId: "supplier-1",
+      items: [
+        {
+          productId: "product-edit",
+          quantityOrdered: 2,
+          unitCost: 20,
+          taxRate: 12
+        }
+      ]
+    }
+  });
+
+  assert.equal(container.querySelector("#poLineGstRate-0").value, "12");
+  const dialog = container.querySelector('[role="dialog"]');
+  assert.ok(dialog.className.includes("overflow-x-hidden"));
+  assert.ok(dialog.className.includes("max-sm:[&_input]:text-base!"));
+  assert.ok(dialog.className.includes("max-w-[calc(100vw-1rem)]"));
 });
 
 test("purchase-order search reports no matches, clears, and ignores cancelled stale results", async () => {
