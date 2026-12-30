@@ -13,6 +13,7 @@ import {
   describePurchaseOrderEmailFailure,
   getSafeSmtpConfiguration,
   isValidSupplierEmail,
+  logPurchaseOrderEmailDiagnostic,
   sendPurchaseOrderEmail
 } from "./purchaseOrderEmail.service.js";
 
@@ -38,12 +39,19 @@ const logPurchaseOrderEmailFailure = (
     typeof error?.name === "string" && /^[A-Za-z0-9_]{1,64}$/.test(error.name)
       ? error.name
       : "Error";
-  console.error(`[PurchaseOrderEmail] ${stage}`, {
-    purchaseOrderId: String(purchaseOrder._id),
-    poNumber: purchaseOrder.poNumber,
+  logPurchaseOrderEmailDiagnostic(stage, purchaseOrder, "failed", {
     errorName,
-    ...context,
-    ...diagnostic
+    errorCode:
+      (typeof error?.code === "string" &&
+        /^[A-Za-z0-9_]{1,32}$/.test(error.code)) ||
+      (Number.isInteger(error?.code) && error.code >= 0)
+        ? String(error.code)
+        : diagnostic.code,
+    ...(diagnostic.responseCode
+      ? { smtpResponseCode: diagnostic.responseCode }
+      : {}),
+    ...(diagnostic.command ? { smtpCommand: diagnostic.command } : {}),
+    ...context
   });
 };
 
@@ -223,7 +231,7 @@ const claimPurchaseOrderEmail = (
       $inc: { "emailDelivery.attemptCount": 1 }
     },
     { new: true }
-  ).populate("supplierId", "name companyName email");
+  );
 };
 
 const updateClaimedPurchaseOrderEmailStatus = async (
@@ -243,23 +251,37 @@ const updateClaimedPurchaseOrderEmailStatus = async (
       { $set: statusFields }
     );
   } catch (error) {
-    logPurchaseOrderEmailFailure(stage, purchaseOrder, error);
+    logPurchaseOrderEmailFailure(stage, purchaseOrder, error, {
+      finalStatus: statusFields["emailDelivery.status"],
+      statusPersisted: false
+    });
     throw error;
   }
 
   if (result.matchedCount === 0) {
-    console.warn("[PurchaseOrderEmail] Delivery claim was superseded", {
-      purchaseOrderId: String(purchaseOrder._id),
-      poNumber: purchaseOrder.poNumber,
-      attemptedStatus: statusFields["emailDelivery.status"]
-    });
+    logPurchaseOrderEmailDiagnostic(
+      "delivery_status_update",
+      purchaseOrder,
+      "superseded",
+      {
+        finalStatus: statusFields["emailDelivery.status"],
+        matchedCount: result.matchedCount,
+        statusPersisted: false
+      }
+    );
     return false;
   }
 
-  console.info("[PurchaseOrderEmail] Delivery status persisted", {
-    poNumber: purchaseOrder.poNumber,
-    status: statusFields["emailDelivery.status"]
-  });
+  logPurchaseOrderEmailDiagnostic(
+    "delivery_status_update",
+    purchaseOrder,
+    "succeeded",
+    {
+      finalStatus: statusFields["emailDelivery.status"],
+      matchedCount: result.matchedCount,
+      statusPersisted: true
+    }
+  );
   return true;
 };
 
@@ -270,7 +292,14 @@ const deliverClaimedPurchaseOrderEmail = async (
   const id = po._id;
   const supplier = po.supplierId;
 
-  if (!isValidSupplierEmail(supplier?.email)) {
+  const supplierEmailValid = isValidSupplierEmail(supplier?.email);
+  logPurchaseOrderEmailDiagnostic(
+    "supplier_email_validation",
+    po,
+    supplierEmailValid ? "succeeded" : "failed",
+    { supplierEmailValid }
+  );
+  if (!supplierEmailValid) {
     await updateClaimedPurchaseOrderEmailStatus(
       po,
       {
@@ -279,7 +308,7 @@ const deliverClaimedPurchaseOrderEmail = async (
         "emailDelivery.lastError":
           "Supplier email is missing or invalid. Update the supplier record before resending."
       },
-      "Failed to persist invalid-recipient status"
+      "delivery_status_update"
     );
     emitDashboardEvent(DASHBOARD_EVENTS.PURCHASE_ORDERS_CHANGED, id);
     return loadPopulatedPurchaseOrder(id);
@@ -289,8 +318,10 @@ const deliverClaimedPurchaseOrderEmail = async (
     await sendEmail(po, supplier);
   } catch (error) {
     const { message } = describePurchaseOrderEmailFailure(error);
-    logPurchaseOrderEmailFailure("Email send operation failed", po, error, {
-      smtpConfiguration: getSafeSmtpConfiguration()
+    logPurchaseOrderEmailFailure("email_delivery_operation", po, error, {
+      smtpConfiguration: getSafeSmtpConfiguration(),
+      finalStatus: "failed",
+      failureLayer: "delivery_aggregate"
     });
     await updateClaimedPurchaseOrderEmailStatus(
       po,
@@ -299,7 +330,7 @@ const deliverClaimedPurchaseOrderEmail = async (
         "emailDelivery.recipient": supplier.email.trim(),
         "emailDelivery.lastError": message
       },
-      "Failed to persist email send failure in MongoDB"
+      "delivery_status_update"
     );
     emitDashboardEvent(DASHBOARD_EVENTS.PURCHASE_ORDERS_CHANGED, id);
     return loadPopulatedPurchaseOrder(id);
@@ -313,7 +344,7 @@ const deliverClaimedPurchaseOrderEmail = async (
       "emailDelivery.sentAt": new Date(),
       "emailDelivery.lastError": ""
     },
-    "SMTP accepted email but MongoDB sent-status update failed"
+    "delivery_status_update"
   );
   emitDashboardEvent(DASHBOARD_EVENTS.PURCHASE_ORDERS_CHANGED, id);
   return loadPopulatedPurchaseOrder(id);
@@ -341,7 +372,8 @@ export const processPurchaseOrderEmail = async (
   {
     retryFailed = false,
     recoverStale = false,
-    sendEmail = sendPurchaseOrderEmail
+    sendEmail = sendPurchaseOrderEmail,
+    onClaimed
   } = {}
 ) => {
   const po = await claimPurchaseOrderEmail(
@@ -355,10 +387,12 @@ export const processPurchaseOrderEmail = async (
     return getUnclaimedPurchaseOrderEmailResult(id, retryFailed);
   }
 
-  console.info("[PurchaseOrderEmail] Delivery claim acquired", {
-    poNumber: po.poNumber,
-    attemptCount: po.emailDelivery.attemptCount
+  if (typeof onClaimed === "function") onClaimed(po);
+  logPurchaseOrderEmailDiagnostic("delivery_claim", po, "claimed", {
+    finalStatus: "sending",
+    deliverySource: recoverStale ? "worker" : "direct"
   });
+  await po.populate("supplierId", "name companyName email");
   emitDashboardEvent(DASHBOARD_EVENTS.PURCHASE_ORDERS_CHANGED, id);
   return deliverClaimedPurchaseOrderEmail(po, sendEmail);
 };
@@ -386,17 +420,27 @@ export const processPendingPurchaseOrderEmails = async ({
 
   const results = [];
   for (const { _id } of candidates) {
+    let claimedPurchaseOrder;
     try {
       const purchaseOrder = await processPurchaseOrderEmail(_id, {
         recoverStale: true,
-        sendEmail
+        sendEmail,
+        onClaimed: (claimed) => {
+          claimedPurchaseOrder = {
+            _id: claimed._id,
+            emailDelivery: {
+              attemptCount: claimed.emailDelivery.attemptCount
+            }
+          };
+        }
       });
       results.push(purchaseOrder?.emailDelivery?.status || "unknown");
     } catch (error) {
       logPurchaseOrderEmailFailure(
-        "Durable delivery attempt failed",
-        { _id, poNumber: "unknown" },
-        error
+        "durable_delivery_attempt",
+        claimedPurchaseOrder || { _id },
+        error,
+        { failureLayer: "worker_aggregate" }
       );
       results.push("error");
     }

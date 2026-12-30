@@ -20,7 +20,8 @@ import {
   describePurchaseOrderEmailFailure,
   getSafeSmtpConfiguration,
   isValidSupplierEmail,
-  renderPurchaseOrderEmail
+  renderPurchaseOrderEmail,
+  sendPurchaseOrderEmail
 } from "../src/services/purchaseOrderEmail.service.js";
 import { env } from "../src/config/env.js";
 import { sendEmail } from "../src/services/email.service.js";
@@ -57,6 +58,9 @@ const createPurchaseOrderRecord = (email = "orders@supplier.test") => ({
     lastAttemptAt: null,
     sentAt: null,
     lastError: ""
+  },
+  populate: async function () {
+    return this;
   }
 });
 
@@ -190,6 +194,27 @@ const withPurchaseOrderStub = async (initialRecord, callback) => {
   }
 };
 
+const withCapturedEmailLogs = async (callback) => {
+  const originals = {
+    info: console.info,
+    warn: console.warn,
+    error: console.error
+  };
+  const entries = [];
+  for (const level of Object.keys(originals)) {
+    console[level] = (message, details) => entries.push({ level, message, details });
+  }
+  try {
+    return await callback(entries);
+  } finally {
+    Object.assign(console, {
+      info: originals.info,
+      warn: originals.warn,
+      error: originals.error
+    });
+  }
+};
+
 test("purchase order email template contains complete GST, totals, dates and escaped notes", () => {
   const record = createPurchaseOrderRecord();
   record.discountAmount = 20;
@@ -317,6 +342,260 @@ test("supplier email validation and SMTP failure messages are actionable and sec
   } finally {
     Object.assign(env, originalSettings);
   }
+});
+
+test("delivery logs identify claim, validation, and final status without supplier details", async () => {
+  const record = createPurchaseOrderRecord();
+  await withPurchaseOrderStub(record, async ({ record: savedPo }) => {
+    await withCapturedEmailLogs(async (entries) => {
+      await processPurchaseOrderEmail(savedPo._id, {
+        sendEmail: async () => {}
+      });
+
+      const diagnostics = entries.map(({ details }) => details);
+      assert.deepEqual(
+        diagnostics.map(({ stage }) => stage),
+        [
+          "delivery_claim",
+          "supplier_email_validation",
+          "delivery_status_update"
+        ]
+      );
+      for (const diagnostic of diagnostics) {
+        assert.equal(diagnostic.purchaseOrderId, String(savedPo._id));
+        assert.equal(diagnostic.attemptNumber, 1);
+        assert.equal(typeof diagnostic.success, "boolean");
+      }
+      assert.equal(diagnostics[1].supplierEmailValid, true);
+      assert.equal(diagnostics[2].finalStatus, "sent");
+      assert.equal(diagnostics[2].statusPersisted, true);
+      assert.equal(diagnostics[0].deliverySource, "direct");
+      assert.doesNotMatch(JSON.stringify(entries), /orders@supplier\.test|Supplier & Sons/);
+    });
+  });
+});
+
+test("product and SMTP diagnostics include stage results and recipient counts only", async () => {
+  const record = createPurchaseOrderRecord();
+  const productId = new mongoose.Types.ObjectId();
+  record.emailDelivery.attemptCount = 4;
+  record.items[0].productId = productId;
+
+  await withPurchaseOrderStub(record, async ({ record: savedPo }) => {
+    Product.find = () => ({
+      select() {
+        return this;
+      },
+      lean: async () => [{ _id: productId, unit: "box" }]
+    });
+    await withCapturedEmailLogs(async (entries) => {
+      await sendPurchaseOrderEmail(
+        savedPo,
+        savedPo.supplierId,
+        async () => ({
+          response: "250 2.0.0 accepted",
+          command: "DATA",
+          accepted: ["orders@supplier.test"],
+          rejected: []
+        })
+      );
+
+      const diagnostics = entries.map(({ details }) => details);
+      assert.deepEqual(
+        diagnostics.map(({ stage, outcome }) => [stage, outcome]),
+        [
+          ["product_lookup", "started"],
+          ["product_lookup", "succeeded"],
+          ["smtp_send", "started"],
+          ["smtp_send", "resolved"],
+          ["smtp_recipient_acceptance", "accepted"]
+        ]
+      );
+      assert.equal(diagnostics[0].attemptNumber, 4);
+      assert.equal(diagnostics[1].productCount, 1);
+      assert.equal(diagnostics[3].success, true);
+      assert.equal(diagnostics[3].smtpResponseCode, 250);
+      assert.equal(diagnostics[3].smtpCommand, "DATA");
+      assert.equal(diagnostics[3].acceptedRecipientCount, 1);
+      assert.equal(diagnostics[3].rejectedRecipientCount, 0);
+      assert.equal(diagnostics[4].success, true);
+      assert.equal(diagnostics[4].acceptedRecipientCount, 1);
+      assert.doesNotMatch(
+        JSON.stringify(entries),
+        /orders@supplier\.test|New Purchase Order|Tea &lt;Premium&gt;/
+      );
+    });
+  });
+});
+
+test("zero or unavailable recipient counts do not change resolved delivery status", async () => {
+  const productId = new mongoose.Types.ObjectId();
+  for (const smtpInfo of [
+    { accepted: [], rejected: ["orders@supplier.test"] },
+    { response: "250 2.0.0 accepted" }
+  ]) {
+    const record = createPurchaseOrderRecord();
+    record.items[0].productId = productId;
+    await withPurchaseOrderStub(record, async ({ record: savedPo }) => {
+      Product.find = () => ({
+        select() {
+          return this;
+        },
+        lean: async () => [{ _id: productId, unit: "box" }]
+      });
+
+      await withCapturedEmailLogs(async (entries) => {
+        const result = await processPurchaseOrderEmail(savedPo._id, {
+          sendEmail: (po, supplier) =>
+            sendPurchaseOrderEmail(po, supplier, async () => smtpInfo)
+        });
+        const diagnostics = entries.map(({ details }) => details);
+        const resolution = diagnostics.find(
+          ({ stage, outcome }) =>
+            stage === "smtp_send" && outcome === "resolved"
+        );
+        const acceptance = diagnostics.find(
+          ({ stage }) => stage === "smtp_recipient_acceptance"
+        );
+
+        assert.equal(resolution.outcome, "resolved");
+        assert.equal(resolution.success, true);
+        assert.equal(result.emailDelivery.status, "sent");
+        assert.ok(acceptance);
+        assert.doesNotMatch(
+          JSON.stringify(entries),
+          /orders@supplier\.test|New Purchase Order|Tea &lt;Premium&gt;/
+        );
+        if (smtpInfo.accepted) {
+          assert.equal(acceptance.outcome, "zero_accepted");
+          assert.equal(acceptance.success, false);
+          assert.equal(acceptance.acceptedRecipientCount, 0);
+          assert.equal(acceptance.rejectedRecipientCount, 1);
+          assert.equal("acceptedRecipientCount" in resolution, true);
+        } else {
+          assert.equal(acceptance.outcome, "unavailable");
+          assert.equal(acceptance.success, null);
+          assert.equal("acceptedRecipientCount" in acceptance, false);
+          assert.equal("rejectedRecipientCount" in acceptance, false);
+          assert.equal("acceptedRecipientCount" in resolution, false);
+          assert.equal("rejectedRecipientCount" in resolution, false);
+        }
+      });
+    });
+  }
+});
+
+test("product lookup and SMTP failures emit safe stage-specific diagnostics", async () => {
+  const record = createPurchaseOrderRecord();
+  const productId = new mongoose.Types.ObjectId();
+  record.items[0].productId = productId;
+
+  await withPurchaseOrderStub(record, async ({ record: savedPo }) => {
+    Product.find = () => ({
+      select() {
+        return this;
+      },
+      lean: async () => {
+        const error = new Error("lookup failed for orders@supplier.test");
+        error.code = "ECONNRESET";
+        throw error;
+      }
+    });
+    await withCapturedEmailLogs(async (entries) => {
+      await assert.rejects(sendPurchaseOrderEmail(savedPo, savedPo.supplierId));
+      const diagnostic = entries.find(
+        ({ details }) => details.stage === "product_lookup" && details.outcome === "failed"
+      ).details;
+      assert.equal(diagnostic.stage, "product_lookup");
+      assert.equal(diagnostic.outcome, "failed");
+      assert.equal(diagnostic.success, false);
+      assert.equal(diagnostic.errorCode, "ECONNRESET");
+      assert.equal(diagnostic.attemptNumber, 0);
+      assert.doesNotMatch(JSON.stringify(entries), /orders@supplier\.test/);
+    });
+
+    Product.find = () => ({
+      select() {
+        return this;
+      },
+      lean: async () => [{ _id: productId, unit: "box" }]
+    });
+    const originalSmtpCredentials = {
+      user: env.smtpUser,
+      password: env.smtpPassword
+    };
+    env.smtpUser = "smtp-user-secret";
+    env.smtpPassword = "smtp-password-secret";
+    try {
+      await withCapturedEmailLogs(async (entries) => {
+        await assert.rejects(
+          sendPurchaseOrderEmail(savedPo, savedPo.supplierId, async () => {
+            const error = new Error(
+              "auth failed for orders@supplier.test secret-auth-token smtp-password-secret"
+            );
+            error.code = "EAUTH";
+            error.responseCode = 535;
+            error.command = "AUTH";
+            error.response =
+              "535 rejected orders@supplier.test secret-auth-token smtp-user-secret smtp-password-secret";
+            throw error;
+          })
+        );
+
+        const smtpFailure = entries.find(
+          ({ details }) =>
+            details.stage === "smtp_send" && details.outcome === "failed"
+        ).details;
+        assert.equal(smtpFailure.success, false);
+        assert.equal(smtpFailure.errorCode, "EAUTH");
+        assert.equal(smtpFailure.smtpResponseCode, 535);
+        assert.equal(smtpFailure.smtpCommand, "AUTH");
+        assert.equal(smtpFailure.failureLayer, "smtp_stage");
+        assert.doesNotMatch(
+          JSON.stringify(entries),
+          /orders@supplier\.test|secret-auth-token|smtp-user-secret|smtp-password-secret|auth failed/
+        );
+      });
+    } finally {
+      env.smtpUser = originalSmtpCredentials.user;
+      env.smtpPassword = originalSmtpCredentials.password;
+    }
+
+    await withCapturedEmailLogs(async (entries) => {
+      const result = await processPurchaseOrderEmail(savedPo._id, {
+        sendEmail: (po, supplier) =>
+          sendPurchaseOrderEmail(po, supplier, async () => {
+            const error = new Error(
+              "auth failed for orders@supplier.test secret-auth-token"
+            );
+            error.code = "EAUTH";
+            error.responseCode = 535;
+            error.command = "AUTH";
+            error.response =
+              "535 rejected orders@supplier.test secret-auth-token";
+            throw error;
+          })
+      });
+      const diagnostics = entries.map(({ details }) => details);
+      const smtpFailure = diagnostics.find(
+        ({ stage, outcome }) => stage === "smtp_send" && outcome === "failed"
+      );
+      const deliveryFailure = diagnostics.find(
+        ({ stage }) => stage === "email_delivery_operation"
+      );
+
+      assert.equal(result.emailDelivery.status, "failed");
+      assert.equal(smtpFailure.failureLayer, "smtp_stage");
+      assert.equal(deliveryFailure.failureLayer, "delivery_aggregate");
+      assert.equal(smtpFailure.attemptNumber, 1);
+      assert.equal(deliveryFailure.attemptNumber, 1);
+      assert.equal(smtpFailure.errorCode, deliveryFailure.errorCode);
+      assert.doesNotMatch(
+        JSON.stringify(entries),
+        /orders@supplier\.test|secret-auth-token|auth failed/
+      );
+    });
+  });
 });
 
 test("creating a purchase order sends its saved item details and idempotent retries do not resend", async () => {
@@ -616,9 +895,21 @@ test("a MongoDB sent-status failure is logged and a stale claim can recover", as
       });
       assert.equal(firstSweep.attemptedCount, 0);
       assert.equal(savedPo.emailDelivery.status, "sending");
-      assert.ok(loggedMessages.some(([message]) =>
-        message.includes("SMTP accepted email but MongoDB sent-status update failed")
-      ));
+      const statusFailure = loggedMessages
+        .map(([, details]) => details)
+        .find(
+          (details) =>
+            details.stage === "delivery_status_update" &&
+            details.finalStatus === "sent"
+        );
+      assert.equal(statusFailure.attemptNumber, 1);
+      assert.equal(statusFailure.success, false);
+      assert.equal(statusFailure.statusPersisted, false);
+      const workerFailure = loggedMessages
+        .map(([, details]) => details)
+        .find((details) => details.stage === "durable_delivery_attempt");
+      assert.equal(workerFailure.attemptNumber, 1);
+      assert.equal(workerFailure.failureLayer, "worker_aggregate");
 
       savedPo.emailDelivery.lastAttemptAt = new Date(Date.now() - 180_000);
       const recoverySweep = await processPendingPurchaseOrderEmails({

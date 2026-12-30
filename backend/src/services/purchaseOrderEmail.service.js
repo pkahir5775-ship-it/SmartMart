@@ -39,14 +39,156 @@ export const getSafeSmtpConfiguration = () => ({
   fromConfigured: isConfiguredValue(env.smtpFrom)
 });
 
-const sanitizeDiagnostic = (value) => {
-  let sanitized = String(value ?? "");
-  for (const secret of [env.smtpPassword, env.smtpUser]) {
-    if (secret) sanitized = sanitized.replaceAll(secret, "[redacted]");
+const SMTP_COMMANDS = new Set([
+  "AUTH",
+  "AUTH LOGIN",
+  "AUTH PLAIN",
+  "AUTH XOAUTH2",
+  "CONN",
+  "DATA",
+  "EHLO",
+  "HELO",
+  "MAIL FROM",
+  "QUIT",
+  "RCPT TO",
+  "RSET",
+  "STARTTLS"
+]);
+
+const getSafeSmtpCommand = (command) => {
+  if (typeof command !== "string") return undefined;
+  const normalized = command.trim().toUpperCase();
+  return SMTP_COMMANDS.has(normalized) ? normalized : undefined;
+};
+
+const safeErrorDetails = (error) => {
+  const { diagnostic } = describePurchaseOrderEmailFailure(error);
+  const errorName =
+    typeof error?.name === "string" && /^[A-Za-z0-9_]{1,64}$/.test(error.name)
+      ? error.name
+      : "Error";
+  const errorCode =
+    (typeof error?.code === "string" &&
+      /^[A-Za-z0-9_]{1,32}$/.test(error.code)) ||
+    (Number.isInteger(error?.code) && error.code >= 0)
+      ? String(error.code)
+      : diagnostic.code;
+
+  return {
+    errorName,
+    errorCode,
+    ...(diagnostic.responseCode
+      ? { smtpResponseCode: diagnostic.responseCode }
+      : {}),
+    ...(diagnostic.command ? { smtpCommand: diagnostic.command } : {})
+  };
+};
+
+const safeDiagnosticDetails = (details) => {
+  const safe = {};
+  const countFields = [
+    "acceptedRecipientCount",
+    "rejectedRecipientCount",
+    "productCount",
+    "requestedProductCount",
+    "matchedCount"
+  ];
+
+  for (const field of countFields) {
+    if (Number.isInteger(details[field]) && details[field] >= 0) {
+      safe[field] = details[field];
+    }
   }
-  return sanitized
-    .replace(/:\/\/[^/\s@]+:[^/\s@]+@/g, "://[redacted]@")
-    .slice(0, 200);
+
+  for (const field of ["supplierEmailValid", "statusPersisted"]) {
+    if (typeof details[field] === "boolean") safe[field] = details[field];
+  }
+
+  for (const field of ["finalStatus"]) {
+    if (["pending", "sending", "sent", "failed"].includes(details[field])) {
+      safe[field] = details[field];
+    }
+  }
+  if (
+    ["smtp_stage", "delivery_aggregate", "worker_aggregate"].includes(
+      details.failureLayer
+    )
+  ) {
+    safe.failureLayer = details.failureLayer;
+  }
+  if (["worker", "direct"].includes(details.deliverySource)) {
+    safe.deliverySource = details.deliverySource;
+  }
+
+  if (
+    Number.isInteger(details.smtpResponseCode) &&
+    details.smtpResponseCode >= 100 &&
+    details.smtpResponseCode <= 599
+  ) {
+    safe.smtpResponseCode = details.smtpResponseCode;
+  }
+  const smtpCommand = getSafeSmtpCommand(details.smtpCommand);
+  if (smtpCommand) {
+    safe.smtpCommand = smtpCommand;
+  }
+  if (
+    typeof details.errorName === "string" &&
+    /^[A-Za-z0-9_]{1,64}$/.test(details.errorName)
+  ) {
+    safe.errorName = details.errorName;
+  }
+  if (
+    typeof details.errorCode === "string" &&
+    /^[A-Za-z0-9_]{1,32}$/.test(details.errorCode)
+  ) {
+    safe.errorCode = details.errorCode;
+  }
+  if (
+    details.smtpConfiguration &&
+    typeof details.smtpConfiguration === "object"
+  ) {
+    safe.smtpConfiguration = {
+      hostConfigured: Boolean(details.smtpConfiguration.hostConfigured),
+      port: Number.isInteger(details.smtpConfiguration.port)
+        ? details.smtpConfiguration.port
+        : null,
+      secure: Boolean(details.smtpConfiguration.secure),
+      userConfigured: Boolean(details.smtpConfiguration.userConfigured),
+      passwordConfigured: Boolean(details.smtpConfiguration.passwordConfigured),
+      fromConfigured: Boolean(details.smtpConfiguration.fromConfigured)
+    };
+  }
+
+  return safe;
+};
+
+export const logPurchaseOrderEmailDiagnostic = (
+  stage,
+  purchaseOrder,
+  outcome,
+  details = {}
+) => {
+  const success =
+    ["started", "unavailable"].includes(outcome)
+      ? null
+      : ["accepted", "claimed", "resolved", "succeeded"].includes(outcome);
+  const entry = {
+    purchaseOrderId: String(purchaseOrder?._id || "unknown"),
+    attemptNumber: Number.isInteger(purchaseOrder?.emailDelivery?.attemptCount)
+      ? purchaseOrder.emailDelivery.attemptCount
+      : null,
+    stage,
+    outcome,
+    success,
+    ...safeDiagnosticDetails(details)
+  };
+  const log =
+    outcome === "failed"
+      ? console.error
+      : outcome === "superseded"
+        ? console.warn
+        : console.info;
+  log(`[PurchaseOrderEmail] ${stage}`, entry);
 };
 
 export const describePurchaseOrderEmailFailure = (error) => {
@@ -57,17 +199,11 @@ export const describePurchaseOrderEmailFailure = (error) => {
   const responseCode = Number.isInteger(Number(error?.responseCode))
     ? Number(error.responseCode)
     : null;
-  const command =
-    typeof error?.command === "string" &&
-    /^[A-Z_]{1,20}$/.test(error.command)
-      ? error.command
-      : undefined;
-  const response = sanitizeDiagnostic(error?.response);
+  const command = getSafeSmtpCommand(error?.command);
   const diagnostic = {
     code,
     ...(responseCode ? { responseCode } : {}),
-    ...(command ? { command } : {}),
-    ...(response ? { response } : {})
+    ...(command ? { command } : {})
   };
 
   if (String(error?.message || "").includes("SMTP settings are incomplete")) {
@@ -306,16 +442,49 @@ export const renderPurchaseOrderEmail = (purchaseOrder, supplier) => {
   return { subject, html, text };
 };
 
-export const sendPurchaseOrderEmail = async (purchaseOrder, supplier) => {
+export const sendPurchaseOrderEmail = async (
+  purchaseOrder,
+  supplier,
+  emailSender = sendEmail
+) => {
   const email = supplier.email.trim();
   const productIds = purchaseOrder.items
     .map((item) => item.productId?._id || item.productId)
     .filter(Boolean);
-  const products = productIds.length
-    ? await Product.find({ _id: { $in: productIds } })
-        .select("_id unit")
-        .lean()
-    : [];
+  logPurchaseOrderEmailDiagnostic(
+    "product_lookup",
+    purchaseOrder,
+    "started",
+    { requestedProductCount: productIds.length }
+  );
+  let products;
+  try {
+    products = productIds.length
+      ? await Product.find({ _id: { $in: productIds } })
+          .select("_id unit")
+          .lean()
+      : [];
+  } catch (error) {
+    logPurchaseOrderEmailDiagnostic(
+      "product_lookup",
+      purchaseOrder,
+      "failed",
+      {
+        requestedProductCount: productIds.length,
+        ...safeErrorDetails(error)
+      }
+    );
+    throw error;
+  }
+  logPurchaseOrderEmailDiagnostic(
+    "product_lookup",
+    purchaseOrder,
+    "succeeded",
+    {
+      requestedProductCount: productIds.length,
+      productCount: products.length
+    }
+  );
   const unitsByProductId = new Map(
     products.map((product) => [String(product._id), product.unit])
   );
@@ -331,9 +500,81 @@ export const sendPurchaseOrderEmail = async (purchaseOrder, supplier) => {
       )
     }))
   };
-  const message = renderPurchaseOrderEmail(purchaseOrderWithUnits, supplier);
-  await sendEmail({
-    to: email,
-    ...message
-  });
+  let message;
+  try {
+    message = renderPurchaseOrderEmail(purchaseOrderWithUnits, supplier);
+  } catch (error) {
+    logPurchaseOrderEmailDiagnostic(
+      "email_template_render",
+      purchaseOrder,
+      "failed",
+      safeErrorDetails(error)
+    );
+    throw error;
+  }
+
+  logPurchaseOrderEmailDiagnostic("smtp_send", purchaseOrder, "started");
+  try {
+    const info = await emailSender({
+      to: email,
+      ...message
+    });
+    const responseCode = Number(
+      /^\s*(\d{3})(?:\s|$)/.exec(info?.response || "")?.[1]
+    );
+    const acceptedRecipientCount = Array.isArray(info?.accepted)
+      ? info.accepted.length
+      : null;
+    const rejectedRecipientCount = Array.isArray(info?.rejected)
+      ? info.rejected.length
+      : null;
+    logPurchaseOrderEmailDiagnostic(
+      "smtp_send",
+      purchaseOrder,
+      "resolved",
+      {
+        ...(Number.isInteger(responseCode)
+          ? { smtpResponseCode: responseCode }
+          : {}),
+        ...(acceptedRecipientCount !== null
+          ? { acceptedRecipientCount }
+          : {}),
+        ...(rejectedRecipientCount !== null
+          ? { rejectedRecipientCount }
+          : {}),
+        ...(getSafeSmtpCommand(info?.command)
+          ? { smtpCommand: getSafeSmtpCommand(info.command) }
+          : {})
+      }
+    );
+    logPurchaseOrderEmailDiagnostic(
+      "smtp_recipient_acceptance",
+      purchaseOrder,
+      acceptedRecipientCount === null
+        ? "unavailable"
+        : acceptedRecipientCount > 0
+          ? "accepted"
+          : "zero_accepted",
+      {
+        ...(acceptedRecipientCount !== null
+          ? { acceptedRecipientCount }
+          : {}),
+        ...(rejectedRecipientCount !== null
+          ? { rejectedRecipientCount }
+          : {})
+      }
+    );
+  } catch (error) {
+    logPurchaseOrderEmailDiagnostic(
+      "smtp_send",
+      purchaseOrder,
+      "failed",
+      {
+        ...safeErrorDetails(error),
+        smtpConfiguration: getSafeSmtpConfiguration(),
+        failureLayer: "smtp_stage"
+      }
+    );
+    throw error;
+  }
 };
