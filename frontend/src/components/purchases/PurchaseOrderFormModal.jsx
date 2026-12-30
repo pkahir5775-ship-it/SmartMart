@@ -17,76 +17,23 @@ import {
 const PRODUCT_SEARCH_LIMIT = 8;
 const round2 = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
 
-const getInitialState = (initialPo, suppliers) => {
-  if (initialPo) {
-    return {
-      supplierId: initialPo.supplierId?._id || initialPo.supplierId || "",
-      expectedDeliveryDate: initialPo.expectedDeliveryDate
-        ? String(initialPo.expectedDeliveryDate).slice(0, 10)
-        : "",
-      notes: initialPo.notes || "",
-      items: (initialPo.items || []).map((item) => ({
-        productId: item.productId?._id || item.productId,
-        quantityOrdered: String(item.quantityOrdered),
-        unitCost: String(item.unitCost),
-        taxRate: String(item.taxRate ?? "")
-      }))
-    };
-  }
-
-  return {
-    supplierId: suppliers[0]?._id || "",
-    expectedDeliveryDate: "",
-    notes: "",
-    items: []
-  };
-};
-
-const PurchaseOrderFormBody = ({
-  onClose,
-  onSubmit,
-  suppliers,
-  products,
-  initialPo,
-  submitting,
-  submissionUncertain
+const PurchaseOrderProductSearchPanel = ({
+  disabled,
+  isOpen,
+  shouldFocus,
+  existingProductIds,
+  onAddProduct,
+  onFocusProduct
 }) => {
-  const isEditing = Boolean(initialPo);
   const reducedMotion = useReducedMotion();
-  const [form, setForm] = useState(() =>
-    getInitialState(initialPo, suppliers)
-  );
-  const [errors, setErrors] = useState("");
-  const [taxRateErrorIndex, setTaxRateErrorIndex] = useState(null);
-  const [isProductSearchOpen, setIsProductSearchOpen] = useState(!initialPo);
   const [productSearch, setProductSearch] = useState("");
   const [searchResults, setSearchResults] = useState([]);
   const [searchLoading, setSearchLoading] = useState(false);
   const [searchError, setSearchError] = useState("");
   const [searchNotice, setSearchNotice] = useState("");
-  const [searchedProducts, setSearchedProducts] = useState(() => new Map());
-  const [focusTarget, setFocusTarget] = useState(null);
-  const [highlightedProductId, setHighlightedProductId] = useState(null);
   const searchRequestRef = useRef(null);
   const productSearchInputRef = useRef(null);
-  const quantityInputRefs = useRef(new Map());
   const debouncedSearch = useDebounce(productSearch, 300).trim();
-
-  const activeSuppliers = suppliers.filter(
-    (s) => s.isActive || s._id === form.supplierId
-  );
-
-  const productMap = useMemo(() => {
-    const map = new Map(products.map((product) => [product._id, product]));
-    for (const [productId, product] of searchedProducts) {
-      map.set(productId, product);
-    }
-    return map;
-  }, [products, searchedProducts]);
-  const availableProducts = useMemo(
-    () => [...productMap.values()],
-    [productMap]
-  );
 
   useEffect(() => {
     if (!debouncedSearch) return undefined;
@@ -133,27 +80,14 @@ const PurchaseOrderFormBody = ({
   }, [debouncedSearch]);
 
   useEffect(() => {
-    if (!focusTarget) return undefined;
-
-    const input = quantityInputRefs.current.get(focusTarget.productId);
-    if (!input) return undefined;
-
-    input.scrollIntoView?.({ block: "nearest", behavior: "auto" });
-    input.focus({ preventScroll: true });
-    setHighlightedProductId(focusTarget.productId);
-    const timer = window.setTimeout(() => {
-      setHighlightedProductId((current) =>
-        current === focusTarget.productId ? null : current
-      );
-    }, 1400);
-
-    return () => window.clearTimeout(timer);
-  }, [focusTarget]);
+    if (shouldFocus) productSearchInputRef.current?.focus({ preventScroll: true });
+  }, [shouldFocus]);
 
   useEffect(() => {
-    if (!isProductSearchOpen || form.items.length === 0) return;
-    productSearchInputRef.current?.focus({ preventScroll: true });
-  }, [isProductSearchOpen, form.items.length]);
+    if (isOpen) return;
+    searchRequestRef.current?.abort();
+    searchRequestRef.current = null;
+  }, [isOpen]);
 
   const handleProductSearchChange = (event) => {
     const value = event.target.value;
@@ -176,13 +110,273 @@ const PurchaseOrderFormBody = ({
     setSearchLoading(false);
   };
 
+  const addSearchProduct = (product) => {
+    if (!product?._id) {
+      setSearchError("Unable to add this product. Please try again.");
+      return;
+    }
+
+    if (existingProductIds.has(product._id)) {
+      setSearchNotice(
+        `${product.name} is already in this purchase order. Update its quantity on the highlighted line.`
+      );
+      onFocusProduct(product._id);
+      return;
+    }
+
+    onAddProduct(product);
+  };
+
+  return (
+    <>
+      <div className="mb-3 flex min-w-0 items-start gap-3">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary-100 text-primary-700 ring-1 ring-primary-200/70">
+          <Search className="h-4.5 w-4.5" aria-hidden="true" />
+        </span>
+        <div className="min-w-0 pt-0.5">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <h3 className="text-sm font-semibold tracking-tight text-content">
+              Add products to your order
+            </h3>
+            <span className="rounded-full bg-white/80 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-primary-700 ring-1 ring-primary-100">
+              Product search
+            </span>
+          </div>
+          <p className="mt-0.5 text-xs leading-relaxed text-content-muted">
+            Find items by product name, SKU, or barcode.
+          </p>
+        </div>
+      </div>
+
+      <div className="relative z-30">
+        <Input
+          ref={productSearchInputRef}
+          id="poProductSearch"
+          label="Search products"
+          icon={Search}
+          type="search"
+          autoComplete="off"
+          placeholder="Search by name, SKU, or barcode..."
+          value={productSearch}
+          onChange={handleProductSearchChange}
+          disabled={disabled}
+          className="h-12! rounded-xl border-neutral-200 bg-white text-sm shadow-sm transition-shadow duration-200 focus:shadow-md motion-reduce:transition-none"
+          rightElement={
+            productSearch ? (
+              <button
+                type="button"
+                onClick={resetProductSearch}
+                disabled={disabled}
+                aria-label="Clear product search"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-neutral-500 transition-colors duration-150 hover:bg-neutral-100 hover:text-content focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 motion-reduce:transition-none"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            ) : null
+          }
+        />
+
+        <div
+          className="min-h-6 pt-1.5 text-xs text-content-muted"
+          aria-live="polite"
+        >
+          {searchLoading ? (
+            <span className="inline-flex items-center gap-1.5 text-primary-700">
+              <Loader2
+                className={
+                  reducedMotion
+                    ? "h-3.5 w-3.5"
+                    : "h-3.5 w-3.5 animate-spin motion-reduce:animate-none"
+                }
+              />
+              Searching products...
+            </span>
+          ) : searchError ? (
+            <span role="alert" className="text-danger-700">
+              {searchError}
+            </span>
+          ) : searchNotice ? (
+            <span>{searchNotice}</span>
+          ) : !productSearch.trim() ? (
+            <span>Search across product names, SKUs, and barcodes.</span>
+          ) : searchResults.length === 0 ? (
+            <span>No products match “{productSearch.trim()}”.</span>
+          ) : null}
+        </div>
+
+        <AnimatePresence initial={false}>
+          {searchResults.length > 0 && (
+            <motion.ul
+              key="product-search-results"
+              initial={reducedMotion ? false : { opacity: 0, y: 4 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={reducedMotion ? undefined : { opacity: 0, y: -3 }}
+              transition={{ duration: reducedMotion ? 0 : 0.14, ease: "easeOut" }}
+              className="absolute inset-x-0 top-full z-30 mt-1 max-h-[min(16rem,40dvh)] divide-y divide-neutral-100 overflow-y-auto overscroll-contain rounded-xl border border-neutral-200 bg-white shadow-lg shadow-neutral-900/5"
+              aria-label="Product search results"
+            >
+              <AnimatePresence initial={false}>
+                {searchResults.map((product, index) => {
+                  const alreadyAdded = existingProductIds.has(product._id);
+                  return (
+                    <motion.li
+                      key={product._id}
+                      initial={reducedMotion ? false : { opacity: 0, y: 3 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={reducedMotion ? undefined : { opacity: 0, y: -2 }}
+                      transition={{
+                        duration: reducedMotion ? 0 : 0.12,
+                        delay: reducedMotion ? 0 : Math.min(index * 0.015, 0.06)
+                      }}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => addSearchProduct(product)}
+                        disabled={disabled}
+                        aria-label={
+                          alreadyAdded
+                            ? `Focus existing ${product.name} purchase order line`
+                            : `Add ${product.name} to purchase order`
+                        }
+                        className="flex w-full min-w-0 items-center justify-between gap-3 px-3 py-3 text-left transition-colors duration-150 hover:bg-primary-50/70 focus-visible:bg-primary-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-500 active:bg-primary-100/70 disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transition-none sm:px-4"
+                      >
+                        <span className="min-w-0 flex-1">
+                          <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                            <span className="min-w-0 flex-1 truncate text-sm font-semibold text-content">
+                              {product.name}
+                            </span>
+                            <span
+                              className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                                alreadyAdded
+                                  ? "bg-success-50 text-success-700"
+                                  : "bg-primary-50 text-primary-700"
+                              }`}
+                            >
+                              {alreadyAdded ? "In order" : "Add"}
+                            </span>
+                          </span>
+                          <span className="mt-1.5 flex min-w-0 flex-wrap gap-x-3 gap-y-1 text-[11px] text-content-muted">
+                            <span className="max-w-full break-all">
+                              SKU: {product.sku || "—"}
+                            </span>
+                            <span className="max-w-full break-all">
+                              Barcode: {product.barcode || "—"}
+                            </span>
+                          </span>
+                          <span className="mt-1.5 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-[11px]">
+                            <span className="text-content-muted">
+                              Current stock: {product.totalStock ?? "—"}
+                            </span>
+                            <span className="font-semibold tabular-nums text-content">
+                              Purchase price:{" "}
+                              {formatCurrency(Number(product.costPrice) || 0)}
+                            </span>
+                          </span>
+                        </span>
+                      </button>
+                    </motion.li>
+                  );
+                })}
+              </AnimatePresence>
+            </motion.ul>
+          )}
+        </AnimatePresence>
+      </div>
+    </>
+  );
+};
+
+const getInitialState = (initialPo, suppliers) => {
+  if (initialPo) {
+    return {
+      supplierId: initialPo.supplierId?._id || initialPo.supplierId || "",
+      expectedDeliveryDate: initialPo.expectedDeliveryDate
+        ? String(initialPo.expectedDeliveryDate).slice(0, 10)
+        : "",
+      notes: initialPo.notes || "",
+      items: (initialPo.items || []).map((item) => ({
+        productId: item.productId?._id || item.productId,
+        quantityOrdered: String(item.quantityOrdered),
+        unitCost: String(item.unitCost),
+        taxRate: String(item.taxRate ?? "")
+      }))
+    };
+  }
+
+  return {
+    supplierId: suppliers[0]?._id || "",
+    expectedDeliveryDate: "",
+    notes: "",
+    items: []
+  };
+};
+
+const PurchaseOrderFormBody = ({
+  onClose,
+  onSubmit,
+  suppliers,
+  products,
+  initialPo,
+  submitting,
+  submissionUncertain
+}) => {
+  const isEditing = Boolean(initialPo);
+  const reducedMotion = useReducedMotion();
+  const [form, setForm] = useState(() =>
+    getInitialState(initialPo, suppliers)
+  );
+  const [errors, setErrors] = useState("");
+  const [taxRateErrorIndex, setTaxRateErrorIndex] = useState(null);
+  const [isProductSearchOpen, setIsProductSearchOpen] = useState(!initialPo);
+  const [productSearchSession, setProductSearchSession] = useState(0);
+  const [searchedProducts, setSearchedProducts] = useState(() => new Map());
+  const [focusTarget, setFocusTarget] = useState(null);
+  const [highlightedProductId, setHighlightedProductId] = useState(null);
+  const quantityInputRefs = useRef(new Map());
+
+  const activeSuppliers = suppliers.filter(
+    (s) => s.isActive || s._id === form.supplierId
+  );
+
+  const productMap = useMemo(() => {
+    const map = new Map(products.map((product) => [product._id, product]));
+    for (const [productId, product] of searchedProducts) {
+      map.set(productId, product);
+    }
+    return map;
+  }, [products, searchedProducts]);
+  const availableProducts = useMemo(
+    () => [...productMap.values()],
+    [productMap]
+  );
+
+  useEffect(() => {
+    if (!focusTarget) return undefined;
+
+    const input = quantityInputRefs.current.get(focusTarget.productId);
+    if (!input) return undefined;
+
+    input.scrollIntoView?.({
+      block: "nearest",
+      behavior: reducedMotion ? "auto" : "smooth"
+    });
+    input.focus({ preventScroll: true });
+    setHighlightedProductId(focusTarget.productId);
+    const timer = window.setTimeout(() => {
+      setHighlightedProductId((current) =>
+        current === focusTarget.productId ? null : current
+      );
+    }, 1400);
+
+    return () => window.clearTimeout(timer);
+  }, [focusTarget, reducedMotion]);
+
   const openProductSearch = () => {
-    resetProductSearch();
+    setProductSearchSession((current) => current + 1);
     setIsProductSearchOpen(true);
   };
 
   const closeProductSearch = () => {
-    resetProductSearch();
     setIsProductSearchOpen(false);
   };
 
@@ -190,24 +384,12 @@ const PurchaseOrderFormBody = ({
     setFocusTarget({ productId });
   };
 
+  const existingProductIds = useMemo(
+    () => new Set(form.items.map((item) => item.productId)),
+    [form.items]
+  );
+
   const addSearchProduct = (product) => {
-    if (!product?._id) {
-      setSearchError("Unable to add this product. Please try again.");
-      return;
-    }
-
-    const existingLine = form.items.find(
-      (item) => item.productId === product._id
-    );
-
-    if (existingLine) {
-      setSearchNotice(
-        `${product.name} is already in this purchase order. Update its quantity on the highlighted line.`
-      );
-      focusProductQuantity(product._id);
-      return;
-    }
-
     setTaxRateErrorIndex(null);
     setErrors("");
     setSearchedProducts((current) => {
@@ -227,7 +409,7 @@ const PurchaseOrderFormBody = ({
         }
       ]
     }));
-    closeProductSearch();
+    setIsProductSearchOpen(false);
     focusProductQuantity(product._id);
   };
 
@@ -409,7 +591,7 @@ const PurchaseOrderFormBody = ({
           />
         </div>
 
-        <AnimatePresence initial={false}>
+        <AnimatePresence initial={false} mode="popLayout">
           {!isEditing && (form.items.length === 0 || isProductSearchOpen) && (
             <motion.section
               key="product-search-panel"
@@ -419,161 +601,17 @@ const PurchaseOrderFormBody = ({
               transition={{ duration: reducedMotion ? 0 : 0.18, ease: "easeOut" }}
               className="relative z-20 min-w-0 overflow-visible rounded-2xl border border-primary-100 bg-gradient-to-br from-primary-50/75 via-surface to-surface p-3.5 shadow-sm sm:p-4"
             >
-              <div className="mb-3 flex min-w-0 items-start gap-3">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary-100 text-primary-700 ring-1 ring-primary-200/70">
-                  <Search className="h-4.5 w-4.5" aria-hidden="true" />
-                </span>
-                <div className="min-w-0 pt-0.5">
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                    <h3 className="text-sm font-semibold tracking-tight text-content">
-                      Add products to your order
-                    </h3>
-                    <span className="rounded-full bg-white/80 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-primary-700 ring-1 ring-primary-100">
-                      Product search
-                    </span>
-                  </div>
-                  <p className="mt-0.5 text-xs leading-relaxed text-content-muted">
-                    Find items by product name, SKU, or barcode.
-                  </p>
-                </div>
-              </div>
-
-              <Input
-                ref={productSearchInputRef}
-                id="poProductSearch"
-                label="Search products"
-                icon={Search}
-                type="search"
-                autoComplete="off"
-                placeholder="Search by name, SKU, or barcode..."
-                value={productSearch}
-                onChange={handleProductSearchChange}
-                disabled={submissionUncertain}
-                className="h-12! rounded-xl border-neutral-200 bg-white text-sm shadow-sm transition-shadow duration-200 focus:shadow-md motion-reduce:transition-none"
-                rightElement={
-                  productSearch ? (
-                    <button
-                      type="button"
-                      onClick={resetProductSearch}
-                      disabled={submissionUncertain}
-                      aria-label="Clear product search"
-                      className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-neutral-500 transition-colors duration-150 hover:bg-neutral-100 hover:text-content focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 motion-reduce:transition-none"
-                    >
-                      <X className="h-4 w-4" />
-                    </button>
-                  ) : null
+              <PurchaseOrderProductSearchPanel
+                key={productSearchSession}
+                disabled={
+                  submitting || submissionUncertain || !isProductSearchOpen
                 }
+                isOpen={isProductSearchOpen}
+                shouldFocus={form.items.length > 0 && isProductSearchOpen}
+                existingProductIds={existingProductIds}
+                onAddProduct={addSearchProduct}
+                onFocusProduct={focusProductQuantity}
               />
-
-              <div
-                className="min-h-6 pt-1.5 text-xs text-content-muted"
-                aria-live="polite"
-              >
-                {searchLoading ? (
-                  <span className="inline-flex items-center gap-1.5 text-primary-700">
-                    <Loader2
-                      className={
-                        reducedMotion
-                          ? "h-3.5 w-3.5"
-                          : "h-3.5 w-3.5 animate-spin motion-reduce:animate-none"
-                      }
-                    />
-                    Searching products...
-                  </span>
-                ) : searchError ? (
-                  <span role="alert" className="text-danger-700">
-                    {searchError}
-                  </span>
-                ) : searchNotice ? (
-                  <span>{searchNotice}</span>
-                ) : !productSearch.trim() ? (
-                  <span>Search across product names, SKUs, and barcodes.</span>
-                ) : searchResults.length === 0 ? (
-                  <span>No products match “{productSearch.trim()}”.</span>
-                ) : null}
-              </div>
-
-              <AnimatePresence initial={false}>
-                {searchResults.length > 0 && (
-                  <motion.ul
-                    key="product-search-results"
-                    initial={reducedMotion ? false : { opacity: 0, y: 5 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: reducedMotion ? 0 : -4 }}
-                    transition={{ duration: reducedMotion ? 0 : 0.18, ease: "easeOut" }}
-                    className="max-h-64 divide-y divide-neutral-100 overflow-y-auto overscroll-contain rounded-xl border border-neutral-200 bg-white shadow-lg shadow-neutral-900/5"
-                    aria-label="Product search results"
-                  >
-                    <AnimatePresence initial={false}>
-                      {searchResults.map((product, index) => {
-                        const alreadyAdded = form.items.some(
-                          (item) => item.productId === product._id
-                        );
-                        return (
-                          <motion.li
-                            key={product._id}
-                            initial={reducedMotion ? false : { opacity: 0, y: 5 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            exit={{ opacity: 0, y: reducedMotion ? 0 : -4 }}
-                            transition={{
-                              duration: reducedMotion ? 0 : 0.14,
-                              delay: reducedMotion
-                                ? 0
-                                : Math.min(index * 0.025, 0.1)
-                            }}
-                          >
-                            <button
-                              type="button"
-                              onClick={() => addSearchProduct(product)}
-                              disabled={submitting || submissionUncertain}
-                              aria-label={
-                                alreadyAdded
-                                  ? `Focus existing ${product.name} purchase order line`
-                                  : `Add ${product.name} to purchase order`
-                              }
-                              className="flex w-full min-w-0 items-center justify-between gap-3 px-3 py-3 text-left transition-colors duration-150 hover:bg-primary-50/70 focus-visible:bg-primary-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-500 active:bg-primary-100/70 disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transition-none sm:px-4"
-                            >
-                              <span className="min-w-0 flex-1">
-                                <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-                                  <span className="min-w-0 flex-1 truncate text-sm font-semibold text-content">
-                                    {product.name}
-                                  </span>
-                                  <span
-                                    className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                                      alreadyAdded
-                                        ? "bg-success-50 text-success-700"
-                                        : "bg-primary-50 text-primary-700"
-                                    }`}
-                                  >
-                                    {alreadyAdded ? "In order" : "Add"}
-                                  </span>
-                                </span>
-                                <span className="mt-1.5 flex min-w-0 flex-wrap gap-x-3 gap-y-1 text-[11px] text-content-muted">
-                                  <span className="max-w-full break-all">
-                                    SKU: {product.sku || "—"}
-                                  </span>
-                                  <span className="max-w-full break-all">
-                                    Barcode: {product.barcode || "—"}
-                                  </span>
-                                </span>
-                                <span className="mt-1.5 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-[11px]">
-                                  <span className="text-content-muted">
-                                    Current stock: {product.totalStock ?? "—"}
-                                  </span>
-                                  <span className="font-semibold tabular-nums text-content">
-                                    Purchase price:{" "}
-                                    {formatCurrency(Number(product.costPrice) || 0)}
-                                  </span>
-                                </span>
-                              </span>
-                            </button>
-                          </motion.li>
-                        );
-                      })}
-                    </AnimatePresence>
-                  </motion.ul>
-                )}
-              </AnimatePresence>
             </motion.section>
           )}
         </AnimatePresence>

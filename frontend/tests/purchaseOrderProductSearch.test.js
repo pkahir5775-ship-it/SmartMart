@@ -470,6 +470,92 @@ test("removing the last create-order product hides items and restores the search
   }
 });
 
+test("search results overlay the form and adding another product preserves edited lines", async () => {
+  const originalGet = axiosClient.get;
+  const products = [
+    {
+      _id: "product-milk",
+      name: "Organic Milk 1L",
+      sku: "MILK-001",
+      barcode: "SM000001",
+      totalStock: 24,
+      costPrice: 21.5
+    },
+    {
+      _id: "product-rice",
+      name: "Basmati Rice 5kg",
+      sku: "RICE-002",
+      barcode: "SM000002",
+      totalStock: 18,
+      costPrice: 88
+    }
+  ];
+  axiosClient.get = async (_url, config) => ({
+    data: {
+      products: products.filter((product) =>
+        [product.name, product.sku, product.barcode]
+          .join(" ")
+          .toLowerCase()
+          .includes(config.params.search.toLowerCase())
+      )
+    }
+  });
+
+  try {
+    await renderPurchaseOrderForm(async () => {}, { products });
+    let searchInput = getCurrentSearchInput();
+    await setInputValue(searchInput, "milk");
+    await waitForDebouncedSearch();
+    await act(async () => {
+      getCurrentSearchResults().querySelector("button").click();
+    });
+    await waitForSearchExit();
+
+    const quantity = container.querySelector('input[type="number"][min="1"]');
+    await setInputValue(quantity, "6");
+    const addAnotherButton = [...container.querySelectorAll("button")].find(
+      (button) => button.textContent.includes("Add Another Product")
+    );
+    await act(async () => addAnotherButton.click());
+
+    searchInput = getCurrentSearchInput();
+    await setInputValue(searchInput, "rice");
+    await waitForDebouncedSearch();
+
+    const results = getCurrentSearchResults();
+    assert.ok(results.className.includes("absolute"));
+    assert.ok(results.className.includes("inset-x-0"));
+    assert.ok(results.className.includes("top-full"));
+    assert.ok(results.className.includes("max-h-[min(16rem,40dvh)]"));
+    assert.ok(results.parentElement.className.includes("relative z-30"));
+    assert.ok(
+      container
+        .querySelector('[aria-label="Product search results"]')
+        .closest("section")
+        .className.includes("overflow-visible")
+    );
+    assert.equal(quantity.value, "6");
+    assert.match(container.textContent, /Order Items \(1\)/);
+
+    await act(async () => {
+      results.querySelector("button").click();
+    });
+    await waitForSearchExit();
+
+    assert.equal(
+      container.querySelectorAll('input[type="number"][min="1"]')[0].value,
+      "6"
+    );
+    assert.equal(
+      container.querySelectorAll('input[type="number"][min="1"]').length,
+      2
+    );
+    assert.match(container.textContent, /Order Items \(2\)/);
+  } finally {
+    axiosClient.get = originalGet;
+  }
+});
+
 test("a failed product add keeps the search open with its query", async () => {
   const originalGet = axiosClient.get;
   axiosClient.get = async () => ({
