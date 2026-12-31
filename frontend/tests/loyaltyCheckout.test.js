@@ -138,7 +138,27 @@ test("POS loyalty input sends manually entered points with the selected customer
     if (path.endsWith("/sales/checkout")) {
       submittedPayload = JSON.parse(config.data);
       return response(config, {
-        sale: { saleNumber: "SALE-LOYALTY-001", totalAmount: 113 }
+        sale: {
+          saleNumber: "SALE-LOYALTY-001",
+          totalAmount: 113,
+          saleDate: new Date().toISOString(),
+          items: [],
+          subtotal: 100,
+          taxTotal: 18,
+          taxableAmount: 100,
+          totalDiscount: 0,
+          discount: null,
+          coupon: null,
+          couponDiscountAmount: 0,
+          loyaltyRedeemedAmount: 5,
+          loyaltyRedeemedPoints: 5,
+          loyaltyEarnedPoints: 1,
+          taxBreakdown: [],
+          payments: [{ mode: "cash", amount: 113 }],
+          customerName: "Asha Sharma",
+          customerMobile: "9876543210",
+          soldBy: { name: "Cashier One" }
+        }
       });
     }
     throw new Error(`Unexpected API request: ${config.method} ${path}`);

@@ -376,7 +376,8 @@ test("successful modal checkout shows the existing sale receipt workflow", async
 
   assert.equal(checkoutRequests, 1);
   assert.match(container.textContent, /Sale SM-0001 confirmed/);
-  assert.match(container.textContent, /Print receipt/);
+  assert.match(container.textContent, /Print A4 receipt/);
+  assert.match(container.textContent, /Print thermal receipt/);
   assert.equal(usePosCartStore.getState().items.length, 0);
 });
 

@@ -4,6 +4,100 @@ import { formatDateTime } from "../../utils/formatDateTime";
 const cashierName = (sale, fallback) =>
   sale.soldBy?.name || fallback || "—";
 
+/* Print styles for both A4 and Thermal receipts */
+const PrintStyles = () => (
+  <style jsx global>{`
+    /* A4 Receipt Print Styles */
+    @media print {
+      body[data-receipt-type="a4"] .a4-receipt {
+        display: block !important;
+        visibility: visible !important;
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 100%;
+        max-width: none;
+        padding: 0;
+        margin: 0;
+      }
+
+      body[data-receipt-type="a4"] .thermal-receipt-print {
+        display: none !important;
+        visibility: hidden !important;
+      }
+
+      /* Hide everything except the active receipt */
+      body[data-receipt-type="a4"] > *:not(.a4-receipt):not(.thermal-receipt-print) {
+        display: none !important;
+      }
+
+      @page {
+        margin: 15mm;
+        size: A4;
+      }
+
+      .invoice-print {
+        box-shadow: none;
+        border: none;
+        border-radius: 0;
+        padding: 0;
+        max-width: none;
+      }
+    }
+
+    /* Thermal Receipt Print Styles (80mm) */
+    @media print {
+      body[data-receipt-type="thermal"] .thermal-receipt-print {
+        display: block !important;
+        visibility: visible !important;
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 80mm;
+        max-width: 80mm;
+        padding: 0;
+        margin: 0;
+      }
+
+      body[data-receipt-type="thermal"] .a4-receipt {
+        display: none !important;
+        visibility: hidden !important;
+      }
+
+      body[data-receipt-type="thermal"] > *:not(.thermal-receipt-print):not(.a4-receipt) {
+        display: none !important;
+      }
+
+      @page {
+        margin: 0;
+        size: 80mm auto;
+      }
+
+      .thermal-receipt {
+        width: 80mm;
+        max-width: 80mm;
+        font-size: 10px;
+        line-height: 1.3;
+      }
+    }
+
+    /* Screen styles - hide both print sources by default */
+    @media screen {
+      .receipt-print-source {
+        display: none !important;
+        visibility: hidden !important;
+        position: absolute;
+        left: -9999px;
+        top: -9999px;
+        height: 0;
+        width: 0;
+        overflow: hidden;
+        pointer-events: none;
+      }
+    }
+  `}</style>
+);
+
 const TaxDetails = ({ entries }) => {
   if (!Array.isArray(entries) || entries.length === 0) {
     return <p className="text-sm text-content-muted">Tax breakdown unavailable.</p>;
@@ -63,7 +157,9 @@ export const SaleReceipt = ({ sale, cashier }) => {
   const quantity = items.reduce((total, item) => total + item.quantity, 0);
 
   return (
-    <article
+    <>
+      <PrintStyles />
+      <article
       className="invoice-print mx-auto w-full max-w-4xl rounded-card border border-outline bg-surface p-4 text-content shadow-card sm:p-8"
       aria-label={`Receipt for sale ${sale.saleNumber}`}
     >
@@ -284,5 +380,6 @@ export const SaleReceipt = ({ sale, cashier }) => {
         Thank you for shopping with us!
       </footer>
     </article>
+    </>
   );
 };

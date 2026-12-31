@@ -1,7 +1,8 @@
 import { Link } from "react-router-dom";
-import { CheckCircle2, Eye, Plus, Printer } from "lucide-react";
+import { CheckCircle2, Eye, Plus, Printer, ReceiptText } from "lucide-react";
 import { Button } from "../common/Button";
 import { SaleReceipt } from "../sales/SaleReceipt";
+import { ThermalReceipt } from "../sales/ThermalReceipt";
 import { formatCurrency } from "../../utils/formatCurrency";
 import { formatDateTime } from "../../utils/formatDateTime";
 
@@ -68,6 +69,16 @@ export const SaleConfirmation = ({ sale, cashier, onStartNewSale }) => {
         ? " (fixed)"
         : "";
 
+  const handlePrintReceipt = (type = "a4") => {
+    // Set the receipt type on the body for CSS to pick up
+    document.body.setAttribute("data-receipt-type", type);
+    window.print();
+    // Reset after print dialog closes
+    setTimeout(() => {
+      document.body.removeAttribute("data-receipt-type");
+    }, 1000);
+  };
+
   return (
     <>
     <section
@@ -112,9 +123,13 @@ export const SaleConfirmation = ({ sale, cashier, onStartNewSale }) => {
               View receipt
             </Link>
           )}
-          <Button variant="outline" onClick={() => window.print()}>
+          <Button variant="outline" onClick={() => handlePrintReceipt("a4")}>
             <Printer className="h-4 w-4" />
-            Print receipt
+            Print A4 receipt
+          </Button>
+          <Button variant="outline" onClick={() => handlePrintReceipt("thermal")}>
+            <ReceiptText className="h-4 w-4" />
+            Print thermal receipt
           </Button>
           <Button onClick={onStartNewSale}>
             <Plus className="h-4 w-4" />
@@ -256,8 +271,22 @@ export const SaleConfirmation = ({ sale, cashier, onStartNewSale }) => {
         </aside>
       </div>
     </section>
-    <div className="receipt-print-source" aria-hidden="true">
+    {/* A4 Receipt - shown during print when data-receipt-type is "a4" */}
+    <div
+      className="receipt-print-source a4-receipt"
+      aria-hidden="true"
+      data-receipt-type="a4"
+    >
       <SaleReceipt sale={sale} cashier={cashier} />
+    </div>
+
+    {/* Thermal Receipt - shown during print when data-receipt-type is "thermal" */}
+    <div
+      className="receipt-print-source thermal-receipt-print"
+      aria-hidden="true"
+      data-receipt-type="thermal"
+    >
+      <ThermalReceipt sale={sale} cashier={cashier} width="80mm" showQR={true} />
     </div>
     </>
   );
