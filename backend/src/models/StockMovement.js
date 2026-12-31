@@ -88,4 +88,7 @@ stockMovementSchema.index({ productId: 1, createdAt: -1 });
 stockMovementSchema.index({ movementType: 1, createdAt: -1 });
 stockMovementSchema.index({ createdAt: -1 });
 
+// Compound index for product history pagination
+stockMovementSchema.index({ productId: 1, createdAt: -1, _id: -1 });
+
 export const StockMovement = mongoose.model("StockMovement", stockMovementSchema);

@@ -687,7 +687,7 @@ export const POSPage = () => {
               />
 
               {/* Scanner: takes all spare width so it is always the main target */}
-              <div className="min-w-0 flex-1 basis-[calc(100%-3.25rem)] lg:min-w-[18rem] lg:basis-0">
+              <div className="min-w-0 flex-1 lg:min-w-[18rem]">
                 <BarcodeScannerInput
                   onScan={handleScan}
                   disabled={scannerDisabled}
@@ -696,24 +696,24 @@ export const POSPage = () => {
               </div>
 
               {/* Quick actions */}
-              <div className="flex w-full shrink-0 flex-wrap items-center gap-1.5 sm:flex-nowrap sm:gap-2 lg:w-auto lg:basis-auto">
+              <div className="flex flex-wrap items-center gap-1.5 sm:flex-nowrap sm:gap-2 lg:w-auto">
                 {!scannerDisabled && (
                   <CameraBarcodeScanner onScan={handleScan} compact />
                 )}
 
                 <motion.div
                   {...(reducedMotion ? {} : pressMotion(cartActionsDisabled))}
-                  className="inline-flex min-w-0 flex-1 sm:flex-none"
+                  className="inline-flex min-w-0 sm:flex-none"
                 >
                   <Button
                     size="sm"
                     onClick={handleOpenFindProducts}
                     disabled={cartActionsDisabled}
                     aria-label="Find products"
-                    className="h-10 w-full shrink-0 gap-1.5 px-2.5 text-xs sm:w-auto sm:gap-2 sm:px-4"
+                    className="h-10 shrink-0 gap-1.5 px-3 text-xs sm:gap-2 sm:px-4"
                   >
                     <Search className="h-4 w-4" aria-hidden="true" />
-                    <span className="truncate">Find Products</span>
+                    <span className="hidden sm:inline truncate">Find Products</span>
                   </Button>
                 </motion.div>
 
@@ -727,7 +727,7 @@ export const POSPage = () => {
                     onClick={handleOpenHeldBills}
                     disabled={!cartOwnerMatches || holdingBill}
                     aria-label={`Held Bills ${heldBillsForOwner.length}`}
-                    className={`h-10 shrink-0 gap-2 px-2.5 sm:px-3.5 ${
+                    className={`h-10 shrink-0 gap-2 px-3 sm:px-3.5 ${
                       heldBillsForOwner.length > 0
                         ? "border-primary-200 bg-primary-50/50 hover:bg-primary-50"
                         : "border-outline bg-surface hover:bg-neutral-50"
@@ -760,12 +760,12 @@ export const POSPage = () => {
                   initial={reducedMotion ? false : { scale: 1.08 }}
                   animate={{ scale: 1 }}
                   transition={{ duration: reducedMotion ? 0 : 0.18, ease: "easeOut" }}
-                  className="inline-flex h-10 shrink-0 items-center rounded-control border border-outline bg-surface-muted px-1"
+                  className="inline-flex h-10 shrink-0 items-center rounded-control border border-outline bg-surface-muted px-2"
                 >
                   <Badge tone="info">
                     <ShoppingCart className="h-3.5 w-3.5" />
                     {cartCount}
-                    <span className="sr-only sm:not-sr-only"> in cart</span>
+                    <span className="hidden sm:inline"> in cart</span>
                   </Badge>
                 </motion.div>
               </div>

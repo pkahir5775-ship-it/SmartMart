@@ -485,7 +485,7 @@ export const AppLayout = () => {
                   animate={{ opacity: 1, x: 0 }}
                   transition={{ duration: reducedMotion ? 0 : 0.16, ease: "easeOut" }}
                   aria-current="page"
-                  className="max-w-[min(36vw,380px)] truncate rounded-lg bg-primary-50/90 px-2.5 py-1 text-[13px] font-semibold text-primary-700 ring-1 ring-inset ring-primary-200/60"
+                  className="max-w-[min(40vw,320px)] min-w-[120px] truncate rounded-lg bg-primary-50/90 px-2.5 py-1 text-[13px] font-semibold text-primary-700 ring-1 ring-inset ring-primary-200/60"
                 >
                   {pageTitle}
                 </motion.span>
@@ -493,7 +493,7 @@ export const AppLayout = () => {
             </div>
 
             <div className="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
-              <span className="hidden items-center gap-1.5 rounded-lg border border-outline/80 bg-surface-muted/80 px-2.5 py-1.5 text-xs font-medium text-neutral-600 xl:inline-flex">
+              <span className="hidden items-center gap-1.5 rounded-lg border border-outline/80 bg-surface-muted/80 px-2.5 py-1.5 text-xs font-medium text-neutral-600 lg:inline-flex">
                 <span className="h-1.5 w-1.5 rounded-full bg-success-600" aria-hidden="true" />
                 {todayLabel}
               </span>

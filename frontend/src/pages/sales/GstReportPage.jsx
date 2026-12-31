@@ -287,8 +287,9 @@ export const GstReportPage = () => {
     setExportError("");
     setExportingExcel(true);
     try {
-      const { createGstReportWorkbook } =
-        await import("../../utils/gstReportExcel.js");
+      const { createGstReportWorkbook } = await import(
+        "../../utils/gstReportExcel.js"
+      );
       const buffer = await createGstReportWorkbook(report, {
         ...range,
         gstRate,

@@ -1065,11 +1065,11 @@ export const PurchasesPage = () => {
                               </div>
 
                               <div className="mt-auto pt-4">
-                                <div className="flex flex-wrap gap-2 border-t border-neutral-100 pt-3">
+                                <div className="grid grid-cols-2 gap-2 border-t border-neutral-100 pt-3">
                                   <Button
                                     variant="outline"
                                     size="sm"
-                                    className="flex-1"
+                                    className="w-full"
                                     onClick={() => setDetailPoId(po._id)}
                                   >
                                     Details
@@ -1079,7 +1079,7 @@ export const PurchasesPage = () => {
                                     <Button
                                       variant="outline"
                                       size="sm"
-                                      className="flex-1"
+                                      className="w-full"
                                       onClick={() =>
                                         setConfirmAction({
                                           type: "approve",
@@ -1094,7 +1094,7 @@ export const PurchasesPage = () => {
                                   {canReceive && (
                                     <Button
                                       size="sm"
-                                      className="flex-1"
+                                      className="w-full"
                                       onClick={() => setReceivePo(po)}
                                     >
                                       Receive Goods

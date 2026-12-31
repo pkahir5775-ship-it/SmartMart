@@ -95,4 +95,7 @@ const supplierSchema = new mongoose.Schema(
 supplierSchema.index({ name: 1 });
 supplierSchema.index({ isActive: 1, city: 1 });
 
+// Compound index for search queries (name + companyName)
+supplierSchema.index({ name: "text", companyName: "text" });
+
 export const Supplier = mongoose.model("Supplier", supplierSchema);

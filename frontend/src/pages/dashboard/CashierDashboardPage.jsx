@@ -46,10 +46,10 @@ const formatBannerDate = () =>
   }).format(new Date());
 
 const ICON_TONES = {
-  primary: "bg-gradient-to-br from-primary-50 to-indigo-100/80 text-primary-700 ring-1 ring-inset ring-primary-200/70",
-  success: "bg-gradient-to-br from-success-50 to-emerald-100/80 text-success-700 ring-1 ring-inset ring-success-200/70",
-  warning: "bg-gradient-to-br from-warning-50 to-amber-100/80 text-warning-700 ring-1 ring-inset ring-warning-200/70",
-  neutral: "bg-gradient-to-br from-neutral-100 to-slate-100 text-neutral-700 ring-1 ring-inset ring-neutral-200/80"
+  primary: "bg-gradient-to-br from-primary-50 to-primary-200/80 text-primary-700 ring-1 ring-inset ring-primary-200/70",
+  success: "bg-gradient-to-br from-success-50 to-success-200/80 text-success-700 ring-1 ring-inset ring-success-200/70",
+  warning: "bg-gradient-to-br from-warning-50 to-warning-200/80 text-warning-700 ring-1 ring-inset ring-warning-200/70",
+  neutral: "bg-gradient-to-br from-neutral-100 to-neutral-200 text-neutral-700 ring-1 ring-inset ring-neutral-200/80"
 };
 
 const COUNTER_SHORTCUTS = [

@@ -332,7 +332,7 @@ export const PosCartPanel = ({
       <section className="flex h-full min-h-[26rem] flex-col overflow-hidden rounded-card border border-outline bg-surface shadow-card">
         <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-outline bg-surface px-4 py-3">
           <div className="flex min-w-0 items-center gap-2.5">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-primary-50 to-indigo-100/80 text-primary-700 ring-1 ring-inset ring-primary-200/70">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-primary-50 to-primary-200/80 text-primary-700 ring-1 ring-inset ring-primary-200/70">
               <ShoppingCart className="h-4.5 w-4.5" aria-hidden="true" />
             </span>
             <div className="min-w-0">

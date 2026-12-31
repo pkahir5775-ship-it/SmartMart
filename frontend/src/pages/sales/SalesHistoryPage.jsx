@@ -277,16 +277,20 @@ export const SalesHistoryPage = () => {
             </div>
 
             {/* Tablet & desktop: always-visible filter bar */}
-            <div className="hidden grid-cols-2 items-end gap-3 rounded-card border border-outline bg-surface p-4 shadow-card sm:grid lg:grid-cols-[minmax(220px,1.4fr)_minmax(150px,1fr)_minmax(150px,1fr)_auto]">
+            <div className="hidden grid-cols-2 items-end gap-3 rounded-card border border-outline bg-surface p-4 shadow-card sm:grid lg:grid-cols-[minmax(200px,1.4fr)_minmax(140px,1fr)_minmax(140px,1fr)_auto]">
               <div className="col-span-2 lg:col-span-1">
                 <span className="mb-1.5 block text-xs font-medium text-neutral-700">
                   Search sale number
                 </span>
                 {searchField}
               </div>
-              {dateFromField}
-              {dateToField}
-              <div className="col-span-2 lg:col-span-1">
+              <div className="min-w-0">
+                {dateFromField}
+              </div>
+              <div className="min-w-0">
+                {dateToField}
+              </div>
+              <div className="col-span-2 lg:col-span-1 min-w-0">
                 <Button
                   variant="outline"
                   onClick={clearFilters}

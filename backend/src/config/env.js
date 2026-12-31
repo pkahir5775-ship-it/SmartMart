@@ -39,6 +39,7 @@ const envSchema = z.object({
     })
     .default("http://localhost:5173"),
   MONGODB_URI: z.string().default(""),
+  MONGODB_MAX_POOL_SIZE: z.coerce.number().int().min(4).max(100).default("20"),
   JWT_SECRET: z.string().default(""),
   JWT_EXPIRES_IN: z.string().min(1).default("1d"),
   JWT_REFRESH_SECRET: z.string().default(""),
@@ -81,6 +82,7 @@ export const env = {
   clientUrl: rawEnv.CLIENT_URL,
   trustProxy: Number(rawEnv.TRUST_PROXY),
   mongodbUri: rawEnv.MONGODB_URI.trim(),
+  mongodbMaxPoolSize: rawEnv.MONGODB_MAX_POOL_SIZE,
   jwtSecret: rawEnv.JWT_SECRET.trim(),
   jwtExpiresIn: rawEnv.JWT_EXPIRES_IN,
   jwtRefreshSecret: rawEnv.JWT_REFRESH_SECRET.trim(),

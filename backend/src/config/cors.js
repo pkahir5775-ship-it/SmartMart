@@ -57,4 +57,6 @@ export const corsOptions = {
   credentials: true,
   methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
   allowedHeaders: ["Content-Type", "Authorization", "Idempotency-Key"],
+  // Cache preflight requests for 24 hours
+  maxAge: 86400,
 };

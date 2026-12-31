@@ -24,7 +24,7 @@ import {
 import { PageTransition } from "../../components/motion/PageTransition";
 import { PageHeader } from "../../components/common/PageHeader";
 import { Badge } from "../../components/common/Badge";
-import { SalesTrendChart } from "../../components/analytics/SalesTrendChart";
+import { LazySalesTrendChart } from "../../components/analytics/LazySalesTrendChart";
 import { DashboardStatCard } from "../../components/dashboard/DashboardStatCard";
 import {
   NearExpiryCard,
@@ -297,10 +297,10 @@ export const AdminDashboardPage = () => {
                 <Link
                   key={to}
                   to={to}
-                  className="group inline-flex min-h-9 shrink-0 items-center gap-2 rounded-xl border border-outline bg-surface/90 px-3 py-1.5 text-xs font-semibold text-neutral-700 shadow-xs transition-all hover:-translate-y-px hover:border-primary-200 hover:bg-primary-50/70 hover:text-primary-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+                  className="group inline-flex min-h-9 shrink-0 items-center gap-2 rounded-xl border border-outline bg-surface/90 px-3 py-1.5 text-xs font-semibold text-neutral-700 shadow-xs transition-all hover:-translate-y-px hover:border-primary-200 hover:bg-primary-50/70 hover:text-primary-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 whitespace-nowrap"
                 >
-                  <Icon className="h-3.5 w-3.5 text-primary-600 transition-transform group-hover:scale-110" aria-hidden="true" />
-                  {label}
+                  <Icon className="h-3.5 w-3.5 text-primary-600 transition-transform group-hover:scale-110 shrink-0" aria-hidden="true" />
+                  <span className="truncate max-w-[120px] sm:max-w-none">{label}</span>
                 </Link>
               ))}
             </div>
@@ -355,7 +355,7 @@ export const AdminDashboardPage = () => {
               ) : salesResult.loading ? (
                 <div className="sm-shimmer h-[22rem] rounded-card border border-outline shadow-card" />
               ) : (
-                <SalesTrendChart
+                <LazySalesTrendChart
                   data={salesResult.trends}
                   granularity="daily"
                   title="Daily net sales overview"

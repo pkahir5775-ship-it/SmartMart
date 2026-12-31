@@ -403,7 +403,7 @@ export const InventoryPage = () => {
               value={String(overview.totalProducts)}
               subtitle="active catalog SKUs"
               icon={Package}
-              accent="indigo"
+              tone="success"
               delay={0}
             />
             <DashboardStatCard
@@ -411,7 +411,7 @@ export const InventoryPage = () => {
               value={String(overview.totalStockUnits)}
               subtitle="across all batches"
               icon={Layers}
-              accent="emerald"
+              tone="primary"
               delay={0.04}
             />
             <DashboardStatCard
@@ -419,7 +419,7 @@ export const InventoryPage = () => {
               value={String(overview.lowStockCount)}
               subtitle="at or below threshold"
               icon={AlertTriangle}
-              accent="amber"
+              tone="warning"
               delay={0.08}
             />
             <DashboardStatCard
@@ -427,7 +427,7 @@ export const InventoryPage = () => {
               value={String(overview.outOfStockCount)}
               subtitle="zero stock remaining"
               icon={PackageX}
-              accent="violet"
+              tone="danger"
               delay={0.12}
             />
           </section>
@@ -959,18 +959,18 @@ export const InventoryPage = () => {
                             </div>
 
                             <div className="mt-auto pt-4">
-                              <div className="flex gap-2 border-t border-neutral-100 pt-3">
+                              <div className="grid grid-cols-2 gap-2 border-t border-neutral-100 pt-3">
                                 <Button
                                   variant="outline"
                                   size="sm"
-                                  className="flex-1"
+                                  className="w-full"
                                   onClick={() => setDetailProductId(item._id)}
                                 >
                                   Details
                                 </Button>
                                 <Button
                                   size="sm"
-                                  className="flex-1"
+                                  className="w-full"
                                   onClick={() => setAdjustTarget(item)}
                                 >
                                   Adjust Stock

@@ -78,7 +78,8 @@ import {
   getIndiaFiscalYearStart,
   getIndiaTodayDate,
 } from "../../utils/indiaBusinessDate";
-import { createProfitLossWorkbook } from "../../utils/profitLossExcel";
+// Lazy-loaded on demand
+// import { createProfitLossWorkbook } from "../../utils/profitLossExcel";
 import "./ProfitLossPage.css";
 
 const EXPENSE_CATEGORIES = [
@@ -1449,6 +1450,7 @@ export const ProfitLossPage = () => {
     setExporting("excel");
     setExportError("");
     try {
+      const { createProfitLossWorkbook } = await import("../../utils/profitLossExcel.js");
       const workbook = createProfitLossWorkbook(report);
       const buffer = await workbook.xlsx.writeBuffer();
       downloadBlob(

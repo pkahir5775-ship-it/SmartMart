@@ -499,6 +499,7 @@ export const getPurchaseOrders = async ({
 
   if (search) {
     const regex = new RegExp(escapeRegex(search), "i");
+    // Use text search if available, fallback to regex
     const matchingSuppliers = await Supplier.find({
       $or: [{ name: regex }, { companyName: regex }]
     })

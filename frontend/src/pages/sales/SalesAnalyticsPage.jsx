@@ -27,8 +27,8 @@ import {
   X,
 } from "lucide-react";
 import { getSalesAnalyticsTrends, getSalesReport } from "../../api/sales.api";
-import { CategorySalesChart } from "../../components/analytics/CategorySalesChart";
-import { SalesTrendChart } from "../../components/analytics/SalesTrendChart";
+import { LazyCategorySalesChart } from "../../components/analytics/LazyCategorySalesChart";
+import { LazySalesTrendChart } from "../../components/analytics/LazySalesTrendChart";
 import { Badge } from "../../components/common/Badge";
 import { Button } from "../../components/common/Button";
 import { EmptyState } from "../../components/common/EmptyState";
@@ -699,6 +699,61 @@ export const SalesAnalyticsPage = () => {
               )}
             </div>
 
+            {/* Mobile Filter Bar (phones only) */}
+            <div className="sm:hidden px-4 py-3 space-y-3 border-t border-outline bg-surface-muted/70">
+              <div className="grid grid-cols-2 gap-3">
+                <DateField
+                  label="From date"
+                  value={range.dateFrom}
+                  onChange={(value) => updateRange("dateFrom", value)}
+                />
+                <DateField
+                  label="To date"
+                  value={range.dateTo}
+                  onChange={(value) => updateRange("dateTo", value)}
+                />
+              </div>
+              {!reportsMode && (
+                <div className="min-w-0">
+                  <IntervalControl
+                    value={granularity}
+                    onChange={setGranularity}
+                    layoutId="analytics-interval-indicator-mobile"
+                  />
+                </div>
+              )}
+              <div className="flex flex-wrap gap-2 pt-1">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={clearFilters}
+                  className={buttonMotion}
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  Clear
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setFilterSheetOpen(true)}
+                  aria-haspopup="dialog"
+                  aria-expanded={filterSheetOpen}
+                  className={buttonMotion}
+                >
+                  <SlidersHorizontal className="h-3.5 w-3.5" />
+                  Filters
+                  {activeFilterCount > 0 && (
+                    <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-primary-600 px-1.5 text-[11px] font-semibold text-white">
+                      {activeFilterCount}
+                      <span className="sr-only"> active</span>
+                    </span>
+                  )}
+                </Button>
+              </div>
+            </div>
+
             <p className="border-t border-outline bg-surface-muted/70 px-4 py-2.5 text-xs leading-relaxed text-content-muted sm:px-5">
               All amounts are based on completed MongoDB sales and the selected
               sale-date range.{" "}
@@ -809,7 +864,7 @@ export const SalesAnalyticsPage = () => {
                   {...revealMotion(0.12, shouldReduceMotion)}
                   className="min-w-0"
                 >
-                  <SalesTrendChart
+                  <LazySalesTrendChart
                     data={trends}
                     granularity={granularity}
                     loading={trendsLoading}
@@ -822,7 +877,7 @@ export const SalesAnalyticsPage = () => {
                   {...revealMotion(0.18, shouldReduceMotion)}
                   className="min-w-0"
                 >
-                  <CategorySalesChart data={categories} />
+                  <LazyCategorySalesChart data={categories} />
                 </motion.div>
               </section>
 
@@ -856,57 +911,101 @@ export const SalesAnalyticsPage = () => {
                         No product sales in this date range.
                       </div>
                     ) : (
-                      <div className="sm-table-wrap rounded-none border-0 shadow-none">
-                        <table className="sm-table">
-                          <thead>
-                            <tr>
-                              <th className="w-16">Rank</th>
-                              <th>Product</th>
-                              <th className="text-right">Units</th>
-                              <th className="text-right">Revenue</th>
-                            </tr>
-                          </thead>
+                      <>
+                        {/* Desktop Table */}
+                        <div className="hidden lg:block sm-table-wrap rounded-none border-0 shadow-none">
+                          <table className="sm-table">
+                            <thead>
+                              <tr>
+                                <th className="w-16">Rank</th>
+                                <th>Product</th>
+                                <th className="text-right">Units</th>
+                                <th className="text-right">Revenue</th>
+                              </tr>
+                            </thead>
 
-                          <tbody>
-                            {report.topProducts.map((product, index) => (
-                              <motion.tr
-                                key={`${product.productId || product.sku}-${index}`}
-                                {...rowMotion(index, shouldReduceMotion)}
-                              >
-                                <td>
-                                  <span
-                                    className={`inline-flex h-7 min-w-[2rem] items-center justify-center rounded-lg px-2 text-xs font-semibold tabular-nums ${
-                                      index < 3
-                                        ? "bg-primary-600 text-white"
-                                        : "bg-surface-muted text-content-muted"
-                                    }`}
-                                  >
-                                    #{index + 1}
-                                  </span>
-                                </td>
+                            <tbody>
+                              {report.topProducts.map((product, index) => (
+                                <motion.tr
+                                  key={`${product.productId || product.sku}-${index}`}
+                                  {...rowMotion(index, shouldReduceMotion)}
+                                >
+                                  <td>
+                                    <span
+                                      className={`inline-flex h-7 min-w-[2rem] items-center justify-center rounded-lg px-2 text-xs font-semibold tabular-nums ${
+                                        index < 3
+                                          ? "bg-primary-600 text-white"
+                                          : "bg-surface-muted text-content-muted"
+                                      }`}
+                                    >
+                                      #{index + 1}
+                                    </span>
+                                  </td>
 
-                                <td className="min-w-0">
-                                  <p className="font-semibold break-words text-content">
-                                    {product.productName}
-                                  </p>
+                                  <td className="min-w-0">
+                                    <p className="font-semibold break-words text-content">
+                                      {product.productName}
+                                    </p>
 
-                                  <p className="mt-0.5 font-mono text-[11px] break-all text-content-muted">
+                                    <p className="mt-0.5 font-mono text-[11px] break-all text-content-muted">
+                                      SKU {product.sku}
+                                    </p>
+                                  </td>
+
+                                  <td className="text-right font-medium text-content tabular-nums">
+                                    {product.unitsSold}
+                                  </td>
+
+                                  <td className="text-right font-semibold whitespace-nowrap text-content tabular-nums">
+                                    {formatCurrency(product.revenue)}
+                                  </td>
+                                </motion.tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+
+                        {/* Mobile & Tablet Cards */}
+                        <div className="lg:hidden grid grid-cols-1 gap-3">
+                          {report.topProducts.map((product, index) => (
+                            <motion.div
+                              key={`${product.productId || product.sku}-${index}`}
+                              {...rowMotion(index, shouldReduceMotion)}
+                              className="rounded-card border border-outline bg-surface p-3 shadow-card"
+                            >
+                              <div className="flex items-start justify-between gap-3">
+                                <div className="min-w-0 flex-1">
+                                  <div className="flex items-center gap-2">
+                                    <span
+                                      className={`inline-flex h-7 min-w-[2rem] shrink-0 items-center justify-center rounded-lg px-2 text-xs font-semibold tabular-nums ${
+                                        index < 3
+                                          ? "bg-primary-600 text-white"
+                                          : "bg-surface-muted text-content-muted"
+                                      }`}
+                                    >
+                                      #{index + 1}
+                                    </span>
+                                    <p className="font-semibold break-words text-content leading-tight">
+                                      {product.productName}
+                                    </p>
+                                  </div>
+                                  <p className="mt-1 font-mono text-[11px] break-all text-content-muted">
                                     SKU {product.sku}
                                   </p>
-                                </td>
-
-                                <td className="text-right font-medium text-content tabular-nums">
-                                  {product.unitsSold}
-                                </td>
-
-                                <td className="text-right font-semibold whitespace-nowrap text-content tabular-nums">
-                                  {formatCurrency(product.revenue)}
-                                </td>
-                              </motion.tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
+                                </div>
+                                <div className="shrink-0 text-right">
+                                  <p className="font-medium text-content tabular-nums">
+                                    {product.unitsSold} units
+                                  </p>
+                                  <p className="mt-0.5 font-semibold text-content tabular-nums">
+                                    {formatCurrency(product.revenue)}
+                                  </p>
+                                </div>
+                              </div>
+                            </motion.div>
+                          ))}
+                        </div>
+                      </>
                     )}
                   </motion.div>
 
@@ -931,38 +1030,68 @@ export const SalesAnalyticsPage = () => {
                         No category sales in this date range.
                       </div>
                     ) : (
-                      <div className="sm-table-wrap rounded-none border-0 shadow-none">
-                        <table className="sm-table">
-                          <thead>
-                            <tr>
-                              <th>Category</th>
-                              <th className="text-right">Units</th>
-                              <th className="text-right">Revenue</th>
-                            </tr>
-                          </thead>
+                      <>
+                        {/* Desktop Table */}
+                        <div className="hidden lg:block sm-table-wrap rounded-none border-0 shadow-none">
+                          <table className="sm-table">
+                            <thead>
+                              <tr>
+                                <th>Category</th>
+                                <th className="text-right">Units</th>
+                                <th className="text-right">Revenue</th>
+                              </tr>
+                            </thead>
 
-                          <tbody>
-                            {report.categories.map((category, index) => (
-                              <motion.tr
-                                key={`${category.categoryId || category.categoryName}-${index}`}
-                                {...rowMotion(index, shouldReduceMotion)}
-                              >
-                                <td className="font-semibold break-words text-content">
-                                  {category.categoryName}
-                                </td>
+                            <tbody>
+                              {report.categories.map((category, index) => (
+                                <motion.tr
+                                  key={`${category.categoryId || category.categoryName}-${index}`}
+                                  {...rowMotion(index, shouldReduceMotion)}
+                                >
+                                  <td className="font-semibold break-words text-content">
+                                    {category.categoryName}
+                                  </td>
 
-                                <td className="text-right font-medium text-content tabular-nums">
-                                  {category.productsSold}
-                                </td>
+                                  <td className="text-right font-medium text-content tabular-nums">
+                                    {category.productsSold}
+                                  </td>
 
-                                <td className="text-right font-semibold whitespace-nowrap text-content tabular-nums">
-                                  {formatCurrency(category.revenue)}
-                                </td>
-                              </motion.tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
+                                  <td className="text-right font-semibold whitespace-nowrap text-content tabular-nums">
+                                    {formatCurrency(category.revenue)}
+                                  </td>
+                                </motion.tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+
+                        {/* Mobile & Tablet Cards */}
+                        <div className="lg:hidden grid grid-cols-1 gap-3">
+                          {report.categories.map((category, index) => (
+                            <motion.div
+                              key={`${category.categoryId || category.categoryName}-${index}`}
+                              {...rowMotion(index, shouldReduceMotion)}
+                              className="rounded-card border border-outline bg-surface p-3 shadow-card"
+                            >
+                              <div className="flex items-center justify-between gap-3">
+                                <div className="min-w-0 flex-1">
+                                  <p className="font-semibold break-words text-content">
+                                    {category.categoryName}
+                                  </p>
+                                </div>
+                                <div className="shrink-0 text-right">
+                                  <p className="font-medium text-content tabular-nums">
+                                    {category.productsSold} units
+                                  </p>
+                                  <p className="mt-0.5 font-semibold text-content tabular-nums">
+                                    {formatCurrency(category.revenue)}
+                                  </p>
+                                </div>
+                              </div>
+                            </motion.div>
+                          ))}
+                        </div>
+                      </>
                     )}
                   </motion.div>
                 </section>

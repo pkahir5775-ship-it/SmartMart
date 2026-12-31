@@ -53,4 +53,7 @@ const inventoryBatchSchema = new mongoose.Schema(
 inventoryBatchSchema.index({ productId: 1, batchNo: 1 }, { unique: true });
 inventoryBatchSchema.index({ productId: 1, status: 1, expiryDate: 1 });
 
+// Compound index for FEFO queries (First Expired, First Out)
+inventoryBatchSchema.index({ productId: 1, expiryDate: 1, status: 1 });
+
 export const InventoryBatch = mongoose.model("InventoryBatch", inventoryBatchSchema);

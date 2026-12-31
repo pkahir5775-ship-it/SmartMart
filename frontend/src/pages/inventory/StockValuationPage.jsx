@@ -244,8 +244,9 @@ export const StockValuationPage = () => {
         limit: 100,
         exportAll: "true",
       });
-      const { createStockValuationWorkbook } =
-        await import("../../utils/stockValuationExcel.js");
+      const { createStockValuationWorkbook } = await import(
+        "../../utils/stockValuationExcel.js"
+      );
       const buffer = await createStockValuationWorkbook(response.data);
       downloadBlob(
         new Blob([buffer], {

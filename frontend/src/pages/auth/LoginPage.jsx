@@ -132,7 +132,7 @@ export const LoginPage = () => {
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2.5 sm:gap-3">
           <div
             aria-hidden="true"
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-primary-50 to-indigo-100/80 text-primary-700 ring-1 ring-inset ring-primary-200/70 shadow-xs"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-primary-50 to-primary-200/80 text-primary-700 ring-1 ring-inset ring-primary-200/70 shadow-xs"
           >
             {mode === "setup" ? (
               <ShieldPlus className="h-5 w-5" />

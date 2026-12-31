@@ -206,4 +206,9 @@ saleSchema.index({ customerMobile: 1, saleDate: -1 });
 saleSchema.index({ soldBy: 1, idempotencyKey: 1 }, { unique: true });
 saleSchema.index({ soldBy: 1, status: 1, saleDate: -1, _id: -1 });
 
+// Compound indexes for dashboard analytics queries (date-range + status filtering)
+saleSchema.index({ saleDate: -1, status: 1 });
+saleSchema.index({ soldBy: 1, saleDate: -1, status: 1 });
+saleSchema.index({ status: 1, saleDate: -1, _id: -1 });
+
 export const Sale = mongoose.model("Sale", saleSchema);

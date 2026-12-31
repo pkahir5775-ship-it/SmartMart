@@ -72,18 +72,18 @@ export const SalesTrendChart = memo(({
           <ComposedChart data={data} margin={{ top: 10, right: 6, left: -4, bottom: 0 }}>
             <defs>
               <linearGradient id="smartmartTrendRevenueFill" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#4f46e5" stopOpacity={0.22} />
-                <stop offset="55%" stopColor="#6366f1" stopOpacity={0.07} />
-                <stop offset="100%" stopColor="#6366f1" stopOpacity={0} />
+                <stop offset="0%" stopColor="var(--color-primary-600)" stopOpacity={0.22} />
+                <stop offset="55%" stopColor="var(--color-primary-500)" stopOpacity={0.07} />
+                <stop offset="100%" stopColor="var(--color-primary-500)" stopOpacity={0} />
               </linearGradient>
             </defs>
-            <CartesianGrid strokeDasharray="3 3" stroke="#e9eef5" vertical={false} />
+            <CartesianGrid strokeDasharray="3 3" stroke="var(--color-outline)" vertical={false} />
             <XAxis
               dataKey="date"
               tickFormatter={(value) =>
                 formatSalesTrendBucket(value, granularity)
               }
-              tick={{ fontSize: 11, fill: "#64748b" }}
+              tick={{ fontSize: 11, fill: "var(--color-content-muted)" }}
               axisLine={false}
               tickLine={false}
               minTickGap={18}
@@ -91,7 +91,7 @@ export const SalesTrendChart = memo(({
             <YAxis
               yAxisId="revenue"
               tickFormatter={formatCompactCurrency}
-              tick={{ fontSize: 11, fill: "#64748b" }}
+              tick={{ fontSize: 11, fill: "var(--color-content-muted)" }}
               axisLine={false}
               tickLine={false}
               width={54}
@@ -100,7 +100,7 @@ export const SalesTrendChart = memo(({
               yAxisId="sales"
               orientation="right"
               allowDecimals={false}
-              tick={{ fontSize: 11, fill: "#64748b" }}
+              tick={{ fontSize: 11, fill: "var(--color-content-muted)" }}
               axisLine={false}
               tickLine={false}
               width={32}
@@ -113,23 +113,26 @@ export const SalesTrendChart = memo(({
                 name === "revenue" ? formatCurrency(value) : value,
                 name === "revenue" ? revenueLabel : "Transactions"
               ]}
-              cursor={{ stroke: "#c7d2fe", strokeWidth: 1, strokeDasharray: "4 4" }}
+              cursor={{ stroke: "var(--color-primary-500)", strokeWidth: 1, strokeDasharray: "4 4" }}
               contentStyle={{
                 backgroundColor: "rgba(255, 255, 255, 0.98)",
-                borderRadius: "12px",
-                border: "1px solid #e2e8f0",
+                borderRadius: "var(--radius-card)",
+                border: "1px solid var(--color-outline)",
                 boxShadow: "0 14px 32px -8px rgb(15 23 42 / 0.14)",
                 fontSize: "12px",
                 padding: "10px 12px"
               }}
               labelStyle={{
                 fontWeight: 700,
-                color: "#0f172a",
+                color: "var(--color-content)",
                 marginBottom: "4px"
               }}
             />
             <Legend
               wrapperStyle={{ fontSize: "12px", paddingTop: "8px" }}
+              layout="vertical"
+              align="right"
+              verticalAlign="top"
               iconType="circle"
               formatter={(value) =>
                 value === "revenue" ? revenueLabel : "Transactions"
@@ -139,21 +142,21 @@ export const SalesTrendChart = memo(({
               yAxisId="revenue"
               type="monotone"
               dataKey="revenue"
-              stroke="#4f46e5"
+              stroke="var(--color-primary-600)"
               strokeWidth={2.5}
               fill="url(#smartmartTrendRevenueFill)"
               fillOpacity={1}
-              activeDot={{ r: 5, fill: "#4f46e5", stroke: "#ffffff", strokeWidth: 2 }}
+              activeDot={{ r: 5, fill: "var(--color-primary-600)", stroke: "#ffffff", strokeWidth: 2 }}
               animationDuration={650}
             />
             <Line
               yAxisId="sales"
               type="monotone"
               dataKey="salesCount"
-              stroke="#059669"
+              stroke="var(--color-success-600)"
               strokeWidth={2}
               dot={false}
-              activeDot={{ r: 4, fill: "#059669", stroke: "#ffffff", strokeWidth: 2 }}
+              activeDot={{ r: 4, fill: "var(--color-success-600)", stroke: "#ffffff", strokeWidth: 2 }}
               animationDuration={750}
             />
           </ComposedChart>

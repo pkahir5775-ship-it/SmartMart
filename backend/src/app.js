@@ -28,13 +28,23 @@ app.use(
           "https://checkout.razorpay.com"
         ]
       }
-    }
+    },
+    // Enable HSTS in production
+    hsts: env.nodeEnv === "production"
+      ? {
+          maxAge: 31536000, // 1 year
+          includeSubDomains: true,
+          preload: true
+        }
+      : false
   })
 );
 app.use(cors(corsOptions));
 if (env.trustProxy > 0) {
   app.set("trust proxy", env.trustProxy);
 }
+
+// Global rate limiter (less restrictive)
 app.use(
   rateLimit({
     windowMs: 15 * 60 * 1000,
@@ -43,6 +53,24 @@ app.use(
     legacyHeaders: false,
   }),
 );
+
+// Stricter rate limits for sensitive endpoints
+const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { success: false, statusCode: 429, message: "Too many authentication attempts. Please try again later." }
+});
+
+const checkoutLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 30,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { success: false, statusCode: 429, message: "Too many checkout attempts. Please try again later." }
+});
+
 app.use(
   "/api/v1/payments/webhook",
   express.raw({ type: "application/json", limit: "1mb" })
@@ -58,6 +86,10 @@ app.get("/", (_req, res) => {
     message: "SmartMart API server",
   });
 });
+
+// Apply stricter rate limits before auth routes
+app.use("/api/v1/auth", authLimiter);
+app.use("/api/v1/sales/checkout", checkoutLimiter);
 
 app.use("/api/v1", apiRouter);
 

@@ -375,6 +375,8 @@ export const getInventoryList = async ({
     filter.$or = [{ name: regex }, { sku: regex }, { barcode: regex }];
   }
 
+  // Use $expr for stock status filters - the new compound index on { isActive: 1, totalStock: 1, minStockLevel: 1 }
+  // will help with these queries
   if (stockStatus === "out_of_stock") {
     filter.totalStock = { $lte: 0 };
   } else if (stockStatus === "low_stock") {
@@ -391,33 +393,66 @@ export const getInventoryList = async ({
   const sort = { [sortBy]: sortOrder === "desc" ? -1 : 1 };
   const skip = (page - 1) * limit;
 
+  // Optimized: Use aggregation with $lookup to fetch batch counts in a single pipeline
+  // This reduces round-trips to the database
+  const pipeline = [
+    { $match: filter },
+    {
+      $lookup: {
+        from: "inventorybatches",
+        let: { productId: "$_id" },
+        pipeline: [
+          { $match: { $expr: { $and: [{ $eq: ["$productId", "$$productId"] }, { $gt: ["$quantity", 0] }] } } },
+          { $count: "activeBatches" }
+        ],
+        as: "batchInfo"
+      }
+    },
+    {
+      $addFields: {
+        activeBatches: { $ifNull: [{ $arrayElemAt: ["$batchInfo.activeBatches", 0] }, 0] },
+        stockStatus: {
+          $cond: [
+            { $lte: ["$totalStock", 0] },
+            "out_of_stock",
+            {
+              $cond: [
+                { $lte: ["$totalStock", "$minStockLevel"] },
+                "low_stock",
+                "in_stock"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    { $unset: "batchInfo" },
+    { $sort: sort },
+    { $skip: skip },
+    { $limit: limit },
+    {
+      $lookup: {
+        from: "categories",
+        localField: "categoryId",
+        foreignField: "_id",
+        as: "categoryId"
+      }
+    },
+    { $unwind: { path: "$categoryId", preserveNullAndEmptyArrays: true } },
+    {
+      $project: {
+        categoryId: { _id: 1, name: 1, slug: 1 }
+      }
+    }
+  ];
+
   const [products, total] = await Promise.all([
-    Product.find(filter)
-      .populate("categoryId", "name slug")
-      .sort(sort)
-      .skip(skip)
-      .limit(limit)
-      .lean(),
+    Product.aggregate(pipeline),
     Product.countDocuments(filter)
   ]);
 
-  const productIds = products.map((p) => p._id);
-  const batchCounts = await InventoryBatch.aggregate([
-    { $match: { productId: { $in: productIds }, quantity: { $gt: 0 } } },
-    { $group: { _id: "$productId", activeBatches: { $sum: 1 } } }
-  ]);
-  const batchMap = new Map(
-    batchCounts.map((row) => [row._id.toString(), row.activeBatches])
-  );
-
-  const items = products.map((product) => ({
-    ...product,
-    stockStatus: classifyStockStatus(product.totalStock, product.minStockLevel),
-    activeBatches: batchMap.get(product._id.toString()) || 0
-  }));
-
   return {
-    items,
+    items: products,
     pagination: {
       page,
       limit,

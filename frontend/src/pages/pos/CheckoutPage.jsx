@@ -1138,7 +1138,7 @@ export const CheckoutPage = ({ isModal = false, onClose }) => {
               </p>
             )}
 
-          <div className="grid min-h-0 flex-1 items-stretch gap-3 lg:grid-cols-[minmax(0,1.5fr)_minmax(320px,400px)] xl:grid-cols-[minmax(0,1.6fr)_minmax(360px,420px)]">
+          <div className="grid min-h-0 flex-1 items-stretch gap-3 xl:grid-cols-[minmax(0,1.6fr)_minmax(360px,420px)]">
             {/* Left Column: Order Summary, Coupon, Customer, Payment */}
             <div
               className={`flex min-h-0 min-w-0 flex-col gap-2.5 sm:gap-3 lg:overflow-y-auto lg:pb-1 lg:pr-1 ${NO_SCROLLBAR}`}
@@ -1951,7 +1951,7 @@ export const CheckoutPage = ({ isModal = false, onClose }) => {
                           onChange={() => setPaymentMethod("cash")}
                           className="accent-primary-600"
                         />
-                        <Wallet className="h-4 w-4 text-primary-700" />
+                        <Wallet className="h-4 w-4 text-primary-700 shrink-0" />
                         <span className="font-medium">Cash</span>
                       </label>
                       <label className="flex cursor-pointer flex-wrap items-center gap-x-2.5 gap-y-1 rounded-control border border-outline px-3 py-2 text-sm text-content transition-colors hover:border-primary-200 has-[:checked]:border-primary-300 has-[:checked]:bg-primary-50">
@@ -1965,7 +1965,7 @@ export const CheckoutPage = ({ isModal = false, onClose }) => {
                         />
                         <CreditCard className="h-4 w-4 shrink-0 text-primary-700" />
                         <span className="font-medium">Razorpay</span>
-                        <span className="ml-auto text-[11px] text-content-muted">
+                        <span className="text-[11px] text-content-muted">
                           UPI · cards · net banking
                         </span>
                       </label>

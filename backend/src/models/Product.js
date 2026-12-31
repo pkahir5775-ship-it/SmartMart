@@ -142,4 +142,8 @@ productSchema.index({ sellingPrice: 1 });
 productSchema.index({ name: 1 });
 productSchema.index({ seedKey: 1 }, { unique: true, sparse: true });
 
+// Compound index for inventory list queries (category + active + stock status)
+productSchema.index({ categoryId: 1, isActive: 1, totalStock: 1 });
+productSchema.index({ isActive: 1, totalStock: 1, minStockLevel: 1 });
+
 export const Product = mongoose.model("Product", productSchema);
