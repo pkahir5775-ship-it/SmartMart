@@ -21,6 +21,7 @@ pnpm-debug.log*
 # Local uploads and runtime data
 backend/uploads/
 backend/logs/
+/bill ocr/
 
 # Private keys, certificates, and credential files
 *.pem

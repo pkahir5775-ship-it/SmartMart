@@ -482,7 +482,7 @@ export const ProductSearchPanel = ({
 
       {/* Scrollable Results Grid */}
       <div
-        className="no-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2"
+        className="no-scrollbar min-h-0 flex-1 touch-pan-y overflow-y-auto overscroll-contain [-webkit-overflow-scrolling:touch] rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2"
         data-pagination-content="pos-products"
         role="region"
         aria-label="Product search results"

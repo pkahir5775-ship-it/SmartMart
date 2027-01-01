@@ -192,7 +192,9 @@ test("product search keeps equal card sizing and preserves search/add interactio
   assert.ok(dialog.parentElement.className.includes("items-center"));
   const results = container.querySelector('[data-pagination-content="pos-products"]');
   assert.ok(results.className.includes("flex-1"));
+  assert.ok(results.className.includes("touch-pan-y"));
   assert.ok(results.className.includes("overflow-y-auto"));
+  assert.ok(results.className.includes("[-webkit-overflow-scrolling:touch]"));
   assert.ok(!results.className.includes("scroll-smooth"));
 
   const cards = [...container.querySelectorAll("article")];
