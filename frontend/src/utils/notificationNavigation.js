@@ -55,6 +55,13 @@ export const getNotificationDestination = (notification, role) => {
     return { path: "/supplier-payments", state };
   }
 
+  if (
+    notification.type === "employee_signup" &&
+    notification.recordType === "User"
+  ) {
+    return { path: "/admin/employees", state };
+  }
+
   return null;
 };
 

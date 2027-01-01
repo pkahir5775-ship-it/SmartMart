@@ -14,6 +14,7 @@ export const Modal = ({
   scrollable = false,
   overlayClassName = "",
   dialogClassName = "",
+  fullScreenMobile = false,
 }) => {
   const dialogRef = useRef(null);
   const titleId = useId();
@@ -27,6 +28,8 @@ export const Modal = ({
           className={`fixed inset-0 z-50 flex justify-center ${
             centered
               ? "items-center p-3 sm:p-4"
+              : fullScreenMobile
+              ? "items-center p-0"
               : "items-end p-0 sm:items-center sm:p-4"
           } ${overlayClassName}`}
         >
@@ -41,9 +44,9 @@ export const Modal = ({
           />
           <motion.div
             ref={dialogRef}
-            initial={reducedMotion ? false : { opacity: 0, scale: 0.96, y: centered ? 8 : 18 }}
+            initial={reducedMotion ? false : { opacity: 0, scale: 0.96, y: centered ? 8 : fullScreenMobile ? 0 : 18 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={reducedMotion ? undefined : { opacity: 0, scale: 0.97, y: centered ? 6 : 16 }}
+            exit={reducedMotion ? undefined : { opacity: 0, scale: 0.97, y: centered ? 6 : fullScreenMobile ? 0 : 16 }}
             transition={{ duration: reducedMotion ? 0 : 0.22, ease: [0.22, 1, 0.36, 1] }}
             role="dialog"
             aria-modal="true"
@@ -54,6 +57,8 @@ export const Modal = ({
                 ? "flex flex-col overflow-hidden rounded-t-2xl sm:rounded-panel"
                 : centered
                 ? "overflow-hidden rounded-2xl sm:rounded-panel"
+                : fullScreenMobile
+                ? "min-h-[85dvh] rounded-none sm:rounded-panel sm:max-h-[90dvh]"
                 : "no-scrollbar overflow-y-auto rounded-t-2xl sm:rounded-panel"
             } ${dialogClassName}`}
           >

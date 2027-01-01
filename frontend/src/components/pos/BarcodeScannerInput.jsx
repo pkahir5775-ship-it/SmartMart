@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { Barcode, Keyboard, ScanLine } from "lucide-react";
+import { Barcode, Keyboard, ScanLine, Volume2, VolumeX } from "lucide-react";
 import { Input } from "../common/Input";
+import { Button } from "../common/Button";
 import {
   BARCODE_SCAN_IDLE_TIMEOUT_MS,
   createBarcodeScanDetector,
   restoreScannedInput
 } from "../../utils/barcodeScanner";
+import { playSuccessBeep } from "../../utils/posBeep";
+import { useUiStore } from "../../store/useUiStore";
 
 export const BarcodeScannerInput = ({
   onScan,
@@ -24,6 +27,7 @@ export const BarcodeScannerInput = ({
   const statusSequenceRef = useRef(0);
   const scanTimerRef = useRef(null);
   const [detector] = useState(() => createBarcodeScanDetector());
+  const posSoundEnabled = useUiStore((state) => state.posSoundEnabled);
 
   useEffect(() => {
     onScanRef.current = onScan;
@@ -38,6 +42,10 @@ export const BarcodeScannerInput = ({
     Promise.resolve()
       .then(() => onScanRef.current(code))
       .then(() => {
+        // Play beep ONLY on successful scan
+        if (posSoundEnabled) {
+          playSuccessBeep();
+        }
         if (mountedRef.current && scanSequence === statusSequenceRef.current) {
           setScanStatus({
             tone: "success",
@@ -59,7 +67,7 @@ export const BarcodeScannerInput = ({
         pendingRef.current -= 1;
         if (mountedRef.current) setPendingScans(pendingRef.current);
       });
-  }, []);
+  }, [posSoundEnabled]);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -142,10 +150,23 @@ export const BarcodeScannerInput = ({
             </span>
             Scan or enter a barcode
           </div>
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-outline bg-neutral-50 px-2.5 py-1 text-[11px] font-medium text-neutral-600">
-            <Keyboard className="h-3.5 w-3.5 text-primary-700" />
-            Keyboard scanner ready
-          </span>
+          <div className="flex items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-outline bg-neutral-50 px-2.5 py-1 text-[11px] font-medium text-neutral-600">
+              <Keyboard className="h-3.5 w-3.5 text-primary-700" />
+              Keyboard scanner ready
+            </span>
+            {/* Sound Toggle Button */}
+            <Button
+              variant="ghost"
+              size="sm"
+              className="h-10 px-2"
+              onClick={() => useUiStore.getState().togglePosSound()}
+              aria-label={posSoundEnabled ? "Disable scan sound" : "Enable scan sound"}
+              title={posSoundEnabled ? "Sound ON (click to disable)" : "Sound OFF (click to enable)"}
+            >
+              {posSoundEnabled ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
+            </Button>
+          </div>
         </div>
       )}
 

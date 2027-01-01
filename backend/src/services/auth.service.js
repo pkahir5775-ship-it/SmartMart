@@ -10,6 +10,7 @@ import { signAccessToken } from "../utils/jwt.js";
 import { getEffectiveUserStatus } from "../utils/userStatus.js";
 import { DASHBOARD_EVENTS } from "../constants/dashboardEvents.js";
 import { emitDashboardEvent } from "./dashboardEvent.service.js";
+import { createAndEmitNotificationEvent } from "./notification.service.js";
 
 const assertDatabaseConnected = () => {
   if (mongoose.connection.readyState !== 1) {
@@ -67,6 +68,18 @@ export const signupUser = async ({ name, mobile, email, password, role }) => {
       statusHistory: [{ status: USER_STATUSES.PENDING }]
     });
     emitDashboardEvent(DASHBOARD_EVENTS.EMPLOYEES_CHANGED, user._id);
+
+    // Send notification to admins for pending approval
+    const roleLabel = role === "StoreManager" ? "Store Manager" : role;
+    await createAndEmitNotificationEvent({
+      eventKey: `employee:signup:${user._id}`,
+      type: "employee_signup",
+      title: "New employee signup pending approval",
+      message: `${user.name} signed up as ${roleLabel} and requires Admin approval.`,
+      recordType: "User",
+      recordId: user._id,
+      recordReference: user.email
+    });
 
     return {
       user: {

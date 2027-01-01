@@ -7,7 +7,8 @@ export const NOTIFICATION_TYPES = Object.freeze([
   "sale",
   "purchase_order",
   "goods_receipt",
-  "supplier_payment"
+  "supplier_payment",
+  "employee_signup"
 ]);
 
 export const NOTIFICATION_ROLES = Object.freeze([

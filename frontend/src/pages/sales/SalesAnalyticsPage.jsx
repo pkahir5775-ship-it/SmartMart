@@ -20,7 +20,6 @@ import {
   IndianRupee,
   Package,
   Receipt,
-  RotateCcw,
   SlidersHorizontal,
   Tag,
   TrendingUp,
@@ -203,6 +202,7 @@ const IntervalControl = ({ value, onChange, layoutId }) => {
             aria-pressed={value === option}
             onClick={() => onChange(option)}
             whileTap={shouldReduceMotion ? undefined : { scale: 0.97 }}
+            data-testid={`interval-${option}`}
             className={`relative flex-1 cursor-pointer rounded-lg text-xs font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/30 ${
               value === option
                 ? "text-white"
@@ -275,7 +275,7 @@ const SalesFilterSheet = ({
     setDraft((current) => ({ ...current, [key]: value }));
 
   return (
-    <div className="fixed inset-0 z-[70] flex items-end sm:hidden">
+    <div data-testid="sales-filter-sheet" className="fixed inset-0 z-[70] flex items-end sm:hidden">
       <motion.div
         aria-hidden="true"
         className="absolute inset-0 bg-black/45"
@@ -537,20 +537,6 @@ export const SalesAnalyticsPage = () => {
   const hasSales = reportNumber(report?.summary?.totalSales) > 0;
   const categories = report?.categories ?? EMPTY_DATA;
 
-  const updateRange = useCallback(
-    (key, value) =>
-      setRange((current) =>
-        current[key] === value ? current : { ...current, [key]: value },
-      ),
-    [],
-  );
-
-  // Clear filters and restore default date range
-  const clearFilters = useCallback(() => {
-    setRange(defaultRange);
-    setGranularity("daily");
-  }, [defaultRange]);
-
   // Write only what changed, so an untouched filter causes no new request.
   const applyFilters = useCallback((next) => {
     setRange((current) =>
@@ -614,7 +600,7 @@ export const SalesAnalyticsPage = () => {
             }
           />
 
-          {/* Filters: inline from tablet up, bottom sheet on phones */}
+          {/* Filters: bottom sheet only - no inline desktop filters to prevent horizontal scrolling */}
           <motion.section
             {...revealMotion(0.06, shouldReduceMotion)}
             aria-labelledby="sales-filters-title"
@@ -646,24 +632,13 @@ export const SalesAnalyticsPage = () => {
               <Button
                 type="button"
                 variant="outline"
-                size="sm"
-                onClick={clearFilters}
-                className={`max-sm:hidden! ${buttonMotion}`}
-              >
-                <RotateCcw className="h-4 w-4" />
-                Clear Filters
-              </Button>
-
-              <Button
-                type="button"
-                variant="outline"
                 onClick={() => setFilterSheetOpen(true)}
                 aria-haspopup="dialog"
                 aria-expanded={filterSheetOpen}
-                className={`w-full sm:hidden! ${buttonMotion}`}
+                className={`${buttonMotion}`}
               >
                 <SlidersHorizontal className="h-4 w-4" />
-                Filter
+                Filters
                 {activeFilterCount > 0 && (
                   <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-primary-600 px-1.5 text-[11px] font-semibold text-white">
                     {activeFilterCount}
@@ -671,87 +646,6 @@ export const SalesAnalyticsPage = () => {
                   </span>
                 )}
               </Button>
-            </div>
-
-            <div
-              className={`grid gap-4 px-5 py-4 max-sm:hidden sm:grid-cols-2 ${
-                reportsMode ? "" : "lg:grid-cols-3"
-              }`}
-            >
-              <DateField
-                label="From date"
-                value={range.dateFrom}
-                onChange={(value) => updateRange("dateFrom", value)}
-              />
-              <DateField
-                label="To date"
-                value={range.dateTo}
-                onChange={(value) => updateRange("dateTo", value)}
-              />
-              {!reportsMode && (
-                <div className="min-w-0 sm:col-span-2 lg:col-span-1">
-                  <IntervalControl
-                    value={granularity}
-                    onChange={setGranularity}
-                    layoutId="analytics-interval-indicator"
-                  />
-                </div>
-              )}
-            </div>
-
-            {/* Mobile Filter Bar (phones only) */}
-            <div className="sm:hidden px-4 py-3 space-y-3 border-t border-outline bg-surface-muted/70">
-              <div className="grid grid-cols-2 gap-3">
-                <DateField
-                  label="From date"
-                  value={range.dateFrom}
-                  onChange={(value) => updateRange("dateFrom", value)}
-                />
-                <DateField
-                  label="To date"
-                  value={range.dateTo}
-                  onChange={(value) => updateRange("dateTo", value)}
-                />
-              </div>
-              {!reportsMode && (
-                <div className="min-w-0">
-                  <IntervalControl
-                    value={granularity}
-                    onChange={setGranularity}
-                    layoutId="analytics-interval-indicator-mobile"
-                  />
-                </div>
-              )}
-              <div className="flex flex-wrap gap-2 pt-1">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={clearFilters}
-                  className={buttonMotion}
-                >
-                  <RotateCcw className="h-3.5 w-3.5" />
-                  Clear
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setFilterSheetOpen(true)}
-                  aria-haspopup="dialog"
-                  aria-expanded={filterSheetOpen}
-                  className={buttonMotion}
-                >
-                  <SlidersHorizontal className="h-3.5 w-3.5" />
-                  Filters
-                  {activeFilterCount > 0 && (
-                    <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-primary-600 px-1.5 text-[11px] font-semibold text-white">
-                      {activeFilterCount}
-                      <span className="sr-only"> active</span>
-                    </span>
-                  )}
-                </Button>
-              </div>
             </div>
 
             <p className="border-t border-outline bg-surface-muted/70 px-4 py-2.5 text-xs leading-relaxed text-content-muted sm:px-5">

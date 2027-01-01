@@ -422,7 +422,7 @@ export const SupplierPaymentsPage = () => {
 
         <MobileFiltersButton onClick={() => setFiltersOpen(true)} />
 
-        <section className="hidden rounded-card border border-outline bg-surface p-4 shadow-card sm:p-5 md:block">
+        <section className="hidden rounded-card border border-outline bg-surface p-4 shadow-card sm:p-5 lg:block">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4 lg:items-end">
             {renderFilterFields()}
             <div className="flex gap-2 lg:justify-end">
@@ -515,7 +515,7 @@ export const SupplierPaymentsPage = () => {
                 />
               ) : (
                 <>
-                  <div className="no-scrollbar hidden overflow-x-auto md:block">
+                  <div className="no-scrollbar hidden overflow-x-auto lg:block">
                     <table className="sm-table min-w-[620px]">
                       <thead>
                         <tr>
@@ -552,7 +552,7 @@ export const SupplierPaymentsPage = () => {
                       </tbody>
                     </table>
                   </div>
-                  <div className="divide-y divide-neutral-100 md:hidden">
+                  <div className="divide-y divide-neutral-100 lg:hidden">
                     {supplierSummaries.map((summary) => (
                       <div key={summary.supplierId} className="space-y-2 p-4 text-xs">
                         <p className="text-sm font-semibold text-content">{summary.supplierName}</p>
@@ -612,7 +612,7 @@ export const SupplierPaymentsPage = () => {
               ) : (
                 <>
                   <div
-                    className="no-scrollbar hidden overflow-x-auto md:block"
+                    className="no-scrollbar hidden overflow-x-auto lg:block"
                     data-pagination-content="supplier-bills"
                   >
                     <table className="sm-table min-w-[780px]">
@@ -672,7 +672,7 @@ export const SupplierPaymentsPage = () => {
                     </table>
                   </div>
                   <div
-                    className="space-y-2.5 p-3 md:hidden"
+                    className="space-y-2.5 p-3 lg:hidden"
                     data-pagination-content="supplier-bills"
                   >
                     {bills.map((bill) => (
@@ -769,10 +769,10 @@ export const SupplierPaymentsPage = () => {
             </div>
           ) : historyLoading ? (
             <div className="p-4 sm:p-5">
-              <div className="hidden md:block">
+              <div className="hidden lg:block">
                 <TableSkeleton rows={5} columns={5} />
               </div>
-              <div className="md:hidden">
+              <div className="lg:hidden">
                 <LoadingState label="Loading payment history..." />
               </div>
             </div>
@@ -790,7 +790,7 @@ export const SupplierPaymentsPage = () => {
           ) : (
             <>
               <div
-                className="no-scrollbar hidden overflow-x-auto md:block"
+                className="no-scrollbar hidden overflow-x-auto lg:block"
                 data-pagination-content="supplier-payment-history"
               >
                 <table className="sm-table min-w-[700px]">
@@ -841,7 +841,7 @@ export const SupplierPaymentsPage = () => {
                 </table>
               </div>
               <div
-                className="space-y-2.5 p-3 md:hidden"
+                className="space-y-2.5 p-3 lg:hidden"
                 data-pagination-content="supplier-payment-history"
               >
                 {payments.map((payment) => (
@@ -896,6 +896,8 @@ export const SupplierPaymentsPage = () => {
           isOpen={Boolean(selectedBill)}
           onClose={closePaymentForm}
           title="Record supplier payment"
+          fullScreenMobile
+          maxWidth="max-w-xl"
         >
           {selectedBill && (
             <form onSubmit={handleRecordPayment} className="space-y-4">

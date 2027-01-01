@@ -80,6 +80,9 @@ const CARD_SURFACE =
   "rounded-card border border-outline bg-surface shadow-card";
 const EMPTY_CART_ITEMS = [];
 
+// Responsive spacing helpers
+const POS_HEADER_PADDING = "p-2.5 sm:p-3 lg:p-4";
+
 export const POSPage = () => {
   const reducedMotion = useReducedMotion();
   const location = useLocation();
@@ -646,14 +649,14 @@ export const POSPage = () => {
     <PageTransition>
       <MotionConfig reducedMotion="user">
         <div
-          className="mx-auto flex min-h-dvh w-full max-w-none flex-col gap-2.5 p-2.5 pt-[max(0.625rem,env(safe-area-inset-top))] pr-[max(0.625rem,env(safe-area-inset-right))] pl-[max(0.625rem,env(safe-area-inset-left))] sm:gap-3 sm:p-3.5 lg:h-dvh lg:overflow-hidden"
+          className="mx-auto flex min-h-dvh w-full max-w-none flex-col gap-2.5 p-2.5 pt-[max(0.625rem,env(safe-area-inset-top))] pr-[max(0.625rem,env(safe-area-inset-right))] pl-[max(0.625rem,env(safe-area-inset-left))] sm:gap-3 sm:p-3.5 lg:h-dvh lg:overflow-hidden lg:p-4"
         >
           {/* Billing toolbar: terminal identity, scan first, then quick actions */}
           <motion.header
             {...(reducedMotion ? {} : revealMotion(0))}
-            className={`shrink-0 p-2.5 sm:p-3 ${CARD_SURFACE}`}
+            className={`shrink-0 ${POS_HEADER_PADDING} ${CARD_SURFACE}`}
           >
-            <div className="flex flex-wrap items-center gap-2 sm:gap-2.5 lg:flex-nowrap lg:gap-3">
+            <div className="flex flex-wrap items-center gap-2 sm:gap-2.5 lg:flex-nowrap lg:gap-3 lg:gap-4">
               <button
                 type="button"
                 onClick={() => setMobileNavOpen(true)}
@@ -687,7 +690,7 @@ export const POSPage = () => {
               />
 
               {/* Scanner: takes all spare width so it is always the main target */}
-              <div className="min-w-0 flex-1 lg:min-w-[18rem]">
+              <div className="min-w-0 flex-1 lg:min-w-[18rem] min-[390px]:min-w-[20rem]">
                 <BarcodeScannerInput
                   onScan={handleScan}
                   disabled={scannerDisabled}

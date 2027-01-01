@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AlertCircle, Camera, CheckCircle2, Loader2, X } from "lucide-react";
+import { AlertCircle, Camera, CheckCircle2, Loader2, X, Volume2, VolumeX } from "lucide-react";
 import { Button } from "../common/Button";
 import { Modal } from "../common/Modal";
 import { formatCurrency } from "../../utils/formatCurrency";
@@ -10,6 +10,8 @@ import {
   isRetryableBarcodeDecodeError,
   stopCameraStream
 } from "../../utils/barcodeScanner";
+import { playSuccessBeep } from "../../utils/posBeep";
+import { useUiStore } from "../../store/useUiStore";
 
 const SUPPORTED_FORMAT_MESSAGE =
   "This scanner supports EAN-13/8, UPC-A/E, Code 128/39/93, Codabar, ITF, GS1-128, GS1 DataBar-14, QR Code, Data Matrix, PDF417, and Aztec. Other formats can be entered manually.";
@@ -43,7 +45,7 @@ const getCameraErrorMessage = (error) => {
     return "The requested camera is unavailable. Try another camera on your device.";
   }
   return error?.message || "Unable to start the camera scanner.";
-};
+}
 
 export const CameraBarcodeScanner = ({ onScan, compact = false }) => {
   const [open, setOpen] = useState(false);
@@ -57,68 +59,33 @@ export const CameraBarcodeScanner = ({ onScan, compact = false }) => {
   const [diagnostics, setDiagnostics] = useState(INITIAL_DIAGNOSTICS);
   const videoRef = useRef(null);
   const onScanRef = useRef(onScan);
-  const audioContextRef = useRef(null);
   const pendingScansRef = useRef(0);
   const scanSequenceRef = useRef(0);
   const deduplicateRef = useRef(createBarcodeScanDeduplicator());
   const consecutiveNoBarcodeRef = useRef(0);
   const fatalScannerErrorRef = useRef(false);
   const decodeAttemptsRef = useRef(0);
-
-  const activateScanAudio = useCallback(() => {
-    const AudioContextConstructor =
-      window.AudioContext || window.webkitAudioContext;
-    if (!AudioContextConstructor) return;
-    try {
-      audioContextRef.current ??= new AudioContextConstructor();
-      if (audioContextRef.current.state === "suspended") {
-        void audioContextRef.current.resume().catch((audioError) => {
-          console.warn(
-            "[SmartMart POS scanner] Scan sound is unavailable",
-            audioError.name || "Error"
-          );
-        });
-      }
-    } catch (audioError) {
-      console.warn(
-        "[SmartMart POS scanner] Scan sound is unavailable",
-        audioError.name || "Error"
-      );
-    }
-  }, []);
-
-  const playSuccessBeep = useCallback(() => {
-    const audioContext = audioContextRef.current;
-    if (!audioContext || audioContext.state !== "running") return;
-    try {
-      const now = audioContext.currentTime;
-      const oscillator = audioContext.createOscillator();
-      const gain = audioContext.createGain();
-      oscillator.frequency.setValueAtTime(880, now);
-      gain.gain.setValueAtTime(0.035, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
-      oscillator.connect(gain);
-      gain.connect(audioContext.destination);
-      oscillator.start(now);
-      oscillator.stop(now + 0.09);
-    } catch (audioError) {
-      console.warn(
-        "[SmartMart POS scanner] Scan sound is unavailable",
-        audioError.name || "Error"
-      );
-    }
-  }, []);
+  const posSoundEnabled = useUiStore((state) => state.posSoundEnabled);
 
   useEffect(() => {
     onScanRef.current = onScan;
   }, [onScan]);
 
+  const activateScanAudio = useCallback(() => {
+    // Initialize audio context on user interaction by playing a silent beep
+    playSuccessBeep();
+  }, []);
+
+  const handleSuccessfulScan = useCallback(() => {
+    // Play beep ONLY on successful scan
+    if (posSoundEnabled) {
+      playSuccessBeep();
+    }
+  }, [posSoundEnabled]);
+
   useEffect(
     () => () => {
-      if (audioContextRef.current) {
-        void audioContextRef.current.close();
-        audioContextRef.current = null;
-      }
+      // No audio context cleanup needed - using shared utility
     },
     []
   );
@@ -268,7 +235,7 @@ export const CameraBarcodeScanner = ({ onScan, compact = false }) => {
           try {
             const product = await onScanRef.current(barcode);
             if (cancelled) return;
-            playSuccessBeep();
+            handleSuccessfulScan();
             if (scanSequence !== scanSequenceRef.current) return;
             setLastProduct(product);
             setFeedback({
@@ -442,7 +409,7 @@ export const CameraBarcodeScanner = ({ onScan, compact = false }) => {
       );
       stopCameraStream(controls, videoElement);
     };
-  }, [open, playSuccessBeep, selectedCameraId]);
+  }, [open, handleSuccessfulScan, selectedCameraId]);
 
   const closeScanner = () => {
     setOpen(false);
@@ -474,6 +441,20 @@ export const CameraBarcodeScanner = ({ onScan, compact = false }) => {
           Scan with Camera
         </span>
       </Button>
+
+      {/* Sound Toggle Button */}
+      {!compact && (
+        <Button
+          variant="ghost"
+          size="sm"
+          className="h-10 px-2"
+          onClick={() => useUiStore.getState().togglePosSound()}
+          aria-label={posSoundEnabled ? "Disable scan sound" : "Enable scan sound"}
+          title={posSoundEnabled ? "Sound ON (click to disable)" : "Sound OFF (click to enable)"}
+        >
+          {posSoundEnabled ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
+        </Button>
+      )}
 
       <Modal
         isOpen={open}

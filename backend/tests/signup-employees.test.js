@@ -12,6 +12,7 @@ import {
   USER_STATUSES
 } from "../src/constants/roles.js";
 import { User } from "../src/models/User.js";
+import { Notification } from "../src/models/Notification.js";
 import {
   loginUser,
   signupUser
@@ -108,13 +109,21 @@ test("signup validator accepts exactly ten digits and rejects all other mobile f
 test("signup creates a pending inactive user with a hashed password and no session token", async () => {
   await withDatabaseReady(async () => {
     const originals = {
+      find: User.find,
       findOne: User.findOne,
-      create: User.create
+      create: User.create,
+      find: Notification.find,
+      updateOne: Notification.updateOne
     };
     let createdPayload;
     let createdDocument;
     let duplicateLookup;
 
+    User.find = () => ({
+      select: () => ({
+        lean: async () => []
+      })
+    });
     User.findOne = (filter) => {
       duplicateLookup = filter;
       return {
@@ -123,6 +132,12 @@ test("signup creates a pending inactive user with a hashed password and no sessi
         })
       };
     };
+    Notification.find = () => ({
+      select: () => ({
+        lean: async () => []
+      })
+    });
+    Notification.updateOne = async () => ({ upsertedCount: 0 });
     User.create = async (payload) => {
       createdPayload = payload;
       const user = new User(payload);
@@ -152,8 +167,11 @@ test("signup creates a pending inactive user with a hashed password and no sessi
       assert.equal(await bcrypt.compare(validSignup.password, createdPayload.password), false);
       assert.equal(await bcrypt.compare(validSignup.password, createdDocument.password), true);
     } finally {
+      User.find = originals.find;
       User.findOne = originals.findOne;
       User.create = originals.create;
+      Notification.find = originals.find;
+      Notification.updateOne = originals.updateOne;
     }
   });
 });

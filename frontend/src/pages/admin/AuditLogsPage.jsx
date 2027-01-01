@@ -332,7 +332,7 @@ export const AuditLogsPage = () => {
 
         <section
           aria-label="Audit log filters"
-          className="sm-filter-bar hidden md:block"
+          className="sm-filter-bar hidden lg:block"
         >
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {renderSearchField(true)}

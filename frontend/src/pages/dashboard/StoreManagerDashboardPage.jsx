@@ -476,7 +476,7 @@ export const StoreManagerDashboardPage = () => {
                 </div>
               ) : (
                 <>
-                  <div className="no-scrollbar hidden overflow-x-auto md:block">
+                  <div className="no-scrollbar hidden overflow-x-auto lg:block">
                     <table className="sm-table">
                       <thead>
                         <tr>
@@ -511,7 +511,7 @@ export const StoreManagerDashboardPage = () => {
                     </table>
                   </div>
 
-                  <div className="divide-y divide-neutral-100 md:hidden">
+                  <div className="divide-y divide-neutral-100 lg:hidden">
                     {purchaseResult.orders.map((po) => (
                       <div key={po._id} className="flex items-center justify-between gap-3 p-4">
                         <div className="min-w-0">

@@ -171,6 +171,9 @@ export const GstReportPage = () => {
     setExportError("");
   };
 
+  const defaultRange = initialRange();
+  const activeFilterCount = (range.dateFrom !== defaultRange.dateFrom || range.dateTo !== defaultRange.dateTo || gstRate !== "") ? 1 : 0;
+
   const renderQuickRanges = () => (
     <div className="mb-4 flex flex-wrap items-center gap-2">
       <span className="mr-1 text-xs font-medium text-content-muted">
@@ -376,10 +379,12 @@ export const GstReportPage = () => {
           />
         )}
 
-        <MobileFiltersButton onClick={() => setFiltersOpen(true)} />
+        <MobileFiltersButton onClick={() => setFiltersOpen(true)} activeCount={activeFilterCount} />
 
-        <section className="sm-filter-bar hidden md:block">
-          {renderQuickRanges()}
+        <section className="sm-filter-bar hidden lg:block">
+          <div className="pt-4">
+            {renderQuickRanges()}
+          </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {renderFilterFields()}
             <div className="flex items-end">
@@ -405,7 +410,9 @@ export const GstReportPage = () => {
           onReset={clearFilters}
           resetLabel="Clear filters"
         >
-          {renderQuickRanges()}
+          <div className="pt-4">
+            {renderQuickRanges()}
+          </div>
           <div className="grid min-w-0 grid-cols-1 gap-3">
             {renderFilterFields()}
           </div>
@@ -423,10 +430,10 @@ export const GstReportPage = () => {
         ) : loading ? (
           <div className="space-y-5">
             <DashboardSkeleton cards={3} />
-            <div className="hidden xl:block">
+            <div className="hidden lg:block">
               <TableSkeleton rows={6} columns={6} />
             </div>
-            <div className="xl:hidden">
+            <div className="lg:hidden">
               <LoadingState label="Loading GST report..." />
             </div>
           </div>
@@ -524,7 +531,7 @@ export const GstReportPage = () => {
                 </p>
               ) : (
                 <>
-                  <div className="no-scrollbar hidden max-h-[70vh] overflow-auto md:block">
+                  <div className="no-scrollbar hidden max-h-[70vh] overflow-auto lg:block">
                     <table className="sm-table min-w-[640px]">
                       <thead>
                         <tr>
@@ -562,7 +569,7 @@ export const GstReportPage = () => {
                       </tbody>
                     </table>
                   </div>
-                  <div className="space-y-2.5 p-3 md:hidden">
+                  <div className="space-y-2.5 p-3 lg:hidden">
                     {rateSummary.map((row) => (
                       <article key={row.gstRate} className="sm-mobile-card space-y-2 text-xs">
                         <div className="flex items-center justify-between gap-2">

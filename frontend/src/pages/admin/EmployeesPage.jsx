@@ -303,10 +303,10 @@ export const EmployeesPage = () => {
 
           {loading ? (
             <>
-              <div className="hidden md:block">
+              <div className="hidden lg:block">
                 <TableSkeleton rows={6} columns={6} />
               </div>
-              <div className="md:hidden">
+              <div className="lg:hidden">
                 <LoadingState label="Loading employee requests..." />
               </div>
             </>
@@ -323,9 +323,9 @@ export const EmployeesPage = () => {
             />
           ) : (
             <>
-              {/* Mobile cards */}
+              {/* Mobile & Tablet cards */}
               <div
-                className="grid grid-cols-1 gap-3 md:hidden"
+                className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:hidden"
                 data-pagination-content="employees"
               >
                 {employees.map((employee) => (
@@ -382,7 +382,7 @@ export const EmployeesPage = () => {
               </div>
 
               {/* Desktop table */}
-              <div className="sm-table-wrap hidden md:block">
+              <div className="sm-table-wrap hidden lg:block">
                 <table
                   className="sm-table min-w-[760px]"
                   data-pagination-content="employees"

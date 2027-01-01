@@ -86,6 +86,10 @@ export const CashierSalesReportPage = () => {
     detailPage,
     refreshKey
   });
+
+  const defaultRange = makeInitialRange();
+  const activeFilterCount = (range.dateFrom !== defaultRange.dateFrom || range.dateTo !== defaultRange.dateTo) ? 1 : 0;
+
   const refreshReport = useCallback(
     () => setRefreshKey((current) => current + 1),
     [],
@@ -283,19 +287,13 @@ export const CashierSalesReportPage = () => {
           }
         />
 
-        <MobileFiltersButton onClick={() => setFiltersOpen(true)} />
-
-        <section
-          aria-label="Cashier sales date filters"
-          className="sm-filter-bar hidden md:block"
-        >
-          {renderFilterFields()}
-        </section>
+        <MobileFiltersButton onClick={() => setFiltersOpen(true)} activeCount={activeFilterCount} />
 
         <MobileFiltersModal
           isOpen={filtersOpen}
           onClose={() => setFiltersOpen(false)}
           title="Cashier sales filters"
+          onReset={() => { setRange(makeInitialRange()); setDetailPage(1); }}
         >
           {renderFilterFields()}
         </MobileFiltersModal>
@@ -305,10 +303,10 @@ export const CashierSalesReportPage = () => {
         ) : cashiersLoading ? (
           <div className="space-y-5">
             <DashboardSkeleton cards={3} />
-            <div className="hidden md:block">
+            <div className="hidden lg:block">
               <TableSkeleton rows={5} columns={6} />
             </div>
-            <div className="md:hidden">
+            <div className="lg:hidden">
               <LoadingState label="Loading cashier sales..." />
             </div>
           </div>
@@ -356,7 +354,7 @@ export const CashierSalesReportPage = () => {
                     Select a staff member to inspect individual transactions.
                   </p>
                 </div>
-                <div className="no-scrollbar hidden overflow-x-auto md:block">
+                <div className="no-scrollbar hidden overflow-x-auto lg:block">
                   <table className="sm-table min-w-[700px]">
                     <thead>
                       <tr>
@@ -509,8 +507,8 @@ export const CashierSalesReportPage = () => {
                   </table>
                 </div>
 
-                {/* Mobile Cashier Cards */}
-                <div className="space-y-2.5 p-3 md:hidden">
+                {/* Mobile & Tablet Cashier Cards */}
+                <div className="space-y-2.5 p-3 lg:hidden">
                   {cashiers.map((cashier) => {
                     const expanded = selectedCashierId === cashier.cashierId;
                     const cashierDetails = expanded ? selectedDetails : null;

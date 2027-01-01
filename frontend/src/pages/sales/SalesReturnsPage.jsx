@@ -395,7 +395,7 @@ export const SalesReturnsPage = () => {
           {/* Filters Card */}
           <section
             aria-label="Filter sales returns"
-            className="hidden rounded-card border border-outline bg-surface p-3.5 shadow-card sm:p-4 md:block"
+            className="hidden rounded-card border border-outline bg-surface p-3.5 shadow-card sm:p-4 lg:block"
           >
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-content-muted">
@@ -439,10 +439,10 @@ export const SalesReturnsPage = () => {
           ) : loading ? (
             <div className="space-y-5">
               <DashboardSkeleton cards={3} />
-              <div className="hidden md:block">
+              <div className="hidden lg:block">
                 <TableSkeleton rows={5} columns={4} />
               </div>
-              <div className="md:hidden">
+              <div className="lg:hidden">
                 <LoadingState label="Loading sales returns..." />
               </div>
             </div>
@@ -622,7 +622,7 @@ export const SalesReturnsPage = () => {
                             className="overflow-hidden border-t border-outline bg-surface-muted/50"
                           >
                             <div className="space-y-3 p-4 sm:p-5">
-                              <div className="sm-table-wrap hidden shadow-none md:block">
+                              <div className="sm-table-wrap hidden shadow-none lg:block">
                                 <table className="sm-table min-w-[680px]">
                                   <thead>
                                     <tr>
@@ -690,7 +690,7 @@ export const SalesReturnsPage = () => {
                                   </tbody>
                                 </table>
                               </div>
-                              <div className="space-y-2.5 md:hidden">
+                              <div className="space-y-2.5 lg:hidden">
                                 {salesReturn.items.map((item) => {
                                   const status = item.stockStatus || "restocked";
                                   return (

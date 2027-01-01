@@ -1,0 +1,125 @@
+
+> smartmart-frontend@1.0.0 build
+> vite build
+
+[36mvite v8.4.4 [32mbuilding client environment for production...[36m[39m
+transforming...
+✓ 3735 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                                       0.89 kB │ gzip:   0.49 kB
+dist/assets/ProfitLossPage-CXcqSWJa.css               0.09 kB │ gzip:   0.08 kB
+dist/assets/index-ZmmiTjod.css                      138.46 kB │ gzip:  21.16 kB
+dist/assets/check-Ct11so3W.js                         0.15 kB │ gzip:   0.15 kB
+dist/assets/formatCurrency-cWRXLw4T.js                0.15 kB │ gzip:   0.15 kB
+dist/assets/plus-DtHhTbL0.js                          0.18 kB │ gzip:   0.16 kB
+dist/assets/formatDate-B70OSifI.js                    0.18 kB │ gzip:   0.17 kB
+dist/assets/arrow-left-DqDX3Fh-.js                    0.19 kB │ gzip:   0.17 kB
+dist/assets/arrow-right-Cf-xnMtz.js                   0.19 kB │ gzip:   0.17 kB
+dist/assets/power-Bc3zg2i_.js                         0.20 kB │ gzip:   0.18 kB
+dist/assets/search-Gc4c5TXI.js                        0.20 kB │ gzip:   0.18 kB
+dist/assets/useDebounce-CQKue9RW.js                   0.20 kB │ gzip:   0.17 kB
+dist/assets/gstRates-DXEcLmr1.js                      0.20 kB │ gzip:   0.19 kB
+dist/assets/formatDateTime-Ba4UPmfG.js                0.22 kB │ gzip:   0.18 kB
+dist/assets/rotate-cw-B5i2M3Vl.js                     0.23 kB │ gzip:   0.20 kB
+dist/assets/user-round-7W6oQCFA.js                    0.23 kB │ gzip:   0.20 kB
+dist/assets/lock-GZZq6Tv2.js                          0.23 kB │ gzip:   0.21 kB
+dist/assets/useRoleAccess-DbfZe_ZZ.js                 0.23 kB │ gzip:   0.21 kB
+dist/assets/mail-BQgPVk4X.js                          0.24 kB │ gzip:   0.21 kB
+dist/assets/indian-rupee-BMmmVngn.js                  0.25 kB │ gzip:   0.20 kB
+dist/assets/download-4XEBHWoB.js                      0.26 kB │ gzip:   0.21 kB
+dist/assets/salesReturns.api-DI6Inka3.js              0.27 kB │ gzip:   0.18 kB
+dist/assets/loyalty.api-CxMgc3Be.js                   0.27 kB │ gzip:   0.18 kB
+dist/assets/category.api-NHQp8h4N.js                  0.28 kB │ gzip:   0.18 kB
+dist/assets/pen-0pUUT1A_.js                           0.28 kB │ gzip:   0.23 kB
+dist/assets/eye-gjXLIWIm.js                           0.28 kB │ gzip:   0.22 kB
+dist/assets/circle-pause-DQGmTIpN.js                  0.30 kB │ gzip:   0.21 kB
+dist/assets/PageTransition-wi_JpIQ3.js                0.30 kB │ gzip:   0.23 kB
+dist/assets/pencil--GPruzJU.js                        0.30 kB │ gzip:   0.24 kB
+dist/assets/wallet-D8PCprxC.js                        0.31 kB │ gzip:   0.22 kB
+dist/assets/user-plus-DTAUPoL8.js                     0.34 kB │ gzip:   0.25 kB
+dist/assets/refresh-cw-Cixkg-Cc.js                    0.35 kB │ gzip:   0.24 kB
+dist/assets/triangle-exclamation-point-CdSRZIbG.js    0.35 kB │ gzip:   0.25 kB
+dist/assets/phone-DrMA_eW-.js                         0.35 kB │ gzip:   0.24 kB
+dist/assets/coupons.api-CCtJun0_.js                   0.35 kB │ gzip:   0.21 kB
+dist/assets/tag-B0IX_bzn.js                           0.35 kB │ gzip:   0.26 kB
+dist/assets/scale-ORf0XIE9.js                         0.36 kB │ gzip:   0.24 kB
+dist/assets/heldBills.api-CY8xGknM.js                 0.36 kB │ gzip:   0.25 kB
+dist/assets/AnimatedCard-BPdRTRBa.js                  0.36 kB │ gzip:   0.28 kB
+dist/assets/trash-CLHda_1Y.js                         0.37 kB │ gzip:   0.24 kB
+dist/assets/customers.api-DTZ4DRJv.js                 0.38 kB │ gzip:   0.21 kB
+dist/assets/calendar-clock-Bk6NbhE7.js                0.41 kB │ gzip:   0.28 kB
+dist/assets/package-check-VTrS2dXF.js                 0.44 kB │ gzip:   0.29 kB
+dist/assets/sliders-horizontal-B_y-jBBm.js            0.45 kB │ gzip:   0.25 kB
+dist/assets/eye-off-BgjrMIHl.js                       0.45 kB │ gzip:   0.29 kB
+dist/assets/layers-BmlTdSnM.js                        0.47 kB │ gzip:   0.27 kB
+dist/assets/supplier.api-Di-lJFNu.js                  0.49 kB │ gzip:   0.26 kB
+dist/assets/calendar-days-BLOHZwgI.js                 0.52 kB │ gzip:   0.28 kB
+dist/assets/product.api-DVg5hYFw.js                   0.52 kB │ gzip:   0.31 kB
+dist/assets/inventory.api-B3ERBYSu.js                 0.53 kB │ gzip:   0.25 kB
+dist/assets/saleInvoiceDownload-BE5LrufI.js           0.59 kB │ gzip:   0.42 kB
+dist/assets/receipt-text-Cn0z2NUw.js                  0.69 kB │ gzip:   0.30 kB
+dist/assets/ErrorState-B7SlcUC4.js                    0.69 kB │ gzip:   0.42 kB
+dist/assets/sales.api-CdJLuZQI.js                     0.75 kB │ gzip:   0.31 kB
+dist/assets/NotFoundPage-BC-DYMoI.js                  0.89 kB │ gzip:   0.51 kB
+dist/assets/PoStatusBadge-CaZLlrI3.js                 0.96 kB │ gzip:   0.48 kB
+dist/assets/ConfirmDialog-DXxkFO1D.js                 0.99 kB │ gzip:   0.55 kB
+dist/assets/SafeProductImage-DRS3q3ex.js              1.02 kB │ gzip:   0.54 kB
+dist/assets/PageHeader-BCRRkBrB.js                    1.02 kB │ gzip:   0.51 kB
+dist/assets/EmptyState-DnFGzl3t.js                    1.05 kB │ gzip:   0.61 kB
+dist/assets/ModulePlaceholderPage-DgGSN0XX.js         1.29 kB │ gzip:   0.69 kB
+dist/assets/UnauthorizedPage-BovAFTuY.js              1.34 kB │ gzip:   0.78 kB
+dist/assets/Select-BgU0VYbK.js                        1.38 kB │ gzip:   0.74 kB
+dist/assets/Input-C1bkUAjq.js                         1.65 kB │ gzip:   0.80 kB
+dist/assets/MobileFiltersModal-COjqigoX.js            1.73 kB │ gzip:   0.89 kB
+dist/assets/Modal-BiJfwj0x.js                         2.12 kB │ gzip:   1.04 kB
+dist/assets/NoticeBanner-Dkcm8qwX.js                  2.40 kB │ gzip:   1.01 kB
+dist/assets/LoyaltySettingsPage-DMRppcRH.js           3.79 kB │ gzip:   1.64 kB
+dist/assets/Pagination-BFKnQF_a.js                    3.84 kB │ gzip:   1.60 kB
+dist/assets/NotificationsPage-Cbj7ZjU4.js             3.97 kB │ gzip:   1.85 kB
+dist/assets/DashboardStatCard-BePVm8Ti.js             4.11 kB │ gzip:   1.41 kB
+dist/assets/ChangePasswordPage-DWsY2JZz.js            4.91 kB │ gzip:   1.90 kB
+dist/assets/SaleDetailsPage-D_97Luol.js               4.92 kB │ gzip:   1.81 kB
+dist/assets/LoginPage-DO4X9btD.js                     6.82 kB │ gzip:   2.70 kB
+dist/assets/gstReportExcel-hW4b0-c7.js                7.03 kB │ gzip:   2.57 kB
+dist/assets/SignupPage-DN02925F.js                    7.26 kB │ gzip:   2.75 kB
+dist/assets/stockValuationExcel-eh0EFDQt.js           8.90 kB │ gzip:   3.35 kB
+dist/assets/EmployeesPage-vWKQd2Ef.js                 9.14 kB │ gzip:   3.17 kB
+dist/assets/SaleReceipt-CxKmYw23.js                   9.66 kB │ gzip:   2.36 kB
+dist/assets/AuditLogsPage-z7OesrlC.js                10.94 kB │ gzip:   3.40 kB
+dist/assets/CouponsPage-GG-crUgO.js                  12.92 kB │ gzip:   3.94 kB
+dist/assets/CashierSalesReportPage-BSWTk_Gs.js       12.95 kB │ gzip:   3.73 kB
+dist/assets/CouponRedemptionsPage-CzMnFR_F.js        12.99 kB │ gzip:   3.59 kB
+dist/assets/AdminDashboardPage-DPGqp3zg.js           14.06 kB │ gzip:   4.69 kB
+dist/assets/SalesHistoryPage-CO_6XiLs.js             15.19 kB │ gzip:   4.12 kB
+dist/assets/CategoriesPage-CJIs1SDk.js               15.51 kB │ gzip:   4.76 kB
+dist/assets/GstReportPage-CUT8PNlo.js                17.76 kB │ gzip:   4.71 kB
+dist/assets/posCartValidation-Dkc0EZ5Z.js            17.79 kB │ gzip:   5.12 kB
+dist/assets/SuppliersPage-tap6yDZ_.js                19.09 kB │ gzip:   5.62 kB
+dist/assets/CustomersPage-DBrv1tpw.js                19.31 kB │ gzip:   5.87 kB
+dist/assets/SalesReturnsPage-1cC8WNuM.js             19.43 kB │ gzip:   5.00 kB
+dist/assets/SalesTrendChart-CEG4gi5S.js              19.49 kB │ gzip:   7.09 kB
+dist/assets/StockValuationPage-lV-0dRnB.js           20.31 kB │ gzip:   5.64 kB
+dist/assets/SalesAnalyticsPage-CeYSZBml.js           21.67 kB │ gzip:   7.27 kB
+dist/assets/NewSalesReturnPage-BT63HK3n.js           21.74 kB │ gzip:   5.93 kB
+dist/assets/SupplierPaymentsPage-B-OR1y9y.js         21.84 kB │ gzip:   5.37 kB
+dist/assets/HomePage-FNEcwb31.js                     24.71 kB │ gzip:   6.31 kB
+dist/assets/BarChart-Ckqop8Yz.js                     26.58 kB │ gzip:   8.93 kB
+dist/assets/esm-B6WYfmhR.js                          26.74 kB │ gzip:   6.95 kB
+dist/assets/ProductsPage-C1CY84pm.js                 30.35 kB │ gzip:   8.65 kB
+dist/assets/InventoryPage-BolpwNEb.js                38.21 kB │ gzip:   9.55 kB
+dist/assets/CheckoutPage-CFkm-Ver.js                 51.53 kB │ gzip:  13.75 kB
+dist/assets/PurchasesPage-CLO2rWcz.js                53.30 kB │ gzip:  14.17 kB
+dist/assets/POSPage-BcJ7s7pm.js                      63.17 kB │ gzip:  18.95 kB
+dist/assets/ProfitLossPage-CmIeqi60.js               96.07 kB │ gzip:  29.53 kB
+dist/assets/esm-DAi4NOLm.js                         411.35 kB │ gzip: 109.57 kB
+dist/assets/ComposedChart-DeCJKZqd.js               430.63 kB │ gzip: 120.62 kB
+dist/assets/index-BptNjucR.js                       610.07 kB │ gzip: 194.12 kB
+dist/assets/exceljs.min-CmhNln5U.js                 926.49 kB │ gzip: 255.67 kB
+
+[33m[plugin builtin:vite-reporter] 
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.[39m
+[32m✓ built in 2.27s[39m

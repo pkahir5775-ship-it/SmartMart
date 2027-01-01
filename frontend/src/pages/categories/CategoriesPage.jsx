@@ -290,10 +290,10 @@ export const CategoriesPage = () => {
 
             {loading ? (
               <>
-                <div className="hidden md:block">
+                <div className="hidden lg:block">
                   <TableSkeleton rows={6} columns={5} />
                 </div>
-                <div className="md:hidden">
+                <div className="lg:hidden">
                   <LoadingState label="Loading categories..." />
                 </div>
               </>
@@ -313,7 +313,7 @@ export const CategoriesPage = () => {
             ) : (
               <>
                 {/* Desktop Table (scroll container for the sticky header) */}
-                <div className="sm-table-wrap hidden max-h-[70vh] overflow-auto md:block">
+                <div className="sm-table-wrap hidden max-h-[70vh] overflow-auto lg:block">
                   <table
                     className="sm-table sm-table-sticky"
                     data-pagination-content="categories"
@@ -426,15 +426,15 @@ export const CategoriesPage = () => {
                   </table>
                 </div>
 
-                {/* Mobile Cards */}
+                {/* Mobile & Tablet Cards */}
                 <div
-                  className="space-y-3 md:hidden"
+                  className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:hidden"
                   data-pagination-content="categories"
                 >
                   {categories.map((cat) => (
                     <div
                       key={cat._id}
-                      className="sm-mobile-card min-w-0"
+                      className="sm-mobile-card flex min-w-0 flex-col"
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div className="flex min-w-0 items-center gap-3">
@@ -459,8 +459,9 @@ export const CategoriesPage = () => {
                           {cat.description}
                         </p>
                       )}
-                      <div className="mt-4 grid grid-cols-2 gap-2 border-t border-neutral-100 pt-3 sm:flex sm:flex-wrap sm:justify-end">
-                        <Button
+                      <div className="mt-auto pt-4">
+                        <div className="grid grid-cols-2 gap-2 border-t border-neutral-100 pt-3">
+                          <Button
                           variant="outline"
                           size="sm"
                           onClick={() => setViewingCategory(cat)}
@@ -494,6 +495,7 @@ export const CategoriesPage = () => {
                         </Button>
                       </div>
                     </div>
+                  </div>
                   ))}
                 </div>
 

@@ -551,7 +551,7 @@ export const InventoryPage = () => {
                   ) : (
                     <>
                       {/* Tablet & Desktop Table (scroll container for the sticky header) */}
-                      <div className="sm-table-wrap hidden max-h-[70vh] overflow-auto md:block">
+                      <div className="sm-table-wrap hidden max-h-[70vh] overflow-auto lg:block">
                         <table className="sm-table sm-table-sticky">
                           <thead>
                             <tr>
@@ -631,8 +631,8 @@ export const InventoryPage = () => {
                         </table>
                       </div>
 
-                      {/* Mobile Cards */}
-                      <div className="grid grid-cols-1 gap-3 md:hidden">
+                      {/* Mobile & Tablet Cards */}
+                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:hidden">
                         {expiringBatches.map((b) => (
                           <div
                             key={b._id}
