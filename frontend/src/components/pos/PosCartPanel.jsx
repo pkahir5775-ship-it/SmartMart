@@ -569,7 +569,7 @@ export const PosCartPanel = ({
               </div>
             </div>
 
-            <div className="mt-auto pt-4">
+            <div className="mt-auto pt-4 lg:sticky lg:bottom-0 lg:z-10 lg:-mx-4 lg:border-t lg:border-neutral-100 lg:bg-surface lg:px-4 lg:pt-3 lg:pb-1">
               <Button
                 className="h-12 w-full text-sm font-semibold shadow-sm shadow-primary-600/20 sm:text-base"
                 size="lg"

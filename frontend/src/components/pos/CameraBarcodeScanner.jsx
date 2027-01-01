@@ -437,7 +437,7 @@ export const CameraBarcodeScanner = ({ onScan, compact = false }) => {
         }}
       >
         <Camera className="h-4 w-4" />
-        <span className={compact ? "hidden sm:inline" : ""}>
+        <span className={compact ? "hidden min-[900px]:inline" : ""}>
           Scan with Camera
         </span>
       </Button>

@@ -656,7 +656,7 @@ export const POSPage = () => {
             {...(reducedMotion ? {} : revealMotion(0))}
             className={`shrink-0 ${POS_HEADER_PADDING} ${CARD_SURFACE}`}
           >
-            <div className="flex flex-wrap items-center gap-2 sm:gap-2.5 lg:flex-nowrap lg:gap-3 lg:gap-4">
+            <div className="flex min-w-0 flex-wrap items-center gap-2 sm:gap-2.5 lg:gap-3 lg:gap-4">
               <button
                 type="button"
                 onClick={() => setMobileNavOpen(true)}
@@ -666,7 +666,7 @@ export const POSPage = () => {
                 <Menu className="h-5 w-5" />
               </button>
 
-              <div className="hidden items-center gap-2.5 pr-1 xl:flex">
+              <div className="hidden items-center gap-2.5 pr-1 2xl:flex">
                 <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-primary-500 to-primary-700 text-white shadow-[0_2px_8px_-2px_rgb(79_70_229_/_0.45)] ring-1 ring-inset ring-white/20">
                   <ShoppingCart className="h-4.5 w-4.5" aria-hidden="true" />
                 </span>
@@ -686,11 +686,11 @@ export const POSPage = () => {
 
               <span
                 aria-hidden="true"
-                className="hidden h-7 w-px shrink-0 bg-outline xl:block"
+                className="hidden h-7 w-px shrink-0 bg-outline 2xl:block"
               />
 
               {/* Scanner: takes all spare width so it is always the main target */}
-              <div className="min-w-0 flex-1 lg:min-w-[18rem] min-[390px]:min-w-[20rem]">
+              <div className="min-w-[12rem] flex-1 sm:min-w-[14rem] xl:min-w-[12rem] 2xl:min-w-[14rem]">
                 <BarcodeScannerInput
                   onScan={handleScan}
                   disabled={scannerDisabled}
@@ -699,14 +699,14 @@ export const POSPage = () => {
               </div>
 
               {/* Quick actions */}
-              <div className="flex flex-wrap items-center gap-1.5 sm:flex-nowrap sm:gap-2 lg:w-auto">
+              <div className="flex w-full min-w-0 flex-wrap items-center gap-1.5 sm:w-auto sm:gap-2 lg:ml-auto lg:w-auto">
                 {!scannerDisabled && (
                   <CameraBarcodeScanner onScan={handleScan} compact />
                 )}
 
                 <motion.div
                   {...(reducedMotion ? {} : pressMotion(cartActionsDisabled))}
-                  className="inline-flex min-w-0 sm:flex-none"
+                  className="hidden min-w-0 sm:flex-none md:inline-flex"
                 >
                   <Button
                     size="sm"
@@ -716,7 +716,7 @@ export const POSPage = () => {
                     className="h-10 shrink-0 gap-1.5 px-3 text-xs sm:gap-2 sm:px-4"
                   >
                     <Search className="h-4 w-4" aria-hidden="true" />
-                    <span className="hidden sm:inline truncate">Find Products</span>
+                    <span className="hidden min-[900px]:inline truncate">Find Products</span>
                   </Button>
                 </motion.div>
 
@@ -740,7 +740,7 @@ export const POSPage = () => {
                       className="h-4 w-4 text-primary-700"
                       aria-hidden="true"
                     />
-                    <span className="hidden sm:inline">Held Bills</span>
+                    <span className="hidden min-[900px]:inline">Held Bills</span>
                     <span
                       className={`min-w-5 rounded-full px-1.5 py-0.5 text-center text-xs leading-none font-semibold tabular-nums ${
                         heldBillsForOwner.length > 0
